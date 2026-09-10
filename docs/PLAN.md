@@ -1,0 +1,217 @@
+# Codelia — Umsetzungsplan
+
+Übergabedokument. Wer hier weitermacht, liest zuerst diese Datei und dann
+`docs/hardware-mini3.md`. Beide sind die Faktenbasis; sie wurden aus Quellcode
+verifiziert, nicht aus Dokumentation abgeschrieben.
+
+## Ziel
+
+Eine **Website**, auf der man den **Calliope mini 3** mit **Blockly** programmiert.
+Vorbild in der Funktion sind MakeCode und Open Roberta, im Aussehen und in der
+Blockauswahl bewusst nicht — die Oberfläche soll eigenständig sein.
+
+Blöcke → Python → fertige `.hex` → aufs Board.
+
+## Nicht-Ziele (bewusst ausgeschlossen)
+
+- Kein Login, keine Konten, keine Cloud, kein Tracking. Alles bleibt im Browser.
+- Keine Beispielaufgaben oder Unterrichtsmaterialien.
+- Keine externen Sensoren und Grove-Module in Version 1.
+- Kein Server. Das Projekt ist eine statische Seite.
+- Kein Nachbau des MakeCode-Compilers. Begründung siehe unten.
+
+## Randbedingungen
+
+- Einsatz privat **und** in der Schule. Daraus folgt: Offline-Betrieb per PWA ist Pflicht,
+  Datensparsamkeit ist Designvorgabe, nicht Beiwerk.
+- **Soll auf dem iPad benutzbar sein.** Safari hat kein WebUSB, kein Web Serial und kein
+  Web Bluetooth. Auf dem iPad gibt es deshalb nur einen Weg: `.hex` herunterladen, in der
+  Dateien-App auf das Laufwerk `MINI` kopieren.
+  → **Der Download-Weg ist der Hauptweg. WebUSB ist der Komfort-Bonus am Rechner.**
+  Nie umgekehrt bauen.
+
+## Stand: was bereits fertig und verifiziert ist
+
+| Was | Wo | Status |
+|---|---|---|
+| Hardware- und Pin-Referenz | `docs/hardware-mini3.md` | aus CODAL-Quellcode verifiziert |
+| MicroPython-Firmware mini 3 | `firmware/calliope-v3.hex` | eingecheckt, Herkunft dokumentiert |
+| Python → fertige .hex | `spike/build-hex.mjs` | **läuft**, Rücklesen bestätigt |
+
+Der Durchstich ist damit **auf Software-Seite bewiesen**: `@microbit/microbit-fs@0.9.2`
+liest die Calliope-Firmware mit Board-ID `0x9903`, findet 20.480 Bytes Dateisystem,
+schreibt `main.py` hinein und erzeugt eine gültige Intel-Hex von 1,19 MB. Der Test läuft mit:
+
+```bash
+cd spike && npm install && node build-hex.mjs
+```
+
+**Noch nicht bewiesen:** dass die erzeugte Hex auf einem echten mini 3 startet.
+Das ist der erste Schritt unten und braucht Hardware.
+
+## Warum MicroPython und nicht der MakeCode-Weg
+
+MakeCode übersetzt Blöcke in Static TypeScript und kompiliert das mit einem in
+TypeScript geschriebenen Compiler im Browser zu ARM-Thumb-Maschinencode, der gegen einen
+vorkompilierten C++-Kern gelinkt wird. Das ist schnell und serverlos, aber der
+Codegenerator plus das Base-Image-Linking sind Jahre Teamarbeit. Ein Fork von `pxt` +
+`pxt-calliope` würde bedeuten, eine riesige fremde Codebasis zu pflegen und gegen deren
+Oberfläche zu arbeiten — das Gegenteil des Projektziels.
+
+Der Preis von MicroPython ist Ausführungstempo auf dem Board. Für Anzeige, Sensoren, Töne
+und Motoren ist das irrelevant. Spürbar wird es nur bei schnellen Neopixel-Animationen,
+sehr engen Schleifen und Audio-Synthese.
+
+## Festgelegte Architektur
+
+| Baustein | Wahl | Anmerkung |
+|---|---|---|
+| Build | Vite | |
+| Sprache | TypeScript | strikt |
+| Oberfläche | React 18 | Blockly lebt in einem eigenen `<div>` und wird **nicht** von React verwaltet |
+| Blöcke | `blockly` (Apache-2.0) | eigene Blöcke als JSON, eigener Python-Generator |
+| Hex-Erzeugung | `@microbit/microbit-fs@^0.9.2` | im Browser, kein Server |
+| Flashen | `dapjs@2.2.0` über WebUSB | nur Chrome/Edge am Rechner |
+| Serielle Konsole | Web Serial | nur Chrome/Edge am Rechner |
+| Speichern | IndexedDB, Export/Import als `.json` | |
+| Offline | PWA mit Service Worker | muss die 1,2-MB-Firmware mit cachen |
+| Sprache der Oberfläche | Deutsch, Englisch vorbereiten | |
+
+Diese Kombination ist keine Spekulation: Der offizielle Calliope Python Editor
+(`calliope-edu/calliope-mini-python-editor`) benutzt exakt `@microbit/microbit-fs@^0.9.2`
+und `dapjs@2.2.0` mit React. Bei Zweifeln zur Verdrahtung ist dieses Repo die beste
+Referenz.
+
+## Meilensteine
+
+Jeder Meilenstein hat ein Akzeptanzkriterium. Nicht weitergehen, bevor es erfüllt ist.
+
+### M1 — Durchstich auf echter Hardware
+
+Ohne Oberfläche. `spike/programm.hex` von Hand auf das Laufwerk `MINI` kopieren.
+
+**Fertig, wenn:** Auf dem mini 3 blinkt ein Herz und ein Druck auf Taster A lässt
+„Hallo Codelia" über die Matrix laufen.
+
+Schlägt das fehl, ist die Firmware oder die Board-ID das Problem — dann zuerst prüfen, ob
+die unveränderte `firmware/calliope-v3.hex` selbst startet und einen REPL auf der seriellen
+Schnittstelle zeigt. **Alles Weitere hängt hieran; nicht darüber hinwegarbeiten.**
+
+### M2 — Projekt steht, Blockly läuft
+
+Vite + React + TypeScript + Blockly. Ein Dutzend Blöcke reicht. Python-Ausgabe sichtbar,
+Download-Knopf erzeugt die `.hex` im Browser.
+
+**Fertig, wenn:** Ein im Browser zusammengeklicktes Blinkprogramm heruntergeladen, aufs
+Board kopiert und ausgeführt wird.
+
+### M3 — Blockkatalog v1
+
+Siehe Liste unten. Dazu die Ausgabe des Serial-Monitors, sobald M4 steht.
+
+**Fertig, wenn:** Jeder Block der Liste erzeugt gültigen Python-Code und ist am echten
+Gerät einmal ausprobiert worden.
+
+### M4 — WebUSB und Konsole
+
+`dapjs`-Flashen am Rechner, Web Serial für `print()`-Ausgaben und Fehlermeldungen.
+Beides mit sauberem Rückfall auf den Download-Weg, wenn der Browser es nicht kann.
+
+**Fertig, wenn:** Auf einem iPad in Safari die Seite voll benutzbar ist und der
+Download-Weg angeboten wird, ohne dass irgendwo ein toter WebUSB-Knopf steht.
+
+### M5 — Alltagstauglich
+
+Projekte speichern, laden, umbenennen, duplizieren. Autosave. Undo. Verständliche
+Fehlermeldungen. PWA mit Offline-Cache. Deutsche Oberfläche.
+
+### M6 — Kür, erst danach
+
+Simulator (Vorlage: `calliope-edu/micropython-simulator`), Funk zwischen zwei Boards,
+Grove und externe Sensoren, Umschalten Blöcke ↔ Python-Text.
+
+## Blockkatalog v1
+
+Kategorien und Blöcke. Deutsche Beschriftung, Python-Ausgabe daneben.
+
+**Grundlagen** — `beim Start` (Rumpf einmal), `dauerhaft` (`while True:`),
+`warte N ms` (`sleep(N)`)
+
+**Anzeige** — `zeige Bild`, `zeige Text` (`display.scroll`), `zeige Zahl`,
+`Punkt x,y an/aus` (`set_pixel`), `Bildschirm löschen`, `Anzeige an/aus`
+
+**Eingabe** — `wenn Taster A/B gedrückt`, `Taster A wurde gedrückt`,
+`Pin 0/1/2/3 wird berührt`, `Logo wird berührt`
+
+**Sensoren** — `Beschleunigung x/y/z`, `Geste erkannt` (geschüttelt, gekippt …),
+`Kompassrichtung`, `Temperatur` (ehrlich als Chiptemperatur benennen),
+`Lichtstärke`, `Lautstärke` (`microphone.sound_level`)
+
+**Ton** — `spiele Melodie`, `spiele Ton mit Höhe H für N ms`, `spiele Geräusch`
+(`audio.play(Sound.*)`), `sage Text` (`speech.say`)
+
+**RGB-LEDs** — `setze LED N auf Farbe`, `alle LEDs auf Farbe`, `LEDs aus`.
+Braucht `neopixel.NeoPixel(pin_RGB, 3)` — genau ein Objekt pro Programm, der Generator
+muss das oben einmalig anlegen.
+
+**Motoren** — `Motor A/B mit Tempo T vorwärts/rückwärts`, `Motoren stopp`.
+Rezept und offene Fragen stehen in `docs/hardware-mini3.md`.
+
+**Pins** — `lies Pin digital/analog`, `schreibe Pin digital/analog`.
+Bei `pin4`, `pin6`, `pin7`, `pin10`, `pin18` muss der Generator `display.off()`
+mitgenerieren oder warnen (Matrix-Konflikt, siehe Hardware-Doku).
+
+**Logik, Schleifen, Mathematik, Variablen, Text** — Blockly-Standard, deutsche
+Beschriftung, gegen den Python-Generator geprüft.
+
+## Regeln und bekannte Fallen
+
+1. **Programmformat ab dem ersten Commit versionieren.** In jede gespeicherte Datei gehört
+   eine `formatVersion`. Ohne sie zerstört die erste Blockumbenennung alle gespeicherten
+   Projekte der Nutzer. Migrationen ab Tag 1 vorsehen.
+
+2. **`MicropythonFsHex` lehnt Firmware-Hex ab, die schon Dateien enthält.** Zum Zurücklesen
+   immer eine frische Instanz aus der sauberen Firmware bauen und
+   `importFilesFromIntelHex()` benutzen. Siehe `spike/build-hex.mjs`.
+
+3. **Nur 20.480 Bytes Dateisystem.** Große generierte Programme können anstoßen.
+   `getStorageRemaining()` prüfen und eine verständliche Meldung zeigen, statt
+   die Ausnahme durchschlagen zu lassen.
+
+4. **Blockly ist auf Maus voreingestellt.** Für das iPad: größere Renderer-Konstanten,
+   Zoom-Bedienelemente, Papierkorb, Kontextmenü per langem Antippen. Auf 10 Zoll testen.
+
+5. **Fehler auf dem Gerät sind für Kinder unlesbar.** Stürzt MicroPython ab, scrollt eine
+   kryptische Meldung über die Matrix. Der Serial-Monitor mit übersetzten Meldungen ist
+   Pflichtprogramm, kein Zusatz.
+
+6. **`master` von `micropython-calliope-mini-v3` ist eine Falle** — das ist der
+   unveränderte micro:bit-Port. Der Calliope-Stand liegt auf `oct24-mini3`.
+
+7. **Keine Assets von MakeCode oder Open Roberta übernehmen** und deren Compile-Server
+   nicht anzapfen. Blockly ist Apache-2.0, MicroPython und microbit-fs sind MIT — das ist
+   alles unproblematisch.
+
+## Am Gerät zu verifizieren
+
+Diese Punkte sind aus Quellcode abgeleitet, aber ungetestet. Vor dem Bau der zugehörigen
+Blöcke prüfen und das Ergebnis in `docs/hardware-mini3.md` nachtragen:
+
+- Startet `firmware/calliope-v3.hex` und meldet sich ein REPL auf der seriellen Schnittstelle?
+- RGB-LEDs über `neopixel.NeoPixel(pin_RGB, 3)`
+- Motoren über `pin_M_MODE` / `pin_M0_DIR` / `pin_M0_SPEED` — Betriebsart, Richtungslogik,
+  passende PWM-Frequenz
+- Liefert `display.read_light_level()` sinnvolle Werte?
+- Liefert `temperature()` sinnvolle Werte?
+- Erscheint das Laufwerk `MINI` im iPad-Dateimanager und lässt sich die Hex dorthin kopieren?
+
+## Nützliche fremde Repos
+
+| Repo | Wofür |
+|---|---|
+| `calliope-edu/calliope-mini-python-editor` | Referenz für microbit-fs + dapjs + React. Quelle der Firmware. |
+| `calliope-edu/micropython-calliope-mini-v3` (Branch `oct24-mini3`) | Firmware-Quellcode, Pin-Objekte, API-Oberfläche |
+| `calliope-edu/codal-microbit-v2` (Branch `calliope`) | Pin-Mapping der Hardware |
+| `calliope-edu/mini-connection` | WebUSB und Web Bluetooth, falls dapjs zu roh ist |
+| `calliope-edu/micropython-simulator` | Vorlage für M6 |
+| `calliope-edu/micropython-calliope-stubs` | Typinformationen zur MicroPython-API |
