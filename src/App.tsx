@@ -7,7 +7,21 @@ import { codeliaTheme } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import { buildHex } from "./hex/buildHex";
-import { loadProject, saveProject } from "./project/storage";
+import {
+  FORMAT_VERSION,
+  freierName,
+  listeProjekte,
+  ladeProjekt,
+  loescheProjekt,
+  merkeAktuelleId,
+  neueId,
+  oeffneStartprojekt,
+  speichereProjekt,
+  type Projekt,
+  type ProjektEintrag,
+} from "./project/storage";
+import { exportiereProjekt, importiereProjekt } from "./project/file";
+import { ProjektDialog } from "./project/ProjektDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import { highlightPython } from "./python/highlight";
 import { useCalliope } from "./device/useCalliope";
@@ -49,8 +63,22 @@ export default function App() {
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  // Blockly bekommt seinen Änderungs-Zuhörer genau einmal beim Einhängen. Ohne
+  // diese Refs würde er für immer den Projektnamen und die id sehen, die beim
+  // ersten Rendern galten — ein Umbenennen wäre nach der nächsten
+  // Blockänderung wieder überschrieben.
+  const aktuellRef = useRef({ id: "", name: "Mein Programm" });
+  /** Während eines Projektwechsels darf das Autosave nicht dazwischenfunken. */
+  const wechseltRef = useRef(false);
 
+  const [projektId, setProjektId] = useState<string>("");
   const [name, setName] = useState("Mein Programm");
+  const [eintraege, setEintraege] = useState<ProjektEintrag[]>([]);
+  const [dialogOffen, setDialogOffen] = useState(false);
+
+  // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
+  // aktuellen Stand sieht.
+  aktuellRef.current = { id: projektId, name };
   const [pythonCode, setPythonCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(false);
@@ -72,17 +100,39 @@ export default function App() {
     setIsEmpty(ws.getTopBlocks(true).length === 0);
   }, []);
 
+  const speichereAktuell = useCallback(() => {
+    const ws = workspaceRef.current;
+    const { id, name: aktuellerName } = aktuellRef.current;
+    if (!ws || !id) return;
+    try {
+      speichereProjekt({
+        id,
+        formatVersion: FORMAT_VERSION,
+        name: aktuellerName,
+        workspace: Blockly.serialization.workspaces.save(ws),
+        geaendertAm: new Date().toISOString(),
+      });
+    } catch {
+      setToast({
+        kind: "error",
+        text:
+          "Dein Projekt konnte nicht gespeichert werden — der Speicher des " +
+          "Browsers ist voll. Lösche ältere Projekte oder sichere sie als Datei.",
+      });
+    }
+  }, []);
+
   const scheduleRefresh = useCallback(() => {
     window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       const ws = workspaceRef.current;
-      if (!ws) return;
+      if (!ws || wechseltRef.current) return;
       // Reihenfolge ist Absicht: erst sichern, dann Code erzeugen. Sonst
       // kostet ein Fehler im Generator die Arbeit seit dem letzten Speichern.
-      saveProject(name, Blockly.serialization.workspaces.save(ws));
+      speichereAktuell();
       refresh();
     }, 300);
-  }, [name, refresh]);
+  }, [refresh, speichereAktuell]);
 
   // Blockly einmalig aufbauen — bewusst außerhalb von React verwaltet.
   useEffect(() => {
@@ -107,19 +157,25 @@ export default function App() {
     });
     workspaceRef.current = workspace;
 
-    const saved = loadProject();
-    let loaded = false;
-    if (saved) {
+    const start = oeffneStartprojekt();
+    let geladen = false;
+    if (start) {
       try {
-        Blockly.serialization.workspaces.load(saved.workspace, workspace);
-        setName(saved.name);
-        loaded = true;
+        Blockly.serialization.workspaces.load(start.workspace, workspace);
+        setProjektId(start.id);
+        setName(start.name);
+        aktuellRef.current = { id: start.id, name: start.name };
+        geladen = true;
       } catch {
-        // Gespeicherter Raum passt nicht mehr zum Blockformat — Beispiel laden.
+        // Gespeicherter Raum passt nicht mehr zum Blockformat — neu anfangen.
       }
     }
-    if (!loaded) {
+    if (!geladen) {
+      const id = neueId();
       Blockly.serialization.workspaces.load(defaultProgram, workspace);
+      setProjektId(id);
+      aktuellRef.current = { id, name: "Mein Programm" };
+      merkeAktuelleId(id);
     }
 
     updateOrphanBlocks(workspace);
@@ -169,6 +225,106 @@ export default function App() {
     const t = window.setTimeout(() => setToast(null), 8000);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  /**
+   * Wechselt den Arbeitsraum auf ein anderes Projekt.
+   *
+   * Vorher wird das laufende gesichert, und während des Ladens ist das
+   * Autosave stillgelegt — sonst schriebe der Änderungs-Zuhörer den geleerten
+   * Arbeitsraum in das Projekt, das gerade verlassen wird.
+   */
+  function wechsleZu(projekt: Projekt | { id: string; name: string; workspace: object }) {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    window.clearTimeout(timerRef.current);
+    speichereAktuell();
+
+    wechseltRef.current = true;
+    try {
+      ws.clear();
+      Blockly.serialization.workspaces.load(projekt.workspace, ws);
+    } finally {
+      wechseltRef.current = false;
+    }
+
+    setProjektId(projekt.id);
+    setName(projekt.name);
+    aktuellRef.current = { id: projekt.id, name: projekt.name };
+    merkeAktuelleId(projekt.id);
+    updateOrphanBlocks(ws);
+    refresh();
+    speichereAktuell();
+    setEintraege(listeProjekte());
+  }
+
+  function handleNeu() {
+    wechsleZu({
+      id: neueId(),
+      name: freierName("Mein Programm"),
+      workspace: defaultProgram,
+    });
+    setDialogOffen(false);
+  }
+
+  function handleDuplizieren() {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    wechsleZu({
+      id: neueId(),
+      name: freierName(`${name} Kopie`),
+      workspace: Blockly.serialization.workspaces.save(ws),
+    });
+    setDialogOffen(false);
+  }
+
+  function handleOeffnen(id: string) {
+    const projekt = ladeProjekt(id);
+    if (!projekt) {
+      setToast({ kind: "error", text: "Dieses Projekt lässt sich nicht öffnen." });
+      setEintraege(listeProjekte());
+      return;
+    }
+    wechsleZu(projekt);
+    setDialogOffen(false);
+  }
+
+  function handleLoeschen(id: string) {
+    loescheProjekt(id);
+    const rest = listeProjekte();
+    setEintraege(rest);
+    if (id !== projektId) return;
+    // Das offene Projekt wurde gelöscht — das nächstbeste öffnen, sonst neu.
+    const naechstes = rest[0] ? ladeProjekt(rest[0].id) : null;
+    if (naechstes) wechsleZu(naechstes);
+    else handleNeu();
+  }
+
+  function handleExportieren() {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    exportiereProjekt({
+      id: projektId,
+      formatVersion: FORMAT_VERSION,
+      name,
+      workspace: Blockly.serialization.workspaces.save(ws),
+      geaendertAm: new Date().toISOString(),
+    });
+  }
+
+  async function handleImportieren(datei: File) {
+    try {
+      const projekt = await importiereProjekt(datei);
+      projekt.name = freierName(projekt.name);
+      wechsleZu(projekt);
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: `„${projekt.name}“ wurde geöffnet.` });
+    } catch (fehler) {
+      setToast({
+        kind: "error",
+        text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar.",
+      });
+    }
+  }
 
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
   // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
@@ -259,6 +415,16 @@ export default function App() {
           placeholder="Projektname"
           aria-label="Projektname"
         />
+        <button
+          className="btn-secondary"
+          onClick={() => {
+            setEintraege(listeProjekte());
+            setDialogOffen(true);
+          }}
+          title="Projekte verwalten"
+        >
+          Projekte
+        </button>
         <div className="topbar-actions">
           <button
             className="icon-btn"
@@ -444,6 +610,20 @@ export default function App() {
           </section>
         </aside>
       </main>
+
+      {dialogOffen && (
+        <ProjektDialog
+          eintraege={eintraege}
+          aktuelleId={projektId}
+          onOeffnen={handleOeffnen}
+          onNeu={handleNeu}
+          onDuplizieren={handleDuplizieren}
+          onLoeschen={handleLoeschen}
+          onExportieren={handleExportieren}
+          onImportieren={handleImportieren}
+          onSchliessen={() => setDialogOffen(false)}
+        />
+      )}
 
       {toast && (
         <div className={`toast toast-${toast.kind}`} role="status">

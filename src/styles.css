@@ -432,3 +432,135 @@ body {
   font-size: 0.85rem;
   line-height: 1.5;
 }
+
+/* ---------- Projektfenster ---------- */
+
+.dialog-hintergrund {
+  position: fixed;
+  inset: 0;
+  background: oklch(0.3 0.03 80 / 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 20;
+}
+
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px oklch(0.3 0.05 80 / 0.22);
+  width: min(34rem, 100%);
+  max-height: min(40rem, calc(100vh - 2rem));
+  overflow-y: auto;
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.dialog-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.dialog-kopf h2 {
+  margin: 0;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.dialog-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.dialog-leer {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+.projektliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.projektliste li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.projektliste li.ist-offen {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--line));
+  background: color-mix(in oklab, var(--accent) 7%, var(--panel));
+}
+
+.projekt-oeffnen {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.35rem 0.2rem;
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+.projekt-oeffnen:disabled {
+  cursor: default;
+}
+
+.projekt-oeffnen:not(:disabled):hover .projekt-name {
+  text-decoration: underline;
+}
+
+.projekt-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.projekt-zeit {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.loesch-frage {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.text-btn-warnung {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.dialog-fussnote {
+  margin: 1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}

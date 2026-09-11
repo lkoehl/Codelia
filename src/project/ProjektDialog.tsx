@@ -1,0 +1,171 @@
+// Auswahlfenster für Projekte: anlegen, öffnen, umbenennen, duplizieren,
+// löschen, als Datei sichern und wieder einlesen.
+//
+// Bewusst ein Fenster und kein Aufklappmenü: Auf dem iPad sind Menüs mit
+// vielen kleinen Einträgen mühsam zu treffen.
+import { useEffect, useRef, useState } from "react";
+import { DATEIENDUNG } from "./file";
+import type { ProjektEintrag } from "./storage";
+
+interface Props {
+  eintraege: ProjektEintrag[];
+  aktuelleId: string | null;
+  onOeffnen: (id: string) => void;
+  onNeu: () => void;
+  onDuplizieren: () => void;
+  onLoeschen: (id: string) => void;
+  onExportieren: () => void;
+  onImportieren: (datei: File) => void;
+  onSchliessen: () => void;
+}
+
+function zeitpunkt(iso: string): string {
+  const datum = new Date(iso);
+  if (Number.isNaN(datum.getTime())) return "";
+  return datum.toLocaleString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function ProjektDialog(props: Props) {
+  const {
+    eintraege,
+    aktuelleId,
+    onOeffnen,
+    onNeu,
+    onDuplizieren,
+    onLoeschen,
+    onExportieren,
+    onImportieren,
+    onSchliessen,
+  } = props;
+
+  const dateiRef = useRef<HTMLInputElement>(null);
+  const [loeschKandidat, setLoeschKandidat] = useState<string | null>(null);
+
+  // Escape schließt — erwartetes Verhalten für ein Fenster dieser Art.
+  useEffect(() => {
+    function beiTaste(e: KeyboardEvent) {
+      if (e.key === "Escape") onSchliessen();
+    }
+    window.addEventListener("keydown", beiTaste);
+    return () => window.removeEventListener("keydown", beiTaste);
+  }, [onSchliessen]);
+
+  return (
+    <div className="dialog-hintergrund" onClick={onSchliessen}>
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Projekte"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="dialog-kopf">
+          <h2>Projekte</h2>
+          <button
+            className="icon-btn"
+            onClick={onSchliessen}
+            aria-label="Schließen"
+            title="Schließen"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="dialog-aktionen">
+          <button className="btn-secondary" onClick={onNeu}>
+            Neues Projekt
+          </button>
+          <button className="btn-secondary" onClick={onDuplizieren}>
+            Kopie anlegen
+          </button>
+          <button className="btn-secondary" onClick={onExportieren}>
+            Als Datei sichern
+          </button>
+          <button
+            className="btn-secondary"
+            onClick={() => dateiRef.current?.click()}
+          >
+            Datei öffnen
+          </button>
+          <input
+            ref={dateiRef}
+            type="file"
+            accept={`${DATEIENDUNG},application/json`}
+            hidden
+            onChange={(e) => {
+              const datei = e.target.files?.[0];
+              // Zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
+              e.target.value = "";
+              if (datei) onImportieren(datei);
+            }}
+          />
+        </div>
+
+        {eintraege.length === 0 ? (
+          <p className="dialog-leer">Noch keine gespeicherten Projekte.</p>
+        ) : (
+          <ul className="projektliste">
+            {eintraege.map((eintrag) => (
+              <li
+                key={eintrag.id}
+                className={eintrag.id === aktuelleId ? "ist-offen" : undefined}
+              >
+                <button
+                  className="projekt-oeffnen"
+                  onClick={() => onOeffnen(eintrag.id)}
+                  disabled={eintrag.id === aktuelleId}
+                >
+                  <span className="projekt-name">{eintrag.name}</span>
+                  <span className="projekt-zeit">
+                    {eintrag.id === aktuelleId
+                      ? "gerade geöffnet"
+                      : zeitpunkt(eintrag.geaendertAm)}
+                  </span>
+                </button>
+                {loeschKandidat === eintrag.id ? (
+                  <span className="loesch-frage">
+                    Wirklich weg?
+                    <button
+                      className="text-btn text-btn-warnung"
+                      onClick={() => {
+                        onLoeschen(eintrag.id);
+                        setLoeschKandidat(null);
+                      }}
+                    >
+                      Ja, löschen
+                    </button>
+                    <button
+                      className="text-btn"
+                      onClick={() => setLoeschKandidat(null)}
+                    >
+                      Abbrechen
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    className="text-btn"
+                    onClick={() => setLoeschKandidat(eintrag.id)}
+                    aria-label={`Projekt „${eintrag.name}“ löschen`}
+                  >
+                    Löschen
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="dialog-fussnote">
+          Alle Projekte liegen nur in diesem Browser — kein Konto, keine Cloud.
+          Zum Mitnehmen auf ein anderes Gerät „Als Datei sichern“ benutzen.
+        </p>
+      </div>
+    </div>
+  );
+}

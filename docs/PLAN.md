@@ -197,6 +197,34 @@ Beim Wiederaufnehmen in dieser Reihenfolge prüfen:
 Projekte speichern, laden, umbenennen, duplizieren. Autosave. Undo. Verständliche
 Fehlermeldungen. PWA mit Offline-Cache. Deutsche Oberfläche.
 
+🔸 **Umgesetzt am 11.09.2026.** Projektfenster mit Anlegen, Öffnen, Umbenennen,
+Kopieren, Löschen sowie Sichern und Öffnen als Datei. Autosave, Undo, deutsche
+Oberfläche und übersetzte Fehlermeldungen standen schon.
+
+**Abweichung vom Plan: localStorage statt IndexedDB.** Ein Projekt sind wenige
+Kilobyte Block-JSON, es gibt nichts abzufragen, und localStorage ist synchron —
+damit bleiben Laden und Speichern Einzeiler, statt überall `await` zu brauchen.
+Ein Schlüssel je Projekt (`codelia.projekt.<id>`), sodass Autosave nicht bei jeder
+Änderung alle Projekte neu schreibt; die Liste entsteht aus den Schlüsseln selbst
+und kann so nicht auseinanderlaufen. Kommen später Bilder oder Klänge in Projekte,
+ist das der Zeitpunkt für IndexedDB.
+
+Projekte aus der Einzelprojekt-Fassung (Format 2) werden beim ersten Start
+übernommen — geprüft.
+
+**Noch offen:** Der Offline-Betrieb ist nur am Bauergebnis geprüft, nicht zur
+Laufzeit. Der eingebettete Browser lässt keine Service Worker zu
+(„unknown error when fetching the script"), obwohl `sw.js` korrekt ausgeliefert
+wird. Nachweisbar ist: Der Service Worker wird erzeugt, und das Precache-Verzeichnis
+enthält alle 44 Dateien einschließlich des 2,3-MB-Bundles mit der Firmware. Das ist
+der Punkt, an dem es leicht schiefgeht — Workbox überginge Dateien über 2 MB
+stillschweigend, weshalb `maximumFileSizeToCacheInBytes` hochgesetzt ist.
+
+**Vor dem Veröffentlichen beachten:** `start_url` und `scope` stehen auf `./`. Wird
+die Seite nicht im Wurzelverzeichnis einer Domain abgelegt, sondern in einem
+Unterpfad (etwa als GitHub-Pages-Projektseite), muss zusätzlich `base` in
+`vite.config.ts` gesetzt werden, sonst findet der Service Worker seine Dateien nicht.
+
 ### M6 — Kür, erst danach
 
 Simulator (Vorlage: `calliope-edu/micropython-simulator`), Funk zwischen zwei Boards,

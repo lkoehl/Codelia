@@ -1,42 +1,205 @@
-// Projektformat — ab dem ersten Commit versioniert (Regel 1 in docs/PLAN.md).
-// Ohne formatVersion würde die erste Blockumbenennung alle gespeicherten
-// Projekte zerstören; Migrationen kommen hier hin.
+// Projektverwaltung.
+//
+// Ablage: ein localStorage-Schlüssel je Projekt ("codelia.projekt.<id>"), dazu
+// ein Schlüssel für das zuletzt geöffnete. Kein Index — die Liste entsteht aus
+// den Schlüsseln selbst, so kann sie gar nicht erst auseinanderlaufen.
+//
+// Bewusst nicht IndexedDB, obwohl docs/PLAN.md das ursprünglich vorsah: Ein
+// Projekt sind wenige Kilobyte Block-JSON, es gibt nichts abzufragen, und
+// localStorage ist synchron — Laden und Speichern bleiben damit ein Einzeiler
+// statt überall await zu brauchen. Sollten später Bilder oder Klänge in
+// Projekten landen, ist das der Zeitpunkt zum Umziehen.
+//
+// Jedes Projekt trägt seine formatVersion (Regel 1 in docs/PLAN.md). Ohne sie
+// würde die erste Blockumbenennung alle gespeicherten Projekte zerstören.
 
 // Version 2: „Beim Start" ist ein Hut-Block — Blöcke hängen per next-Kerbe
-// dran statt in einem Rahmen-Input. Gespeicherte Projekte aus Version 1
-// verwenden das alte Format und werden bewusst verworfen, solange der Editor
-// noch vor der ersten Veröffentlichung steht.
-export const FORMAT_VERSION = 2;
+// dran statt in einem Rahmen-Input.
+// Version 3: mehrere Projekte nebeneinander, jedes mit eigener id.
+export const FORMAT_VERSION = 3;
 
-export interface ProjectState {
+const PROJEKT_PRAEFIX = "codelia.projekt.";
+const AKTUELL_SCHLUESSEL = "codelia.aktuell";
+/** Ablage der Einzelprojekt-Fassung, aus der migriert wird. */
+const ALT_SCHLUESSEL = "codelia.project.current";
+
+export interface Projekt {
+  id: string;
   formatVersion: number;
   name: string;
-  /** Blockly-Workspace als JSON (Blockly.serialization.workspace.toJson). */
+  /** Blockly-Arbeitsraum als JSON (Blockly.serialization.workspaces.save). */
   workspace: object;
-  savedAt: string;
+  geaendertAm: string;
 }
 
-const STORAGE_KEY = "codelia.project.current";
-
-export function saveProject(name: string, workspace: object): void {
-  const state: ProjectState = {
-    formatVersion: FORMAT_VERSION,
-    name,
-    workspace,
-    savedAt: new Date().toISOString(),
-  };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+/** Kurzfassung für die Liste im Auswahlfenster. */
+export interface ProjektEintrag {
+  id: string;
+  name: string;
+  geaendertAm: string;
 }
 
-export function loadProject(): ProjectState | null {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return null;
+export function neueId(): string {
+  // randomUUID gibt es nur in sicheren Kontexten; über file:// oder in älteren
+  // Browsern fehlt es, deshalb der Rückfall.
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function istProjekt(wert: unknown): wert is Projekt {
+  const p = wert as Projekt | null;
+  return (
+    !!p &&
+    typeof p.id === "string" &&
+    typeof p.name === "string" &&
+    typeof p.geaendertAm === "string" &&
+    !!p.workspace &&
+    p.formatVersion === FORMAT_VERSION
+  );
+}
+
+function lies(id: string): Projekt | null {
   try {
-    const state = JSON.parse(raw) as ProjectState;
-    if (state.formatVersion !== FORMAT_VERSION) return null;
-    if (!state.workspace || typeof state.name !== "string") return null;
-    return state;
+    const roh = localStorage.getItem(PROJEKT_PRAEFIX + id);
+    if (!roh) return null;
+    const wert: unknown = JSON.parse(roh);
+    return istProjekt(wert) ? wert : null;
   } catch {
     return null;
   }
+}
+
+/** Alle Projekte, zuletzt geändertes zuerst. */
+export function listeProjekte(): ProjektEintrag[] {
+  const eintraege: ProjektEintrag[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const schluessel = localStorage.key(i);
+      if (!schluessel?.startsWith(PROJEKT_PRAEFIX)) continue;
+      const projekt = lies(schluessel.slice(PROJEKT_PRAEFIX.length));
+      if (projekt) {
+        eintraege.push({
+          id: projekt.id,
+          name: projekt.name,
+          geaendertAm: projekt.geaendertAm,
+        });
+      }
+    }
+  } catch {
+    // Speicher nicht verfügbar (etwa privater Modus) — dann eben leer.
+  }
+  return eintraege.sort((a, b) => b.geaendertAm.localeCompare(a.geaendertAm));
+}
+
+export function ladeProjekt(id: string): Projekt | null {
+  return lies(id);
+}
+
+/**
+ * Schreibt ein Projekt. Wirft, wenn der Speicher voll ist — der Aufrufer muss
+ * das dem Kind sagen, statt still nicht zu speichern.
+ */
+export function speichereProjekt(projekt: Projekt): void {
+  const vollstaendig: Projekt = {
+    ...projekt,
+    formatVersion: FORMAT_VERSION,
+    geaendertAm: new Date().toISOString(),
+  };
+  localStorage.setItem(
+    PROJEKT_PRAEFIX + projekt.id,
+    JSON.stringify(vollstaendig),
+  );
+}
+
+export function loescheProjekt(id: string): void {
+  try {
+    localStorage.removeItem(PROJEKT_PRAEFIX + id);
+    if (leseAktuelleId() === id) localStorage.removeItem(AKTUELL_SCHLUESSEL);
+  } catch {
+    /* Nicht verfügbar — dann gibt es auch nichts zu löschen. */
+  }
+}
+
+export function leseAktuelleId(): string | null {
+  try {
+    return localStorage.getItem(AKTUELL_SCHLUESSEL);
+  } catch {
+    return null;
+  }
+}
+
+export function merkeAktuelleId(id: string): void {
+  try {
+    localStorage.setItem(AKTUELL_SCHLUESSEL, id);
+  } catch {
+    /* Nicht schlimm: dann startet der Editor beim nächsten Mal beim jüngsten. */
+  }
+}
+
+/**
+ * Holt die Einzelprojekt-Ablage der Fassung 2 in die neue Form herüber.
+ * Läuft genau einmal; danach ist der alte Schlüssel weg.
+ */
+function migriereAltbestand(): void {
+  let roh: string | null = null;
+  try {
+    roh = localStorage.getItem(ALT_SCHLUESSEL);
+  } catch {
+    return;
+  }
+  if (!roh) return;
+  try {
+    const alt = JSON.parse(roh) as {
+      formatVersion?: number;
+      name?: string;
+      workspace?: object;
+    };
+    // Nur Fassung 2 lässt sich übernehmen; ältere Blockformate passen nicht mehr.
+    if (alt.formatVersion === 2 && alt.workspace && typeof alt.name === "string") {
+      const id = neueId();
+      speichereProjekt({
+        id,
+        formatVersion: FORMAT_VERSION,
+        name: alt.name,
+        workspace: alt.workspace,
+        geaendertAm: new Date().toISOString(),
+      });
+      merkeAktuelleId(id);
+    }
+  } catch {
+    /* Kaputter Altbestand — verwerfen. */
+  }
+  try {
+    localStorage.removeItem(ALT_SCHLUESSEL);
+  } catch {
+    /* egal */
+  }
+}
+
+/**
+ * Ermittelt beim Start, welches Projekt zu öffnen ist: das zuletzt benutzte,
+ * sonst das jüngste, sonst keines (dann legt der Aufrufer ein neues an).
+ */
+export function oeffneStartprojekt(): Projekt | null {
+  migriereAltbestand();
+  const aktuelle = leseAktuelleId();
+  if (aktuelle) {
+    const projekt = ladeProjekt(aktuelle);
+    if (projekt) return projekt;
+  }
+  const erster = listeProjekte()[0];
+  return erster ? ladeProjekt(erster.id) : null;
+}
+
+/** Findet einen freien Namen wie „Mein Programm (2)". */
+export function freierName(vorschlag: string): string {
+  const vergeben = new Set(listeProjekte().map((p) => p.name));
+  if (!vergeben.has(vorschlag)) return vorschlag;
+  for (let n = 2; n < 1000; n++) {
+    const kandidat = `${vorschlag} (${n})`;
+    if (!vergeben.has(kandidat)) return kandidat;
+  }
+  return `${vorschlag} (${Date.now()})`;
 }

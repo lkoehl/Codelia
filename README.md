@@ -22,6 +22,11 @@ Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das
 Bundle eingebettet — es gibt keinen Server und keinen Download zur Laufzeit.
 Projekte liegen automatisch im `localStorage`, Format siehe `src/project/storage.ts`.
 
+Projekte lassen sich anlegen, umbenennen, kopieren und löschen; alles liegt im
+`localStorage` dieses Browsers. Zum Mitnehmen auf ein anderes Gerät gibt es Sichern
+und Öffnen als `.codelia.json`-Datei. Der Produktionsbuild ist eine PWA und läuft
+nach dem ersten Aufruf offline — die Firmware steckt im vorgehaltenen Bundle.
+
 Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB und
 zeigt die serielle Ausgabe des Boards an. Wo es kein WebUSB gibt — Safari, iPad —
 bleibt der Download, und die Datei wandert von Hand auf das Laufwerk `MINI`.
