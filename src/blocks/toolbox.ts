@@ -8,6 +8,7 @@ const COLOR_EINGABE = "#9C4FD1";
 const COLOR_SENSOREN = "#2E8B57";
 const COLOR_TON = "#C2185B";
 const COLOR_RGB = "#E85D2F";
+const COLOR_MOTOREN = "#1D6FA3";
 const COLOR_PINS = "#6B5B95";
 
 function block(type: string, extras?: Record<string, unknown>): object {
@@ -115,6 +116,19 @@ export const toolbox = {
         }),
         block("codelia_rgb_off"),
         block("colour_picker"),
+      ],
+    },
+    {
+      kind: "category",
+      name: "Motoren",
+      colour: COLOR_MOTOREN,
+      contents: [
+        block("codelia_motor_fahren", {
+          inputs: {
+            TEMPO: { shadow: { type: "math_number", fields: { NUM: 60 } } },
+          },
+        }),
+        block("codelia_motor_stopp"),
       ],
     },
     {

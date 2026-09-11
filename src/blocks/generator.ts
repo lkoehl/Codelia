@@ -143,6 +143,28 @@ pythonGenerator.forBlock["codelia_rgb_off"] = () => {
   return "rgb_leds.clear()\n";
 };
 
+// Motoren. Der DRV8835 läuft im PHASE/ENABLE-Betrieb: pin_M_MODE auf 1,
+// die DIR-Leitung gibt digital die Richtung vor, die SPEED-Leitung bekommt
+// ein PWM-Signal. Siehe docs/hardware-mini3.md — dort steht auch, was davon
+// noch am Gerät zu bestätigen ist.
+pythonGenerator.forBlock["codelia_motor_fahren"] = (block) => {
+  const motor = block.getFieldValue("MOTOR");
+  const richtung = block.getFieldValue("RICHTUNG");
+  const tempo = pythonGenerator.valueToCode(block, "TEMPO", Order.NONE) || "0";
+  return (
+    `pin_${motor}_DIR.write_digital(${richtung})\n` +
+    `motor_tempo(pin_${motor}_SPEED, ${tempo})\n`
+  );
+};
+
+pythonGenerator.forBlock["codelia_motor_stopp"] = (block) => {
+  const motor = block.getFieldValue("MOTOR");
+  if (motor === "BEIDE") {
+    return "motor_tempo(pin_M0_SPEED, 0)\nmotor_tempo(pin_M1_SPEED, 0)\n";
+  }
+  return `motor_tempo(pin_${motor}_SPEED, 0)\n`;
+};
+
 pythonGenerator.forBlock["codelia_pin_read_digital"] = (block) => {
   return [`pin${block.getFieldValue("PIN")}.read_digital()`, Order.ATOMIC];
 };
@@ -182,6 +204,11 @@ pythonGenerator.forBlock["colour_picker"] = (block) => {
 // Blöcke, die zusätzliche Python-Module brauchen (im Blockkatalog mit
 // docs/hardware-mini3.md gegen den Firmware-Quellcode verifiziert:
 // music und speech sind C-Module, neopixel ein eingefrorenes Modul).
+const MOTORBLOECKE = new Set([
+  "codelia_motor_fahren",
+  "codelia_motor_stopp",
+]);
+
 const MODUL_JE_BLOCK: Record<string, string[]> = {
   codelia_play_melody: ["music"],
   codelia_tone: ["music"],
@@ -213,6 +240,19 @@ export function generatePython(workspace: Blockly.Workspace): string {
   if (module.has("neopixel")) {
     prelude += "rgb_leds = neopixel.NeoPixel(pin_RGB, 3)\n";
   }
+  if (
+    workspace.getAllBlocks(false).some((block) => MOTORBLOECKE.has(block.type))
+  ) {
+    // Tempo kommt als 0 bis 100 aus den Blöcken, write_analog will 0 bis 1023
+    // und wirft außerhalb davon einen ValueError. Der Hilfsaufruf begrenzt
+    // deshalb, statt das Programm auf dem Board abstürzen zu lassen — und
+    // hält die einzelnen Blockzeilen kurz genug zum Lesen.
+    prelude +=
+      "pin_M_MODE.write_digital(1)\n" +
+      "\n" +
+      "def motor_tempo(pin, prozent):\n" +
+      "    pin.write_analog(max(0, min(100, prozent)) * 1023 // 100)\n";
+  }
 
   let startCode = "";
   for (const hat of workspace.getBlocksByType("codelia_on_start")) {
@@ -226,7 +266,11 @@ export function generatePython(workspace: Blockly.Workspace): string {
   // finish() stellt die Importe voran, die Standardblöcke unterwegs
   // angefordert haben (etwa "import random" für die Zufallszahl), und setzt
   // den Generator anschließend zurück.
-  const fertig = pythonGenerator.finish(prelude + startCode);
+  // Leerzeile zwischen Vorbau und eigentlichem Programm — sonst klebt etwa
+  // die Motor-Hilfsfunktion direkt am ersten Block.
+  const fertig = pythonGenerator.finish(
+    prelude ? prelude + "\n" + startCode : startCode,
+  );
   const { importe: fremdeImporte, rumpf } = trenneImporte(fertig);
 
   const importe = [

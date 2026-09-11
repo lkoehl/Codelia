@@ -172,6 +172,12 @@ pin_M0_SPEED.write_analog(512)   # Tempo 0..1023
 und ob die PWM-Frequenz (`set_analog_period()`) angepasst werden muss, damit die Motoren
 nicht pfeifen.
 
+Die Motorblöcke des Editors gehen von genau dieser Annahme aus. Ihr Tempo kommt als
+0 bis 100 herein und wird über eine erzeugte Hilfsfunktion auf 0 bis 1023 gespreizt und
+dabei begrenzt — `write_analog()` wirft außerhalb dieses Bereichs einen ValueError, was
+das Programm auf dem Board sofort beenden würde. Stellt sich die Betriebsart als anders
+heraus, ist nur `codelia_motor_fahren` in `src/blocks/generator.ts` zu ändern.
+
 ## Ungeklärt
 
 - **Lichtsensor:** Der mini 3 hat keinen eigenen. `display.read_light_level()` nutzt die

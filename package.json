@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:blocks": "esbuild scripts/blockcheck.mjs --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/blockcheck.cjs --log-level=warning && node node_modules/.cache/blockcheck.cjs | python3 scripts/blockcheck.py"
   },
   "dependencies": {
     "@blockly/field-colour": "^5.0.19",

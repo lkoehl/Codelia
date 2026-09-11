@@ -119,6 +119,22 @@ Siehe Liste unten. Dazu die Ausgabe des Serial-Monitors, sobald M4 steht.
 **Fertig, wenn:** Jeder Block der Liste erzeugt gültigen Python-Code und ist am echten
 Gerät einmal ausprobiert worden.
 
+🔸 **Erster Teil erledigt am 11.09.2026.** Die fehlende Kategorie **Motoren** ist
+ergänzt; damit ist der Blockkatalog v1 vollständig. Alle 47 Blocktypen erzeugen
+nachweislich gültiges Python — geprüft von Pythons eigenem Compiler, wiederholbar über:
+
+```bash
+npm run check:blocks
+```
+
+Das Skript baut jeden Block einzeln in einen Arbeitsraum ohne Browser, erzeugt den
+Code und lässt ihn syntaktisch prüfen. Neue Blöcke gehören hier durchgereicht,
+bevor sie als fertig gelten.
+
+**Noch offen:** das Ausprobieren am Gerät. Bei den Motoren steckt dahinter eine echte
+Unbekannte — die Betriebsart des DRV8835 ist aus dem Quellcode abgeleitet, nicht
+bestätigt. Siehe unten.
+
 ### M4 — WebUSB und Konsole
 
 `dapjs`-Flashen am Rechner, Web Serial für `print()`-Ausgaben und Fehlermeldungen.
@@ -269,7 +285,10 @@ Blöcke prüfen und das Ergebnis in `docs/hardware-mini3.md` nachtragen:
 - Startet `firmware/calliope-v3.hex` und meldet sich ein REPL auf der seriellen Schnittstelle?
 - RGB-LEDs über `neopixel.NeoPixel(pin_RGB, 3)`
 - Motoren über `pin_M_MODE` / `pin_M0_DIR` / `pin_M0_SPEED` — Betriebsart, Richtungslogik,
-  passende PWM-Frequenz
+  passende PWM-Frequenz. Die Blöcke gehen von PHASE/ENABLE aus (`MODE` auf 1,
+  `DIR` digital, `SPEED` als PWM). Trifft das nicht zu, ist nur
+  `codelia_motor_fahren` in `src/blocks/generator.ts` anzupassen — die Blöcke
+  selbst bleiben, wie sie sind.
 - Liefert `display.read_light_level()` sinnvolle Werte?
 - Liefert `temperature()` sinnvolle Werte?
 - Erscheint das Laufwerk `MINI` im iPad-Dateimanager und lässt sich die Hex dorthin kopieren?

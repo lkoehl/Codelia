@@ -11,6 +11,7 @@ const COLOR_EINGABE = "#9C4FD1";
 const COLOR_SENSOREN = "#2E8B57";
 const COLOR_TON = "#C2185B";
 const COLOR_RGB = "#E85D2F";
+const COLOR_MOTOREN = "#1D6FA3";
 const COLOR_PINS = "#6B5B95";
 
 export interface BlockDefinition {
@@ -448,6 +449,59 @@ export const blockDefinitions: BlockDefinition[] = [
     output: "Colour",
     colour: COLOR_RGB,
     tooltip: "Wähle eine Farbe, z. B. für die RGB-LEDs.",
+  },
+
+  // ---------- Motoren ----------
+  // Der mini 3 hat einen Motortreiber TI DRV8835 für zwei Motoren.
+  // Pinbelegung und Betriebsart stehen in docs/hardware-mini3.md.
+  {
+    type: "codelia_motor_fahren",
+    message0: "Motor %1 %2 mit Tempo %3",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "MOTOR",
+        options: [
+          ["A", "M0"],
+          ["B", "M1"],
+        ],
+      },
+      {
+        type: "field_dropdown",
+        name: "RICHTUNG",
+        options: [
+          ["vorwärts", "0"],
+          ["rückwärts", "1"],
+        ],
+      },
+      { type: "input_value", name: "TEMPO", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_MOTOREN,
+    inputsInline: true,
+    tooltip:
+      "Lässt einen Motor laufen. Tempo geht von 0 (aus) bis 100 (volle Kraft). Der Motor läuft weiter, bis du ihn stoppst.",
+  },
+  {
+    type: "codelia_motor_stopp",
+    message0: "Stoppe Motor %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "MOTOR",
+        options: [
+          ["A", "M0"],
+          ["B", "M1"],
+          ["A und B", "BEIDE"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_MOTOREN,
+    inputsInline: true,
+    tooltip: "Hält den Motor an.",
   },
 
   // ---------- Pins ----------
