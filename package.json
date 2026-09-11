@@ -16,6 +16,8 @@
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@microbit/microbit-fs": "^0.9.2",
     "blockly": "^11.0.0",
+    "dapjs": "^2.2.0",
+    "events": "^3.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

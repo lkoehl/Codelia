@@ -319,9 +319,13 @@ body {
   }
 }
 
-/* ---------- Schmaler Bildschirm: Seitenleiste unter den Editor ---------- */
+/* ---------- Schmaler Bildschirm: Seitenleiste unter den Editor ----------
 
-@media (max-width: 46rem) {
+   52rem statt eines knapperen Werts, damit das iPad im Hochformat (768 px)
+   sicher auf der gestapelten Seite landet. Bei nebeneinander bleiben dort
+   nur rund 480 px für die Bauklötze übrig — zu wenig zum Arbeiten.          */
+
+@media (max-width: 52rem) {
   .main {
     flex-direction: column;
     overflow-y: auto;
@@ -366,4 +370,65 @@ body {
 .text-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ---------- Verbindung zum Board ---------- */
+
+.btn-secondary {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-secondary:hover {
+  background: var(--paper-deep);
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+}
+
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.verbindung-status {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.serial-out {
+  margin: 0;
+  padding: 0.8rem;
+  background: #24221a;
+  color: #d8e8cf;
+  border-radius: 10px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  max-height: 14rem;
+  min-height: 6rem;
+}
+
+.help-alt {
+  margin: 0.9rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.5;
 }

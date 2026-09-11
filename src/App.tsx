@@ -10,6 +10,8 @@ import { buildHex } from "./hex/buildHex";
 import { loadProject, saveProject } from "./project/storage";
 import { defaultProgram } from "./project/defaultProgram";
 import { highlightPython } from "./python/highlight";
+import { useCalliope } from "./device/useCalliope";
+import { SerialMonitor } from "./device/SerialMonitor";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
@@ -53,6 +55,7 @@ export default function App() {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const mini = useCalliope();
 
   const refresh = useCallback(() => {
     const ws = workspaceRef.current;
@@ -156,16 +159,60 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!mini.fehler) return;
+    setToast({ kind: "error", text: mini.fehler });
+    mini.fehlerSchliessen();
+  }, [mini]);
+
+  useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 8000);
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  function handleDownload() {
+  // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
+  // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
+  // dann schon als Hinweis auf dem Bildschirm.
+  function erzeugeHex(): string | null {
     const ws = workspaceRef.current;
-    if (!ws) return;
+    if (!ws) return null;
     try {
       const { hex, storageRemaining } = buildHex(generatePython(ws));
+      if (storageRemaining < 1024) {
+        setToast({
+          kind: "error",
+          text: `Das Programm ist fast zu groß für das Board — es bleiben nur ${storageRemaining} Bytes frei. Kürze es besser etwas.`,
+        });
+      }
+      return hex;
+    } catch (error) {
+      setToast({
+        kind: "error",
+        text:
+          error instanceof Error
+            ? `Die Datei konnte nicht erzeugt werden: ${error.message}`
+            : "Die Datei konnte nicht erzeugt werden.",
+      });
+      return null;
+    }
+  }
+
+  async function handleUebertragen() {
+    const hex = erzeugeHex();
+    if (!hex) return;
+    const ok = await mini.uebertragen(hex);
+    if (ok) {
+      setToast({
+        kind: "ok",
+        text: "Übertragen. Dein Programm läuft jetzt auf dem Calliope mini.",
+      });
+    }
+  }
+
+  function handleDownload() {
+    const hex = erzeugeHex();
+    if (hex === null) return;
+    {
       const safeName =
         name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") ||
         "codelia";
@@ -179,20 +226,6 @@ export default function App() {
       setToast({
         kind: "ok",
         text: `„${safeName}.hex“ wurde geladen. Kopiere die Datei auf das Laufwerk „MINI“ — das Programm startet dann automatisch.`,
-      });
-      if (storageRemaining < 1024) {
-        setToast({
-          kind: "error",
-          text: `Das Programm ist fast zu groß für das Board — es bleiben nur ${storageRemaining} Bytes frei. Es wurde trotzdem geladen, kürze es besser etwas.`,
-        });
-      }
-    } catch (error) {
-      setToast({
-        kind: "error",
-        text:
-          error instanceof Error
-            ? `Die Datei konnte nicht erzeugt werden: ${error.message}`
-            : "Die Datei konnte nicht erzeugt werden.",
       });
     }
   }
@@ -256,7 +289,42 @@ export default function App() {
               />
             </svg>
           </button>
-          <button className="btn-primary" onClick={handleDownload}>
+          {mini.unterstuetzt && mini.status === "getrennt" && (
+            <button className="btn-secondary" onClick={mini.verbinden}>
+              Calliope verbinden
+            </button>
+          )}
+          {mini.status === "verbindet" && (
+            <span className="verbindung-status">Verbinde …</span>
+          )}
+          {(mini.status === "verbunden" || mini.status === "uebertraegt") && (
+            <>
+              <button
+                className="btn-secondary"
+                onClick={mini.trennen}
+                title="Verbindung zum Calliope mini trennen"
+              >
+                Verbunden
+              </button>
+              <button
+                className="btn-primary"
+                onClick={handleUebertragen}
+                disabled={mini.status === "uebertraegt"}
+              >
+                {mini.status === "uebertraegt"
+                  ? `Überträgt … ${Math.round(mini.fortschritt * 100)} %`
+                  : "Auf den Calliope übertragen"}
+              </button>
+            </>
+          )}
+          <button
+            className={
+              mini.status === "verbunden" || mini.status === "uebertraegt"
+                ? "btn-secondary"
+                : "btn-primary"
+            }
+            onClick={handleDownload}
+          >
             Als .hex laden
           </button>
         </div>
@@ -308,22 +376,61 @@ export default function App() {
             )}
           </section>
 
+          {mini.unterstuetzt && (
+            <SerialMonitor
+              ausgabe={mini.ausgabe}
+              verbunden={mini.status === "verbunden"}
+              onLeeren={mini.ausgabeLeeren}
+            />
+          )}
+
           <section className="panel help-panel">
             <h2>Auf den Calliope mini laden</h2>
-            <ol>
-              <li>
-                Klicke oben auf <strong>„Als .hex laden“</strong> — die Datei
-                landet im Downloads-Ordner.
-              </li>
-              <li>
-                Verbinde den Calliope mini 3 per USB und kopiere die Datei auf
-                das Laufwerk <strong>„MINI“</strong>.
-              </li>
-              <li>
-                Die gelbe LED am Board blinkt kurz — danach startet dein
-                Programm von selbst.
-              </li>
-            </ol>
+            {mini.unterstuetzt ? (
+              <>
+                <ol>
+                  <li>
+                    Calliope mini 3 per USB anschließen und oben auf{" "}
+                    <strong>„Calliope verbinden“</strong> klicken.
+                  </li>
+                  <li>
+                    Im Fenster des Browsers den Calliope auswählen und
+                    bestätigen.
+                  </li>
+                  <li>
+                    <strong>„Auf den Calliope übertragen“</strong> — fertig.
+                    Danach genügt für jede Änderung ein Klick.
+                  </li>
+                </ol>
+                <p className="help-alt">
+                  Geht auch ohne Verbinden: <strong>„Als .hex laden“</strong>{" "}
+                  und die Datei auf das Laufwerk <strong>„MINI“</strong>{" "}
+                  kopieren.
+                </p>
+              </>
+            ) : (
+              <>
+                <ol>
+                  <li>
+                    Auf <strong>„Als .hex laden“</strong> tippen — die Datei
+                    wird gespeichert.
+                  </li>
+                  <li>
+                    Calliope mini 3 per USB anschließen. In der Dateien-App
+                    erscheint das Laufwerk <strong>„MINI“</strong>.
+                  </li>
+                  <li>
+                    Die Datei dorthin kopieren. Die gelbe LED blinkt kurz,
+                    danach startet dein Programm von selbst.
+                  </li>
+                </ol>
+                <p className="help-alt">
+                  Direktes Übertragen kann dieser Browser nicht — das geht nur
+                  in Chrome oder Edge am Computer. Auf dem iPad ist der Weg über
+                  die Dateien-App der richtige.
+                </p>
+              </>
+            )}
           </section>
         </aside>
       </main>

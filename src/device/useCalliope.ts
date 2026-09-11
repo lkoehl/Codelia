@@ -1,0 +1,88 @@
+// React-Anbindung für die WebUSB-Verbindung zum Calliope mini 3.
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CalliopeVerbindung,
+  webUsbUnterstuetzt,
+  type Verbindungsstatus,
+} from "./calliope";
+
+/** Obergrenze für die serielle Ausgabe, damit lange Läufe den Speicher nicht volllaufen lassen. */
+const MAX_ZEICHEN = 20000;
+
+function kuerzeAusgabe(text: string): string {
+  if (text.length <= MAX_ZEICHEN) return text;
+  // An der nächsten Zeilengrenze abschneiden, damit keine halbe Zeile stehen bleibt.
+  const rest = text.slice(text.length - MAX_ZEICHEN);
+  const umbruch = rest.indexOf("\n");
+  return umbruch === -1 ? rest : rest.slice(umbruch + 1);
+}
+
+export interface CalliopeSteuerung {
+  unterstuetzt: boolean;
+  status: Verbindungsstatus;
+  /** 0 bis 1, nur während einer Übertragung aussagekräftig. */
+  fortschritt: number;
+  ausgabe: string;
+  fehler: string | null;
+  verbinden: () => Promise<void>;
+  trennen: () => Promise<void>;
+  uebertragen: (hex: string) => Promise<boolean>;
+  ausgabeLeeren: () => void;
+  fehlerSchliessen: () => void;
+}
+
+export function useCalliope(): CalliopeSteuerung {
+  const unterstuetzt = webUsbUnterstuetzt();
+  const [status, setStatus] = useState<Verbindungsstatus>(
+    unterstuetzt ? "getrennt" : "nicht-unterstuetzt",
+  );
+  const [fortschritt, setFortschritt] = useState(0);
+  const [ausgabe, setAusgabe] = useState("");
+  const [fehler, setFehler] = useState<string | null>(null);
+  const verbindungRef = useRef<CalliopeVerbindung | null>(null);
+
+  useEffect(() => {
+    if (!unterstuetzt) return;
+    const verbindung = new CalliopeVerbindung({
+      onStatus: setStatus,
+      onFortschritt: setFortschritt,
+      onSeriell: (text) => setAusgabe((vorher) => kuerzeAusgabe(vorher + text)),
+      onFehler: setFehler,
+    });
+    verbindungRef.current = verbindung;
+    return () => {
+      verbindung.aufraeumen();
+      verbindungRef.current = null;
+    };
+  }, [unterstuetzt]);
+
+  const verbinden = useCallback(async () => {
+    setFehler(null);
+    await verbindungRef.current?.verbinden();
+  }, []);
+
+  const trennen = useCallback(async () => {
+    await verbindungRef.current?.trennen();
+  }, []);
+
+  const uebertragen = useCallback(async (hex: string) => {
+    setFehler(null);
+    return (await verbindungRef.current?.uebertragen(hex)) ?? false;
+  }, []);
+
+  const ausgabeLeeren = useCallback(() => setAusgabe(""), []);
+  const fehlerSchliessen = useCallback(() => setFehler(null), []);
+
+  return {
+    unterstuetzt,
+    status,
+    fortschritt,
+    ausgabe,
+    fehler,
+    verbinden,
+    trennen,
+    uebertragen,
+    ausgabeLeeren,
+    fehlerSchliessen,
+  };
+}

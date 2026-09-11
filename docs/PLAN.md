@@ -36,7 +36,9 @@ Blöcke → Python → fertige `.hex` → aufs Board.
 |---|---|---|
 | Hardware- und Pin-Referenz | `docs/hardware-mini3.md` | aus CODAL-Quellcode verifiziert |
 | MicroPython-Firmware mini 3 | `firmware/calliope-v3.hex` | eingecheckt, Herkunft dokumentiert |
-| Python → fertige .hex | `spike/build-hex.mjs` | **läuft**, Rücklesen bestätigt |
+| Python → fertige .hex | `spike/build-hex.mjs` | **am Gerät bestätigt** (11.09.2026) |
+| Blockly-Editor, Blockkatalog v1 | `src/` | **am Gerät bestätigt** (11.09.2026) |
+| WebUSB-Übertragung und Konsole | `src/device/` | gebaut, **am Gerät noch ungetestet** |
 
 Der Durchstich ist damit **auf Software-Seite bewiesen**: `@microbit/microbit-fs@0.9.2`
 liest die Calliope-Firmware mit Board-ID `0x9903`, findet 20.480 Bytes Dateisystem,
@@ -93,6 +95,9 @@ Ohne Oberfläche. `spike/programm.hex` von Hand auf das Laufwerk `MINI` kopieren
 **Fertig, wenn:** Auf dem mini 3 blinkt ein Herz und ein Druck auf Taster A lässt
 „Hallo Codelia" über die Matrix laufen.
 
+✅ **Erledigt am 11.09.2026.** Damit sind zugleich bestätigt: die Firmware startet,
+die Einbettung über microbit-fs stimmt, `display`, `sleep` und die Taster tun es.
+
 Schlägt das fehl, ist die Firmware oder die Board-ID das Problem — dann zuerst prüfen, ob
 die unveränderte `firmware/calliope-v3.hex` selbst startet und einen REPL auf der seriellen
 Schnittstelle zeigt. **Alles Weitere hängt hieran; nicht darüber hinwegarbeiten.**
@@ -104,6 +109,8 @@ Download-Knopf erzeugt die `.hex` im Browser.
 
 **Fertig, wenn:** Ein im Browser zusammengeklicktes Blinkprogramm heruntergeladen, aufs
 Board kopiert und ausgeführt wird.
+
+✅ **Erledigt am 11.09.2026.** Die .hex entsteht in rund 140 ms vollständig im Browser.
 
 ### M3 — Blockkatalog v1
 
@@ -119,6 +126,15 @@ Beides mit sauberem Rückfall auf den Download-Weg, wenn der Browser es nicht ka
 
 **Fertig, wenn:** Auf einem iPad in Safari die Seite voll benutzbar ist und der
 Download-Weg angeboten wird, ohne dass irgendwo ein toter WebUSB-Knopf steht.
+
+🔸 **Gebaut am 11.09.2026, am Gerät noch nicht geprüft.** Umgesetzt sind: Verbinden per
+WebUSB (`dapjs`, Filter `0x0D28:0x0204`), Übertragen mit Fortschrittsanzeige, serielle
+Konsole über dieselbe Verbindung mit 115200 Baud, übersetzte Fehlermeldungen und
+Erkennen des Abziehens. Ohne WebUSB — also in Safari und auf dem iPad — verschwinden
+Verbindungsknopf und Konsole vollständig, und die Anleitung beschreibt den Weg über die
+Dateien-App. Beides ist im Browser geprüft, die gestapelte Ansicht auch in iPad-Breite.
+
+**Noch offen:** eine echte Übertragung auf ein angeschlossenes Board.
 
 ### M5 — Alltagstauglich
 

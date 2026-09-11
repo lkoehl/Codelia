@@ -24,6 +24,12 @@ Branch `oct24-mini3`, Dateien `src/codal_port/microbit_pin.c` und `modmicrobit.c
 
 Anschluss: USB-C. Board-ID gegenüber DAPLink/microbit-fs: **`0x9903`** (identisch mit micro:bit v2).
 
+Am USB meldet sich der mini 3 als DAPLink-Gerät mit **VID `0x0D28`, PID `0x0204`** —
+ebenfalls dieselbe Kennung wie beim micro:bit v2. Das ist der Filter für
+`navigator.usb.requestDevice()`. Geprüft gegen `calliope-edu/CalliopeWebUSBFlasher`.
+Die älteren mini 1 und 2 nutzen stattdessen einen Segger J-Link (`0x1366`) mit einem
+anderen Protokoll; sie sind hier bewusst nicht unterstützt.
+
 ## Pins, die aus MicroPython erreichbar sind
 
 Import: `from calliopemini import *`
