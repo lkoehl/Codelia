@@ -5,6 +5,16 @@ import * as Blockly from "blockly";
 export const codeliaTheme = Blockly.Theme.defineTheme("codelia", {
   name: "codelia",
   base: Blockly.Themes.Zelos,
+  blockStyles: {
+    // Blockly-Standardblöcke übernehmen ebenfalls die Kategorie-Farben.
+    logic_blocks: { colourPrimary: "#32B5C5" },
+    loop_blocks: { colourPrimary: "#D94645" },
+    math_blocks: { colourPrimary: "#0876AD" },
+    text_blocks: { colourPrimary: "#B8C91B" },
+    colour_blocks: { colourPrimary: "#F2C500" },
+    variable_blocks: { colourPrimary: "#9186B9" },
+    variable_dynamic_blocks: { colourPrimary: "#9186B9" },
+  },
   componentStyles: {
     workspaceBackgroundColour: "#faf7ef",
     toolboxBackgroundColour: "#f3efe4",

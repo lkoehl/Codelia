@@ -38,6 +38,26 @@ const HEART = [
   [0, 0, 1, 0, 0],
 ];
 
+const START_BLOCK_TYPE = "codelia_on_start";
+
+/**
+ * Jeder Arbeitsraum hat genau einen festen Einstiegspunkt. Der Block wird
+ * bewusst nicht im Werkzeugkasten angeboten: Ein neues oder importiertes
+ * Programm beginnt immer an derselben, verlässlichen Stelle.
+ */
+function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
+  let start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
+  if (!start) {
+    const neuerStart = workspace.newBlock(START_BLOCK_TYPE) as Blockly.BlockSvg;
+    neuerStart.initSvg();
+    neuerStart.moveBy(40, 40);
+    neuerStart.render();
+    start = neuerStart;
+  }
+  start.setDeletable(false);
+  start.setMovable(false);
+}
+
 function HeartMatrix() {
   return (
     <svg className="logo" viewBox="0 0 50 50" aria-hidden="true">
@@ -97,7 +117,7 @@ export default function App() {
     } catch (error) {
       setCodeError(error instanceof Error ? error.message : String(error));
     }
-    setIsEmpty(ws.getTopBlocks(true).length === 0);
+    setIsEmpty(ws.getAllBlocks(false).every((block) => block.type === START_BLOCK_TYPE));
   }, []);
 
   const speichereAktuell = useCallback(() => {
@@ -138,6 +158,7 @@ export default function App() {
   useEffect(() => {
     const div = blocklyDivRef.current;
     if (!div) return;
+    const editorFlaeche = div;
 
     const workspace = Blockly.inject(div, {
       toolbox,
@@ -178,6 +199,7 @@ export default function App() {
       merkeAktuelleId(id);
     }
 
+    sichereStartblock(workspace);
     updateOrphanBlocks(workspace);
     refresh();
 
@@ -185,14 +207,39 @@ export default function App() {
     // Python-Generators über die Browser-Konsole.
     (window as unknown as { __codelia: object }).__codelia = {
       workspace,
-      loadProgram: (json: object) =>
-        Blockly.serialization.workspaces.load(json, workspace),
+      loadProgram: (json: object) => {
+        Blockly.serialization.workspaces.load(json, workspace);
+        sichereStartblock(workspace);
+      },
       getProgram: () => Blockly.serialization.workspaces.save(workspace),
       getPython: () => generatePython(workspace),
       getHex: () => buildHex(generatePython(workspace)),
     };
 
+    function positioniereFlyout() {
+      const flyout = workspace.getFlyout();
+      if (!flyout?.isVisible()) return;
+      const flyoutSvg = flyout.getWorkspace().getParentSvg();
+      const breite = flyout.getWidth();
+      if (!flyoutSvg || !breite) return;
+
+      const freieBreite = editorFlaeche.getBoundingClientRect().width - breite - 16;
+      flyoutSvg.style.transform = `translate(${Math.max(0, freieBreite)}px, 0px)`;
+    }
+
     workspace.addChangeListener((event) => {
+      if (event.type === Blockly.Events.TOOLBOX_ITEM_SELECT) {
+        // Der Flyout bleibt ein Overlay, damit sich die bestehende Arbeit nie
+        // beim Öffnen einer Kategorie verschiebt. Nach dem Rendern setzen wir
+        // ihn an den rechten Rand des Arbeitsfelds — dort liegt er über der
+        // freien Fläche statt über den Blöcken am linken Startpunkt.
+        window.requestAnimationFrame(() => {
+          const auswahl = event as { newItem?: string };
+          if (!auswahl.newItem) return;
+          positioniereFlyout();
+        });
+        return;
+      }
       // Ansichts-Ereignisse (Scrollen, Zoomen) ändern das Programm nicht.
       if (event.type === Blockly.Events.UI) return;
       updateOrphanBlocks(workspace);
@@ -201,6 +248,7 @@ export default function App() {
 
     const resizeObserver = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
+      window.requestAnimationFrame(positioniereFlyout);
     });
     resizeObserver.observe(div);
 
@@ -243,6 +291,7 @@ export default function App() {
     try {
       ws.clear();
       Blockly.serialization.workspaces.load(projekt.workspace, ws);
+      sichereStartblock(ws);
     } finally {
       wechseltRef.current = false;
     }

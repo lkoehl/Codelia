@@ -1,18 +1,12 @@
 // Eigene Blöcke für Codelia. Definiert als JSON, damit sie später
 // einfach erweitert werden können (Blockkatalog v1, siehe docs/PLAN.md).
 //
-// Farbkanäle je Kategorie, damit der Werkzeugkasten lesbar bleibt:
-//   Grundlagen: Petrol · Anzeige: Bernstein · Eingabe: Violett
-//   Logik/Schleifen/Mathematik/Text: Eigenfarben des Blockly-Standardkatalogs.
-
-const COLOR_GRUNDLAGEN = "#0E7C86";
-const COLOR_ANZEIGE = "#E8A013";
-const COLOR_EINGABE = "#9C4FD1";
-const COLOR_SENSOREN = "#2E8B57";
-const COLOR_TON = "#C2185B";
-const COLOR_RGB = "#E85D2F";
-const COLOR_MOTOREN = "#1D6FA3";
-const COLOR_PINS = "#6B5B95";
+// Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
+const COLOR_AKTION = "#E9AE00";
+const COLOR_SENSOREN = "#8EA600";
+const COLOR_KONTROLLE = "#D94645";
+const COLOR_FARBEN = "#F2C500";
+const COLOR_BILDER = "#D600D7";
 
 export interface BlockDefinition {
   type: string;
@@ -29,18 +23,19 @@ export const blockDefinitions: BlockDefinition[] = [
     message0: "Beim Start",
     nextStatement: null,
     hat: "cap",
-    colour: COLOR_GRUNDLAGEN,
+    colour: COLOR_KONTROLLE,
     tooltip:
       "Diese Blöcke werden genau einmal ausgeführt, direkt wenn der Calliope startet. " +
       "Nur was hier dranhängt, landet im Programm.",
   },
   {
     type: "codelia_forever",
-    message0: "Wiederhole endlos %1",
-    args0: [{ type: "input_statement", name: "DO" }],
+    message0: "Wiederhole endlos",
+    message1: "%1",
+    args1: [{ type: "input_statement", name: "DO" }],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_GRUNDLAGEN,
+    colour: COLOR_KONTROLLE,
     tooltip:
       "Diese Blöcke laufen immer wieder von vorne, bis der Calliope ausgeschaltet wird.",
   },
@@ -56,7 +51,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_GRUNDLAGEN,
+    colour: COLOR_KONTROLLE,
     inputsInline: true,
     tooltip: "Pausiert das Programm. 1000 Millisekunden sind 1 Sekunde.",
   },
@@ -92,7 +87,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_BILDER,
     tooltip: "Zeigt ein festes Bild auf der LED-Matrix.",
   },
   {
@@ -101,7 +96,7 @@ export const blockDefinitions: BlockDefinition[] = [
     args0: [{ type: "input_value", name: "TEXT", check: "String" }],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip: "Der Text läuft einmal von rechts nach links über die LED-Matrix.",
   },
@@ -111,7 +106,7 @@ export const blockDefinitions: BlockDefinition[] = [
     args0: [{ type: "input_value", name: "NUM", check: "Number" }],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip: "Die Zahl läuft einmal über die LED-Matrix.",
   },
@@ -120,7 +115,7 @@ export const blockDefinitions: BlockDefinition[] = [
     message0: "Bildschirm löschen",
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_AKTION,
     tooltip: "Schaltet alle Leuchtpunkte der LED-Matrix aus.",
   },
   {
@@ -138,7 +133,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_AKTION,
     tooltip:
       "Schaltet die ganze LED-Matrix an oder aus. Bei „aus“ reagiert sie auf keine Anzeigeblöcke mehr.",
   },
@@ -159,7 +154,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_ANZEIGE,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip:
       "Schaltet einen einzelnen Leuchtpunkt. X und Y gehen von 0 bis 4, oben links ist 0/0.",
@@ -188,7 +183,7 @@ export const blockDefinitions: BlockDefinition[] = [
       },
     ],
     output: "Boolean",
-    colour: COLOR_EINGABE,
+    colour: COLOR_SENSOREN,
     tooltip:
       "„Wird gerade gedrückt“ ist wahr, solange der Finger drauf ist. „Wurde gedrückt“ ist einmal wahr, nachdem jemand gedrückt hat.",
   },
@@ -208,7 +203,7 @@ export const blockDefinitions: BlockDefinition[] = [
       },
     ],
     output: "Boolean",
-    colour: COLOR_EINGABE,
+    colour: COLOR_SENSOREN,
     tooltip:
       "Wahr, solange du den Bananenstecker (mit der anderen Hand am Minuspol bzw. GND) berührst.",
   },
@@ -216,7 +211,7 @@ export const blockDefinitions: BlockDefinition[] = [
     type: "codelia_logo_touched",
     message0: "Logo wird berührt",
     output: "Boolean",
-    colour: COLOR_EINGABE,
+    colour: COLOR_SENSOREN,
     tooltip:
       "Wahr, solange du die goldene Touch-Fläche mit dem Logo an der Oberseite berührst.",
   },
@@ -339,7 +334,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_TON,
+    colour: COLOR_AKTION,
     tooltip: "Spielt eine eingebaut Melodie über den Lautsprecher ab.",
   },
   {
@@ -351,7 +346,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_TON,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip:
       "Spielt einen einzelnen Ton. Menschliche Stimmen liegen etwa bei 85–255 Hz, eine Geige bis etwa 3000 Hz.",
@@ -376,7 +371,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_TON,
+    colour: COLOR_AKTION,
     tooltip: "Spielt ein eingebautes Geräusch ab.",
   },
   {
@@ -385,7 +380,7 @@ export const blockDefinitions: BlockDefinition[] = [
     args0: [{ type: "input_value", name: "TEXT", check: "String" }],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_TON,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip:
       "Lässt das Board den Text vorlesen (Roboterstimme). Funktioniert am besten mit kurzen, einfachen Wörtern.",
@@ -409,7 +404,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_RGB,
+    colour: COLOR_FARBEN,
     inputsInline: true,
     tooltip:
       "Setzt eine der drei bunten LEDs unter dem Board. Die Farbe leuchtet sofort.",
@@ -420,7 +415,7 @@ export const blockDefinitions: BlockDefinition[] = [
     args0: [{ type: "input_value", name: "FARBE", check: "Colour" }],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_RGB,
+    colour: COLOR_FARBEN,
     inputsInline: true,
     tooltip: "Setzt alle drei bunten LEDs auf dieselbe Farbe.",
   },
@@ -429,7 +424,7 @@ export const blockDefinitions: BlockDefinition[] = [
     message0: "LEDs aus",
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_RGB,
+    colour: COLOR_FARBEN,
     tooltip: "Schaltet alle drei bunten LEDs aus.",
   },
 
@@ -447,7 +442,7 @@ export const blockDefinitions: BlockDefinition[] = [
       },
     ],
     output: "Colour",
-    colour: COLOR_RGB,
+    colour: COLOR_FARBEN,
     tooltip: "Wähle eine Farbe, z. B. für die RGB-LEDs.",
   },
 
@@ -478,7 +473,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_MOTOREN,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip:
       "Lässt einen Motor laufen. Tempo geht von 0 (aus) bis 100 (volle Kraft). Der Motor läuft weiter, bis du ihn stoppst.",
@@ -499,7 +494,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_MOTOREN,
+    colour: COLOR_AKTION,
     inputsInline: true,
     tooltip: "Hält den Motor an.",
   },
@@ -521,7 +516,7 @@ export const blockDefinitions: BlockDefinition[] = [
       },
     ],
     output: "Number",
-    colour: COLOR_PINS,
+    colour: COLOR_SENSOREN,
     tooltip:
       "Liest 0 (aus) oder 1 (an) vom Bananenstecker, z. B. von einem Taster zwischen Pin und 3V.",
   },
@@ -541,7 +536,7 @@ export const blockDefinitions: BlockDefinition[] = [
       },
     ],
     output: "Number",
-    colour: COLOR_PINS,
+    colour: COLOR_SENSOREN,
     tooltip: "Liest eine Spannung am Bananenstecker als Zahl von 0 bis 1023.",
   },
   {
@@ -569,7 +564,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_PINS,
+    colour: COLOR_SENSOREN,
     inputsInline: true,
     tooltip: "Setzt den Bananenstecker auf 3 Volt (an) oder 0 Volt (aus).",
   },
@@ -591,7 +586,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: COLOR_PINS,
+    colour: COLOR_SENSOREN,
     inputsInline: true,
     tooltip:
       "Gibt eine Spannung zwischen 0 und 3,3 Volt aus — als Zahl von 0 bis 1023. Damit lassen z. B. LEDs dimmen.",
