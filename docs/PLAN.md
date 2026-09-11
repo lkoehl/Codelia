@@ -157,6 +157,25 @@ Anführungszeichen, Backslashes, Tabs und leerer Text laufen verlustfrei durch.
 
 **Noch offen:** eine echte Übertragung auf ein angeschlossenes Board.
 
+**Offener Punkt (11.09.2026): der schnelle Weg greift vermutlich nicht.** Am Gerät
+war kein Geschwindigkeitsunterschied spürbar. Ein Zwischending gibt es hier kaum —
+über die REPL wären es einige hundert Millisekunden, beim Vollflash rund zehn
+Sekunden. Bleibt es bei zehn, wird also still auf Weg 2 zurückgefallen.
+
+Beim Wiederaufnehmen in dieser Reihenfolge prüfen:
+
+1. Zeigt das Fenster „Ausgabe vom Board" überhaupt etwas an? Steht dort
+   „lässt sich nicht mitlesen", ist die serielle Verbindung das eigentliche
+   Problem — dann ist `startSerialRead`/`setSerialBaudrate` der Ansatzpunkt,
+   nicht die REPL.
+2. Falls das Mitlesen läuft: Die Zeile `[codelia] REPL-Weg nicht möglich …` in
+   der Browser-Konsole nennt den Grund. Wahrscheinlichster Kandidat ist, dass
+   auf `\x01` keine Antwort mit „raw REPL" kommt, weil die Ausgabe anders
+   lautet oder zu langsam eintrifft (Zeitlimit in `warteAufAntwort`).
+3. Als Gegenprobe hilft ein Terminalprogramm auf `/dev/tty.usbmodem*` mit
+   115200 Baud: Kommt dort nach Strg-C ein `>>>`, lebt die REPL, und der Fehler
+   liegt bei uns.
+
 ### M5 — Alltagstauglich
 
 Projekte speichern, laden, umbenennen, duplizieren. Autosave. Undo. Verständliche
