@@ -380,6 +380,7 @@ export default function App() {
             <SerialMonitor
               ausgabe={mini.ausgabe}
               verbunden={mini.status === "verbunden"}
+              nichtVerfuegbar={mini.seriellNichtVerfuegbar}
               onLeeren={mini.ausgabeLeeren}
             />
           )}

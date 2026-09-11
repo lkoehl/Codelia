@@ -23,6 +23,8 @@ export interface CalliopeSteuerung {
   /** 0 bis 1, nur während einer Übertragung aussagekräftig. */
   fortschritt: number;
   ausgabe: string;
+  /** Verbindung steht, aber dieses Board lässt sich nicht mitlesen. */
+  seriellNichtVerfuegbar: boolean;
   fehler: string | null;
   verbinden: () => Promise<void>;
   trennen: () => Promise<void>;
@@ -38,6 +40,7 @@ export function useCalliope(): CalliopeSteuerung {
   );
   const [fortschritt, setFortschritt] = useState(0);
   const [ausgabe, setAusgabe] = useState("");
+  const [seriellNichtVerfuegbar, setSeriellNichtVerfuegbar] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const verbindungRef = useRef<CalliopeVerbindung | null>(null);
 
@@ -47,6 +50,7 @@ export function useCalliope(): CalliopeSteuerung {
       onStatus: setStatus,
       onFortschritt: setFortschritt,
       onSeriell: (text) => setAusgabe((vorher) => kuerzeAusgabe(vorher + text)),
+      onSeriellNichtVerfuegbar: () => setSeriellNichtVerfuegbar(true),
       onFehler: setFehler,
     });
     verbindungRef.current = verbindung;
@@ -58,6 +62,7 @@ export function useCalliope(): CalliopeSteuerung {
 
   const verbinden = useCallback(async () => {
     setFehler(null);
+    setSeriellNichtVerfuegbar(false);
     await verbindungRef.current?.verbinden();
   }, []);
 
@@ -78,6 +83,7 @@ export function useCalliope(): CalliopeSteuerung {
     status,
     fortschritt,
     ausgabe,
+    seriellNichtVerfuegbar,
     fehler,
     verbinden,
     trennen,

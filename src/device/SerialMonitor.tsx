@@ -6,10 +6,16 @@ import { useEffect, useRef } from "react";
 interface Props {
   ausgabe: string;
   verbunden: boolean;
+  nichtVerfuegbar: boolean;
   onLeeren: () => void;
 }
 
-export function SerialMonitor({ ausgabe, verbunden, onLeeren }: Props) {
+export function SerialMonitor({
+  ausgabe,
+  verbunden,
+  nichtVerfuegbar,
+  onLeeren,
+}: Props) {
   const boxRef = useRef<HTMLPreElement>(null);
   const amEndeRef = useRef(true);
 
@@ -37,9 +43,11 @@ export function SerialMonitor({ ausgabe, verbunden, onLeeren }: Props) {
       </div>
       <pre className="serial-out" ref={boxRef} onScroll={beiScroll}>
         {ausgabe ||
-          (verbunden
-            ? "Verbunden. Hier erscheint, was dein Programm mit print() ausgibt — und Fehlermeldungen."
-            : "Noch nicht verbunden.")}
+          (nichtVerfuegbar
+            ? "Dieses Board lässt sich nicht mitlesen — die Übertragung funktioniert trotzdem."
+            : verbunden
+              ? "Verbunden. Hier erscheint, was dein Programm mit print() ausgibt — und Fehlermeldungen."
+              : "Noch nicht verbunden.")}
       </pre>
     </section>
   );
