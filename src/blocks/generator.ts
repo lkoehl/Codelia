@@ -1,0 +1,302 @@
+// Python-Generator für die Codelia-Blöcke.
+// Import von "blockly/python" registriert zusätzlich die Generatoren des
+// Standardkatalogs (Logik, Schleifen, Mathematik, Text, Variablen).
+import type * as Blockly from "blockly";
+import { pythonGenerator, Order } from "blockly/python";
+
+// ---------- Registrierung der Generatorfunktionen ----------
+
+pythonGenerator.forBlock["codelia_on_start"] = () => {
+  // Der Hut selbst erzeugt keinen Code — die daran angedockten Blöcke werden
+  // in generatePython() eingesammelt und an den Programmanfang gestellt
+  // (MicroPython führt main.py von oben nach unten aus).
+  return null;
+};
+
+pythonGenerator.forBlock["codelia_forever"] = (block) => {
+  const body = pythonGenerator.statementToCode(block, "DO") || "    pass\n";
+  return "while True:\n" + body;
+};
+
+pythonGenerator.forBlock["codelia_wait"] = (block) => {
+  const time =
+    pythonGenerator.valueToCode(block, "TIME", Order.NONE) || "1000";
+  return `sleep(${time})\n`;
+};
+
+pythonGenerator.forBlock["codelia_display_image"] = (block) => {
+  const image = block.getFieldValue("IMAGE");
+  return `display.show(Image.${image})\n`;
+};
+
+pythonGenerator.forBlock["codelia_display_text"] = (block) => {
+  const text = pythonGenerator.valueToCode(block, "TEXT", Order.NONE) || "''";
+  return `display.scroll(${text})\n`;
+};
+
+pythonGenerator.forBlock["codelia_display_number"] = (block) => {
+  const num = pythonGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
+  return `display.scroll(str(${num}))\n`;
+};
+
+pythonGenerator.forBlock["codelia_display_clear"] = () => {
+  return "display.clear()\n";
+};
+
+pythonGenerator.forBlock["codelia_display_on_off"] = (block) => {
+  return block.getFieldValue("STATUS") === "AN"
+    ? "display.on()\n"
+    : "display.off()\n";
+};
+
+pythonGenerator.forBlock["codelia_set_pixel"] = (block) => {
+  const x = pythonGenerator.valueToCode(block, "X", Order.NONE) || "0";
+  const y = pythonGenerator.valueToCode(block, "Y", Order.NONE) || "0";
+  const hell = block.getFieldValue("STATUS") === "AN" ? 9 : 0;
+  return `display.set_pixel(${x}, ${y}, ${hell})\n`;
+};
+
+pythonGenerator.forBlock["codelia_button_pressed"] = (block) => {
+  const button = block.getFieldValue("BUTTON");
+  const mode = block.getFieldValue("MODE");
+  return [`button_${button}.${mode}()`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_pin_touched"] = (block) => {
+  return [`pin${block.getFieldValue("PIN")}.is_touched()`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_logo_touched"] = () => {
+  return ["pin_logo.is_touched()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_acceleration"] = (block) => {
+  return [`accelerometer.${block.getFieldValue("ACHSE")}()`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_gesture"] = (block) => {
+  const gesture = block.getFieldValue("GESTE");
+  if (block.getFieldValue("MODE") === "was_gesture") {
+    return [`accelerometer.was_gesture('${gesture}')`, Order.ATOMIC];
+  }
+  return [`accelerometer.current_gesture() == '${gesture}'`, Order.RELATIONAL];
+};
+
+pythonGenerator.forBlock["codelia_compass"] = () => {
+  return ["compass.heading()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_temperature"] = () => {
+  return ["temperature()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_light"] = () => {
+  return ["display.read_light_level()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_sound_level"] = () => {
+  return ["microphone.sound_level()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_play_melody"] = (block) => {
+  return `music.play(music.${block.getFieldValue("MELODIE")})\n`;
+};
+
+pythonGenerator.forBlock["codelia_tone"] = (block) => {
+  const freq =
+    pythonGenerator.valueToCode(block, "FREQUENZ", Order.NONE) || "440";
+  const dauer =
+    pythonGenerator.valueToCode(block, "DAUER", Order.NONE) || "250";
+  return `music.pitch(${freq}, ${dauer})\n`;
+};
+
+pythonGenerator.forBlock["codelia_sound"] = (block) => {
+  return `audio.play(Sound.${block.getFieldValue("GERAEUSCH")})\n`;
+};
+
+pythonGenerator.forBlock["codelia_say"] = (block) => {
+  const text = pythonGenerator.valueToCode(block, "TEXT", Order.NONE) || "''";
+  return `speech.say(${text})\n`;
+};
+
+// „#rrggbb“ aus dem Farbfeld in „r, g, b“ umrechnen.
+function farbeZuRgb(feld: string): string {
+  const wert = parseInt(feld.replace(/[^0-9a-fA-F]/g, ""), 16);
+  if (Number.isNaN(wert)) return "255, 255, 255";
+  return `${(wert >> 16) & 255}, ${(wert >> 8) & 255}, ${wert & 255}`;
+}
+
+pythonGenerator.forBlock["codelia_rgb_one"] = (block) => {
+  const led = block.getFieldValue("LED");
+  const farbe =
+    pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
+  return `rgb_leds[${led}] = (${farbeZuRgb(farbe)})\nrgb_leds.show()\n`;
+};
+
+pythonGenerator.forBlock["codelia_rgb_all"] = (block) => {
+  const farbe =
+    pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
+  return `rgb_leds.fill((${farbeZuRgb(farbe)}))\nrgb_leds.show()\n`;
+};
+
+pythonGenerator.forBlock["codelia_rgb_off"] = () => {
+  return "rgb_leds.clear()\n";
+};
+
+pythonGenerator.forBlock["codelia_pin_read_digital"] = (block) => {
+  return [`pin${block.getFieldValue("PIN")}.read_digital()`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_pin_read_analog"] = (block) => {
+  return [`pin${block.getFieldValue("PIN")}.read_analog()`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_pin_write_digital"] = (block) => {
+  return `pin${block.getFieldValue("PIN")}.write_digital(${block.getFieldValue("WERT")})\n`;
+};
+
+pythonGenerator.forBlock["codelia_pin_write_analog"] = (block) => {
+  const wert =
+    pythonGenerator.valueToCode(block, "WERT", Order.NONE) || "0";
+  return `pin${block.getFieldValue("PIN")}.write_analog(${wert})\n`;
+};
+
+// Blocklys Standardgenerator schreibt für "ändere Variable um" einen
+// Typtest und dafür "from numbers import Number" an den Programmanfang.
+// Dieses Modul gibt es in MicroPython nicht (manifest.py friert nur neopixel
+// ein) — das Programm bricht auf dem Board sofort mit einem ImportError ab.
+// Die einfache Form ist ohnehin die, die Kinder erwarten.
+pythonGenerator.forBlock["math_change"] = (block) => {
+  const delta =
+    pythonGenerator.valueToCode(block, "DELTA", Order.ADDITIVE) || "0";
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  return `${name} = ${name} + ${delta}\n`;
+};
+
+pythonGenerator.forBlock["colour_picker"] = (block) => {
+  return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
+};
+
+// ---------- Programmzusammenbau ----------
+
+// Blöcke, die zusätzliche Python-Module brauchen (im Blockkatalog mit
+// docs/hardware-mini3.md gegen den Firmware-Quellcode verifiziert:
+// music und speech sind C-Module, neopixel ein eingefrorenes Modul).
+const MODUL_JE_BLOCK: Record<string, string[]> = {
+  codelia_play_melody: ["music"],
+  codelia_tone: ["music"],
+  codelia_say: ["speech"],
+  codelia_rgb_one: ["neopixel"],
+  codelia_rgb_all: ["neopixel"],
+  codelia_rgb_off: ["neopixel"],
+};
+
+// Erzeugt das komplette Python-Programm für einen Workspace.
+//
+// Es wird ausschließlich der Code erzeugt, der an "Beim Start"-Hüten hängt.
+// Lose Blöcke im Raum gelten als nicht fertig und werden ignoriert (sie
+// werden zusätzlich ausgegraut, siehe orphans.ts).
+export function generatePython(workspace: Blockly.Workspace): string {
+  // init() baut die Namensdatenbank für Variablen auf und leert die Sammlung
+  // der angeforderten Importe. Ohne diesen Aufruf wirft jeder Block aus den
+  // Kategorien Variablen, Schleifen und Mathematik beim Erzeugen eine
+  // Ausnahme ("Name database is not defined").
+  pythonGenerator.init(workspace);
+
+  const module = new Set<string>();
+  for (const block of workspace.getAllBlocks(false)) {
+    for (const m of MODUL_JE_BLOCK[block.type] ?? []) module.add(m);
+  }
+
+  // Vorbau, der vor allen Blöcken einmalig laufen muss.
+  let prelude = "";
+  if (module.has("neopixel")) {
+    prelude += "rgb_leds = neopixel.NeoPixel(pin_RGB, 3)\n";
+  }
+
+  let startCode = "";
+  for (const hat of workspace.getBlocksByType("codelia_on_start")) {
+    if (!hat.isEnabled()) continue;
+    const first = hat.getNextBlock();
+    if (!first) continue;
+    const body = pythonGenerator.blockToCode(first);
+    if (typeof body === "string" && body.trim()) startCode += body;
+  }
+
+  // finish() stellt die Importe voran, die Standardblöcke unterwegs
+  // angefordert haben (etwa "import random" für die Zufallszahl), und setzt
+  // den Generator anschließend zurück.
+  const fertig = pythonGenerator.finish(prelude + startCode);
+  const { importe: fremdeImporte, rumpf } = trenneImporte(fertig);
+
+  const importe = [
+    "from calliopemini import *",
+    ...[...module].sort().map((name) => `import ${name}`),
+    ...fremdeImporte,
+  ];
+
+  pruefeImporte(importe);
+
+  const teile = [[...new Set(importe)].join("\n")];
+  if (rumpf.trim()) teile.push(rumpf.trim());
+  // finish() trennt seine Blöcke mit drei Leerzeilen. Für Kinder, die hier
+  // zum ersten Mal Python lesen, ist ein kompakter Text angenehmer.
+  return teile.join("\n\n").replace(/\n{3,}/g, "\n\n") + "\n";
+}
+
+// Module, die die Firmware wirklich mitbringt — gegen mpconfigport.h und
+// manifest.py des Branches oct24-mini3 geprüft.
+//
+// Blockly-Standardblöcke stellen gelegentlich eigene Importe voran (so wollte
+// "ändere Variable um" ein "from numbers import Number"). Was hier nicht
+// steht, existiert auf dem Board nicht: das Programm bräche beim Start mit
+// einem ImportError ab, lange bevor irgendetwas sichtbar wird. Lieber hier
+// laut scheitern als still eine kaputte .hex ausliefern.
+const VERFUEGBARE_MODULE = new Set([
+  "calliopemini",
+  "audio",
+  "log",
+  "machine",
+  "music",
+  "neopixel",
+  "os",
+  "power",
+  "radio",
+  "random",
+  "speech",
+  "time",
+  "utime",
+]);
+
+function pruefeImporte(importe: string[]): void {
+  for (const zeile of importe) {
+    const treffer = zeile.match(/^(?:from\s+(\S+)\s+)?import\s+(\S+)/);
+    const modul = treffer?.[1] ?? treffer?.[2];
+    if (modul && !VERFUEGBARE_MODULE.has(modul.split(".")[0])) {
+      throw new Error(
+        `Das Modul „${modul}" gibt es auf dem Calliope mini nicht. ` +
+          `Der Block, der „${zeile.trim()}" erzeugt, braucht einen eigenen ` +
+          `Generator in src/blocks/generator.ts.`,
+      );
+    }
+  }
+}
+
+// Trennt die Importzeilen, die finish() vorangestellt hat, vom eigentlichen
+// Programm ab. So stehen am Ende alle Importe als ein Block ganz oben, statt
+// verstreut über mehrere Absätze.
+//
+// Bewusst textbasiert statt über pythonGenerator.definitions_: das Feld ist
+// Blockly-intern und könnte sich beim nächsten Versionssprung ändern.
+function trenneImporte(code: string): { importe: string[]; rumpf: string } {
+  const zeilen = code.split("\n");
+  const importe: string[] = [];
+  let i = 0;
+  for (; i < zeilen.length; i++) {
+    const zeile = zeilen[i];
+    if (zeile.trim() === "") continue;
+    if (!/^(from\s+\S+\s+)?import\s/.test(zeile)) break;
+    importe.push(zeile.trim());
+  }
+  return { importe, rumpf: zeilen.slice(i).join("\n") };
+}

@@ -1,0 +1,369 @@
+/* Codelia — warmes Papier, Tinte in dunklem Braun-Oliv, Bernstein als Akzent.
+   Schriften sind lokal gebündelt (Offline-Pflicht, siehe docs/PLAN.md). */
+
+:root {
+  --paper: #faf7ef;
+  --paper-deep: #f3efe4;
+  --panel: #fffdf6;
+  --ink: #33301f;
+  --ink-soft: #6e6852;
+  --line: #e6dfc9;
+  --accent: #b45309;
+  --accent-strong: #92400e;
+  --ok: #2f6b4f;
+  --danger: #a33a2a;
+  --radius: 14px;
+  --shadow: 0 1px 2px oklch(0.45 0.05 80 / 0.08), 0 8px 24px oklch(0.45 0.05 80 / 0.07);
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------- Kopfleiste ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  padding: 0.55rem clamp(0.75rem, 2.5vw, 1.5rem);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo {
+  width: 30px;
+  height: 30px;
+  fill: var(--accent);
+}
+
+.logo .dim {
+  fill: var(--line);
+}
+
+.brand-name {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 1.45rem;
+  letter-spacing: 0.01em;
+}
+
+.project-name {
+  flex: 0 1 16rem;
+  min-width: 6rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+}
+
+.project-name:hover {
+  border-color: var(--line);
+}
+
+.project-name:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.topbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.icon-btn svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.icon-btn:hover {
+  color: var(--ink);
+  background: var(--paper-deep);
+}
+
+.btn-primary {
+  font: inherit;
+  font-weight: 700;
+  color: #fffaf0;
+  background: var(--accent);
+  border: none;
+  border-radius: 10px;
+  padding: 0.6rem 1.1rem;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.btn-primary:hover {
+  background: var(--accent-strong);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* ---------- Hauptbereich ---------- */
+
+.main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.workspace-pane {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+
+.blockly-div {
+  position: absolute;
+  inset: 0;
+}
+
+.empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  pointer-events: none;
+  gap: 0.25rem;
+}
+
+.empty-hint p {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  max-width: 22rem;
+}
+
+.empty-hint-sub {
+  font-weight: 400 !important;
+  font-size: 0.95rem !important;
+}
+
+/* ---------- Seitenleiste ---------- */
+
+.side {
+  width: clamp(18rem, 26vw, 26rem);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--paper-deep);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem 1rem;
+  box-shadow: var(--shadow);
+}
+
+.panel h2 {
+  margin: 0;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.text-btn {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.15rem 0.3rem;
+  border-radius: 6px;
+}
+
+.text-btn:hover {
+  background: var(--paper-deep);
+  text-decoration: underline;
+}
+
+.python-code {
+  margin: 0;
+  padding: 0.8rem;
+  background: #2e2b1f;
+  color: #efe9d6;
+  border-radius: 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+  min-height: 8rem;
+}
+
+.tok-keyword {
+  color: #f0b429;
+}
+
+.tok-string {
+  color: #9ecb7a;
+}
+
+.tok-comment {
+  color: #8f886e;
+  font-style: italic;
+}
+
+.help-panel ol {
+  margin: 0.6rem 0 0;
+  padding-left: 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.help-panel li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.help-panel strong {
+  color: var(--ink);
+}
+
+/* ---------- Meldung ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  max-width: min(34rem, calc(100vw - 2rem));
+  padding: 0.75rem 1.1rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: #fffdf6;
+  background: var(--ok);
+  box-shadow: var(--shadow);
+  animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.toast-error {
+  background: var(--danger);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.75rem);
+  }
+}
+
+/* ---------- Schmaler Bildschirm: Seitenleiste unter den Editor ---------- */
+
+@media (max-width: 46rem) {
+  .main {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .workspace-pane {
+    min-height: 60vh;
+    flex: none;
+  }
+
+  .side {
+    width: auto;
+    border-left: none;
+  }
+
+  .brand-name {
+    display: none;
+  }
+}
+
+/* ---------- Fehler im Python-Feld ---------- */
+
+.code-error {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in oklab, var(--danger) 35%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--danger) 7%, var(--panel));
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.code-error-detail {
+  display: block;
+  margin-top: 10px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.text-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

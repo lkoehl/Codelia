@@ -1,0 +1,545 @@
+// Eigene Blöcke für Codelia. Definiert als JSON, damit sie später
+// einfach erweitert werden können (Blockkatalog v1, siehe docs/PLAN.md).
+//
+// Farbkanäle je Kategorie, damit der Werkzeugkasten lesbar bleibt:
+//   Grundlagen: Petrol · Anzeige: Bernstein · Eingabe: Violett
+//   Logik/Schleifen/Mathematik/Text: Eigenfarben des Blockly-Standardkatalogs.
+
+const COLOR_GRUNDLAGEN = "#0E7C86";
+const COLOR_ANZEIGE = "#E8A013";
+const COLOR_EINGABE = "#9C4FD1";
+const COLOR_SENSOREN = "#2E8B57";
+const COLOR_TON = "#C2185B";
+const COLOR_RGB = "#E85D2F";
+const COLOR_PINS = "#6B5B95";
+
+export interface BlockDefinition {
+  type: string;
+  [key: string]: unknown;
+}
+
+export const blockDefinitions: BlockDefinition[] = [
+  // ---------- Grundlagen ----------
+  {
+    // Der einzige Startblock — wie „Wenn Fahne geklickt" in Scratch:
+    // ein Hut-Element, an das unten Blöcke andocken. Oben lässt sich nichts
+    // anschließen, und er umrahmt die Blöcke nicht, sondern steht nur davor.
+    type: "codelia_on_start",
+    message0: "Beim Start",
+    nextStatement: null,
+    hat: "cap",
+    colour: COLOR_GRUNDLAGEN,
+    tooltip:
+      "Diese Blöcke werden genau einmal ausgeführt, direkt wenn der Calliope startet. " +
+      "Nur was hier dranhängt, landet im Programm.",
+  },
+  {
+    type: "codelia_forever",
+    message0: "Wiederhole endlos %1",
+    args0: [{ type: "input_statement", name: "DO" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_GRUNDLAGEN,
+    tooltip:
+      "Diese Blöcke laufen immer wieder von vorne, bis der Calliope ausgeschaltet wird.",
+  },
+  {
+    type: "codelia_wait",
+    message0: "Warte %1 Millisekunden",
+    args0: [
+      {
+        type: "input_value",
+        name: "TIME",
+        check: "Number",
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_GRUNDLAGEN,
+    inputsInline: true,
+    tooltip: "Pausiert das Programm. 1000 Millisekunden sind 1 Sekunde.",
+  },
+
+  // ---------- Anzeige ----------
+  {
+    type: "codelia_display_image",
+    message0: "Zeige Bild %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "IMAGE",
+        options: [
+          ["Herz", "HEART"],
+          ["Kleines Herz", "HEART_SMALL"],
+          ["Lächeln", "HAPPY"],
+          ["Grinsen", "SMILE"],
+          ["Traurig", "SAD"],
+          ["Verärgert", "ANGRY"],
+          ["Überrascht", "SURPRISED"],
+          ["Schläft", "ASLEEP"],
+          ["Ja", "YES"],
+          ["Nein", "NO"],
+          ["Pfeil hoch", "ARROW_N"],
+          ["Pfeil rechts", "ARROW_E"],
+          ["Pfeil runter", "ARROW_S"],
+          ["Pfeil links", "ARROW_W"],
+          ["Ente", "DUCK"],
+          ["Geist", "GHOST"],
+          ["Strichmännchen", "STICKFIGURE"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    tooltip: "Zeigt ein festes Bild auf der LED-Matrix.",
+  },
+  {
+    type: "codelia_display_text",
+    message0: "Zeige Text %1",
+    args0: [{ type: "input_value", name: "TEXT", check: "String" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    inputsInline: true,
+    tooltip: "Der Text läuft einmal von rechts nach links über die LED-Matrix.",
+  },
+  {
+    type: "codelia_display_number",
+    message0: "Zeige Zahl %1",
+    args0: [{ type: "input_value", name: "NUM", check: "Number" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    inputsInline: true,
+    tooltip: "Die Zahl läuft einmal über die LED-Matrix.",
+  },
+  {
+    type: "codelia_display_clear",
+    message0: "Bildschirm löschen",
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    tooltip: "Schaltet alle Leuchtpunkte der LED-Matrix aus.",
+  },
+  {
+    type: "codelia_display_on_off",
+    message0: "Anzeige %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "STATUS",
+        options: [
+          ["einschalten", "AN"],
+          ["ausschalten", "AUS"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    tooltip:
+      "Schaltet die ganze LED-Matrix an oder aus. Bei „aus“ reagiert sie auf keine Anzeigeblöcke mehr.",
+  },
+  {
+    type: "codelia_set_pixel",
+    message0: "Punkt X %1 Y %2 %3",
+    args0: [
+      { type: "input_value", name: "X", check: "Number" },
+      { type: "input_value", name: "Y", check: "Number" },
+      {
+        type: "field_dropdown",
+        name: "STATUS",
+        options: [
+          ["an", "AN"],
+          ["aus", "AUS"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_ANZEIGE,
+    inputsInline: true,
+    tooltip:
+      "Schaltet einen einzelnen Leuchtpunkt. X und Y gehen von 0 bis 4, oben links ist 0/0.",
+  },
+
+  // ---------- Eingabe ----------
+  {
+    type: "codelia_button_pressed",
+    message0: "Taster %1 %2",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "BUTTON",
+        options: [
+          ["A", "a"],
+          ["B", "b"],
+        ],
+      },
+      {
+        type: "field_dropdown",
+        name: "MODE",
+        options: [
+          ["wird gerade gedrückt", "is_pressed"],
+          ["wurde gedrückt", "was_pressed"],
+        ],
+      },
+    ],
+    output: "Boolean",
+    colour: COLOR_EINGABE,
+    tooltip:
+      "„Wird gerade gedrückt“ ist wahr, solange der Finger drauf ist. „Wurde gedrückt“ ist einmal wahr, nachdem jemand gedrückt hat.",
+  },
+  {
+    type: "codelia_pin_touched",
+    message0: "Pin %1 wird berührt",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "PIN",
+        options: [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+          ["3", "3"],
+        ],
+      },
+    ],
+    output: "Boolean",
+    colour: COLOR_EINGABE,
+    tooltip:
+      "Wahr, solange du den Bananenstecker (mit der anderen Hand am Minuspol bzw. GND) berührst.",
+  },
+  {
+    type: "codelia_logo_touched",
+    message0: "Logo wird berührt",
+    output: "Boolean",
+    colour: COLOR_EINGABE,
+    tooltip:
+      "Wahr, solange du die goldene Touch-Fläche mit dem Logo an der Oberseite berührst.",
+  },
+
+  // ---------- Sensoren ----------
+  {
+    type: "codelia_acceleration",
+    message0: "Beschleunigung %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "ACHSE",
+        options: [
+          ["X (links–rechts)", "get_x"],
+          ["Y (vor–zurück)", "get_y"],
+          ["Z (oben–unten)", "get_z"],
+        ],
+      },
+    ],
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Beschleunigung auf einer Achse, von −2000 bis 2000. Ruhig liegend zeigt die Z-Achse etwa 1000 (Erdanziehung).",
+  },
+  {
+    type: "codelia_gesture",
+    message0: "Geste %1 %2",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "MODE",
+        options: [
+          ["wurde erkannt", "was_gesture"],
+          ["wird gerade erkannt", "current_gesture"],
+        ],
+      },
+      {
+        type: "field_dropdown",
+        name: "GESTE",
+        options: [
+          ["geschüttelt", "shake"],
+          ["nach oben gekippt", "up"],
+          ["nach unten gekippt", "down"],
+          ["nach links gekippt", "left"],
+          ["nach rechts gekippt", "right"],
+          ["Bildschirm nach oben", "face up"],
+          ["Bildschirm nach unten", "face down"],
+          ["freier Fall", "freefall"],
+        ],
+      },
+    ],
+    output: "Boolean",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Erkennt Bewegungen des Boards, z. B. Schütteln oder Kippen. „Wurde erkannt“ reagiert einmalig auf die Bewegung.",
+  },
+  {
+    type: "codelia_compass",
+    message0: "Kompassrichtung",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Richtung des Boards in Grad (0–359), 0 ist Norden. Muss beim ersten Nutzen kalibriert werden — das Board zeigt dann ein Muster zum Drehen an.",
+  },
+  {
+    type: "codelia_temperature",
+    message0: "Temperatur am Chip (°C)",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Das ist die Temperatur im Prozessorchip selbst, nicht die Raumtemperatur. Der Chip liegt meist ein paar Grad über der Raumtemperatur.",
+  },
+  {
+    type: "codelia_light",
+    message0: "Lichtstärke",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Wie hell es rund um das Board ist (0–255). Die LED-Matrix wirkt dabei als Lichtsensor.",
+  },
+  {
+    type: "codelia_sound_level",
+    message0: "Lautstärke",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip: "Wie laut es gerade ist (0–255), gemessen am Mikrofon des Boards.",
+  },
+
+  // ---------- Ton ----------
+  {
+    type: "codelia_play_melody",
+    message0: "Spiele Melodie %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "MELODIE",
+        options: [
+          ["Beethoven (Ta-ta-ta-tááá)", "DADADADUM"],
+          ["Ode an die Freude", "ODE"],
+          ["Der Entertainer", "ENTERTAINER"],
+          ["Präludium", "PRELUDE"],
+          ["Hochzeitsmarsch", "WEDDING"],
+          ["Geburtstagslied", "BIRTHDAY"],
+          ["Trauermarsch", "FUNERAL"],
+          ["Klingelton", "RINGTONE"],
+          ["Funk", "FUNK"],
+          ["Blues", "BLUES"],
+          ["Nyan Cat", "NYAN"],
+          ["Witz-Refrain", "PUNCHLINE"],
+          ["Bösewicht", "BADDY"],
+          ["Verfolgungsjagd", "CHASE"],
+          ["Kurzes Piepen", "BA_DING"],
+          ["Seufzer", "WAWAWAWAA"],
+          ["Sprung nach oben", "JUMP_UP"],
+          ["Sprung nach unten", "JUMP_DOWN"],
+          ["Einschalten", "POWER_UP"],
+          ["Ausschalten", "POWER_DOWN"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_TON,
+    tooltip: "Spielt eine eingebaut Melodie über den Lautsprecher ab.",
+  },
+  {
+    type: "codelia_tone",
+    message0: "Spiele Ton %1 Hz für %2 Millisekunden",
+    args0: [
+      { type: "input_value", name: "FREQUENZ", check: "Number" },
+      { type: "input_value", name: "DAUER", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_TON,
+    inputsInline: true,
+    tooltip:
+      "Spielt einen einzelnen Ton. Menschliche Stimmen liegen etwa bei 85–255 Hz, eine Geige bis etwa 3000 Hz.",
+  },
+  {
+    type: "codelia_sound",
+    message0: "Spiele Geräusch %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "GERAEUSCH",
+        options: [
+          ["Kichern", "GIGGLE"],
+          ["Fröhlich", "HAPPY"],
+          ["Hallo", "HELLO"],
+          ["Traurig", "SAD"],
+          ["Albern", "SILLY"],
+          ["Funkeln", "TWINKLE"],
+          ["Gähnen", "YAWN"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_TON,
+    tooltip: "Spielt ein eingebautes Geräusch ab.",
+  },
+  {
+    type: "codelia_say",
+    message0: "Sage %1",
+    args0: [{ type: "input_value", name: "TEXT", check: "String" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_TON,
+    inputsInline: true,
+    tooltip:
+      "Lässt das Board den Text vorlesen (Roboterstimme). Funktioniert am besten mit kurzen, einfachen Wörtern.",
+  },
+
+  // ---------- RGB-LEDs ----------
+  {
+    type: "codelia_rgb_one",
+    message0: "Setze LED %1 auf %2",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "LED",
+        options: [
+          ["1 (links)", "0"],
+          ["2 (mitte)", "1"],
+          ["3 (rechts)", "2"],
+        ],
+      },
+      { type: "input_value", name: "FARBE", check: "Colour" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_RGB,
+    inputsInline: true,
+    tooltip:
+      "Setzt eine der drei bunten LEDs unter dem Board. Die Farbe leuchtet sofort.",
+  },
+  {
+    type: "codelia_rgb_all",
+    message0: "Setze alle LEDs auf %1",
+    args0: [{ type: "input_value", name: "FARBE", check: "Colour" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_RGB,
+    inputsInline: true,
+    tooltip: "Setzt alle drei bunten LEDs auf dieselbe Farbe.",
+  },
+  {
+    type: "codelia_rgb_off",
+    message0: "LEDs aus",
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_RGB,
+    tooltip: "Schaltet alle drei bunten LEDs aus.",
+  },
+
+  // ---------- Farben ----------
+  // Blockly 11 hat die Farbblöcke entfernt; mit dem Plugin @blockly/field-colour
+  // bauen wir uns einen schlichten Farbwähler-Block zurück.
+  {
+    type: "colour_picker",
+    message0: "%1",
+    args0: [
+      {
+        type: "field_colour",
+        name: "COLOUR",
+        colour: "#ff0000",
+      },
+    ],
+    output: "Colour",
+    colour: COLOR_RGB,
+    tooltip: "Wähle eine Farbe, z. B. für die RGB-LEDs.",
+  },
+
+  // ---------- Pins ----------
+  {
+    type: "codelia_pin_read_digital",
+    message0: "Lies Pin %1 digital",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "PIN",
+        options: [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+          ["3", "3"],
+        ],
+      },
+    ],
+    output: "Number",
+    colour: COLOR_PINS,
+    tooltip:
+      "Liest 0 (aus) oder 1 (an) vom Bananenstecker, z. B. von einem Taster zwischen Pin und 3V.",
+  },
+  {
+    type: "codelia_pin_read_analog",
+    message0: "Lies Pin %1 analog",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "PIN",
+        options: [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+          ["3", "3"],
+        ],
+      },
+    ],
+    output: "Number",
+    colour: COLOR_PINS,
+    tooltip: "Liest eine Spannung am Bananenstecker als Zahl von 0 bis 1023.",
+  },
+  {
+    type: "codelia_pin_write_digital",
+    message0: "Schreibe Pin %1 %2",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "PIN",
+        options: [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+          ["3", "3"],
+        ],
+      },
+      {
+        type: "field_dropdown",
+        name: "WERT",
+        options: [
+          ["an", "1"],
+          ["aus", "0"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_PINS,
+    inputsInline: true,
+    tooltip: "Setzt den Bananenstecker auf 3 Volt (an) oder 0 Volt (aus).",
+  },
+  {
+    type: "codelia_pin_write_analog",
+    message0: "Schreibe Pin %1 Wert %2",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "PIN",
+        options: [
+          ["0", "0"],
+          ["1", "1"],
+          ["2", "2"],
+          ["3", "3"],
+        ],
+      },
+      { type: "input_value", name: "WERT", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_PINS,
+    inputsInline: true,
+    tooltip:
+      "Gibt eine Spannung zwischen 0 und 3,3 Volt aus — als Zahl von 0 bis 1023. Damit lassen z. B. LEDs dimmen.",
+  },
+];
