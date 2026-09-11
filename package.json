@@ -1,0 +1,29 @@
+{
+  "name": "codelia-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Blockly-Editor für den Calliope mini 3 — Blöcke zu Python zu einer fertigen .hex, ohne Server.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@blockly/field-colour": "^5.0.19",
+    "@fontsource/atkinson-hyperlegible": "^5.2.5",
+    "@fontsource/baloo-2": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "@microbit/microbit-fs": "^0.9.2",
+    "blockly": "^11.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.7"
+  }
+}
