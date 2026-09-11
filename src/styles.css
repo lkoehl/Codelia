@@ -607,6 +607,77 @@ body {
   color: var(--ink-soft);
 }
 
+/* ---------- Variable anlegen ---------- */
+
+.variablen-dialog {
+  width: min(27rem, 100%);
+}
+
+.dialog-einleitung {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.form-input {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.form-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.form-fehler {
+  margin: 0.55rem 0 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.dialog-aktionen-rechts {
+  justify-content: flex-end;
+  margin: 1.25rem 0 0;
+}
+
+/* Blocklys Standard-Flyoutknopf ist absichtlich sehr neutral. In der
+   Variablenkategorie wird er zum klaren, einladenden Einstiegspunkt. */
+.blocklyFlyoutButtonBackground {
+  fill: #9186b9 !important;
+  stroke: color-mix(in srgb, #9186b9 78%, #675d8a) !important;
+  stroke-width: 1 !important;
+}
+
+.blocklyFlyoutButtonShadow {
+  fill: #675d8a !important;
+  fill-opacity: 0.28 !important;
+}
+
+.blocklyFlyoutButton .blocklyText {
+  fill: #fffdf6 !important;
+  font-family: "Atkinson Hyperlegible", sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+.blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground {
+  fill: #7f74aa !important;
+}
+
 /* ---------- Simulator ---------- */
 
 .sim-panel {

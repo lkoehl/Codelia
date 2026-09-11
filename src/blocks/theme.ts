@@ -20,7 +20,9 @@ export const codeliaTheme = Blockly.Theme.defineTheme("codelia", {
     toolboxBackgroundColour: "#f3efe4",
     flyoutBackgroundColour: "#fdfbf5",
     flyoutForegroundColour: "#4a4437",
-    flyoutOpacity: 1,
+    // Der Flyout bleibt lesbar, lässt aber die Arbeitsfläche darunter als
+    // räumlichen Bezug dezent durchscheinen.
+    flyoutOpacity: 0.86,
     scrollbarColour: "#d8d1bf",
     scrollbarOpacity: 0.6,
     insertionMarkerColour: "#b8ae97",

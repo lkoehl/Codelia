@@ -86,12 +86,13 @@ export const toolbox = {
     },
     { kind: "category", name: "Bilder", colour: COLOR_BILDER, contents: [block("codelia_display_image")] },
     {
-      kind: "category", name: "Variablen", colour: COLOR_VARIABLEN,
-      contents: [
-        block("variables_set", { inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } } }),
-        block("variables_get"),
-        block("math_change", { inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } } }),
-      ],
+      kind: "category",
+      name: "Variablen",
+      colour: COLOR_VARIABLEN,
+      // Codelia erzeugt diese Kategorie dynamisch: zunächst nur einen
+      // gestalteten Erstellen-Knopf, danach passende Blöcke für die eigenen
+      // Variablen.
+      custom: "CODELIA_VARIABLES",
     },
   ],
 } as unknown as Blockly.utils.toolbox.ToolboxDefinition;

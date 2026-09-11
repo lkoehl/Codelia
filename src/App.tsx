@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import * as Blockly from "blockly";
 import * as deMessages from "blockly/msg/de";
 import { blockDefinitions } from "./blocks/definitions";
@@ -31,6 +31,11 @@ import { SerialMonitor } from "./device/SerialMonitor";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
+// Der einzige Flyout-Knopf ist „Neue Variable anlegen“. Großzügige Maße machen
+// ihn zu einem klaren Einstiegspunkt statt zu einem unscheinbaren Textchip.
+Blockly.FlyoutButton.TEXT_MARGIN_X = 48;
+Blockly.FlyoutButton.TEXT_MARGIN_Y = 16;
+Blockly.FlyoutButton.BORDER_RADIUS = 10;
 
 const HEART = [
   [0, 1, 0, 1, 0],
@@ -97,6 +102,9 @@ export default function App() {
   const [name, setName] = useState("Mein Programm");
   const [eintraege, setEintraege] = useState<ProjektEintrag[]>([]);
   const [dialogOffen, setDialogOffen] = useState(false);
+  const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
+  const [variablenName, setVariablenName] = useState("");
+  const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
 
   // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
   // aktuellen Stand sieht.
@@ -170,7 +178,6 @@ export default function App() {
   useEffect(() => {
     const div = blocklyDivRef.current;
     if (!div) return;
-    const editorFlaeche = div;
 
     const workspace = Blockly.inject(div, {
       toolbox,
@@ -232,30 +239,53 @@ export default function App() {
       getHex: () => buildHex(generatePython(workspace)),
     });
 
-    function positioniereFlyout() {
-      const flyout = workspace.getFlyout();
-      if (!flyout?.isVisible()) return;
-      const flyoutSvg = flyout.getWorkspace().getParentSvg();
-      const breite = flyout.getWidth();
-      if (!flyoutSvg || !breite) return;
+    workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
+      const variablen = workspace.getAllVariables();
+      const ersteVariable = variablen[0];
+      const inhalt: object[] = [
+        {
+          kind: "button",
+          text: "Neue Variable anlegen",
+          callbackKey: "CODELIA_CREATE_VARIABLE",
+        },
+      ];
 
-      const freieBreite = editorFlaeche.getBoundingClientRect().width - breite - 16;
-      flyoutSvg.style.transform = `translate(${Math.max(0, freieBreite)}px, 0px)`;
-    }
+      if (ersteVariable) {
+        const variableId = ersteVariable.getId();
+        inhalt.push(
+          {
+            kind: "block",
+            type: "variables_set",
+            fields: { VAR: { id: variableId } },
+            inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } },
+          },
+          {
+            kind: "block",
+            type: "math_change",
+            fields: { VAR: { id: variableId } },
+            inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
+          },
+          { kind: "label", text: "Deine Variablen" },
+        );
+        for (const variable of variablen) {
+          inhalt.push({
+            kind: "block",
+            type: "variables_get",
+            fields: { VAR: { id: variable.getId() } },
+          });
+        }
+      }
+
+      return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
+    });
+
+    workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", () => {
+      setVariablenName("");
+      setVariablenFehler(null);
+      setVariablenDialogOffen(true);
+    });
 
     workspace.addChangeListener((event) => {
-      if (event.type === Blockly.Events.TOOLBOX_ITEM_SELECT) {
-        // Der Flyout bleibt ein Overlay, damit sich die bestehende Arbeit nie
-        // beim Öffnen einer Kategorie verschiebt. Nach dem Rendern setzen wir
-        // ihn an den rechten Rand des Arbeitsfelds — dort liegt er über der
-        // freien Fläche statt über den Blöcken am linken Startpunkt.
-        window.requestAnimationFrame(() => {
-          const auswahl = event as { newItem?: string };
-          if (!auswahl.newItem) return;
-          positioniereFlyout();
-        });
-        return;
-      }
       // Ansichts-Ereignisse (Scrollen, Zoomen) ändern das Programm nicht.
       if (event.type === Blockly.Events.UI) return;
       updateOrphanBlocks(workspace);
@@ -264,7 +294,6 @@ export default function App() {
 
     const resizeObserver = new ResizeObserver(() => {
       Blockly.svgResize(workspace);
-      window.requestAnimationFrame(positioniereFlyout);
     });
     resizeObserver.observe(div);
 
@@ -389,6 +418,24 @@ export default function App() {
         text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar.",
       });
     }
+  }
+
+  function handleVariableErstellen(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const workspace = workspaceRef.current;
+    const neuerName = variablenName.trim();
+    if (!workspace || !neuerName) {
+      setVariablenFehler("Gib deiner Variable einen Namen.");
+      return;
+    }
+    if (workspace.getVariable(neuerName)) {
+      setVariablenFehler(`Die Variable „${neuerName}“ gibt es bereits.`);
+      return;
+    }
+
+    workspace.createVariable(neuerName);
+    workspace.refreshToolboxSelection();
+    setVariablenDialogOffen(false);
   }
 
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
@@ -690,6 +737,52 @@ export default function App() {
           onImportieren={handleImportieren}
           onSchliessen={() => setDialogOffen(false)}
         />
+      )}
+
+      {variablenDialogOffen && (
+        <div className="dialog-hintergrund" role="presentation">
+          <form
+            className="dialog variablen-dialog"
+            onSubmit={handleVariableErstellen}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="variablen-dialog-titel"
+          >
+            <div className="dialog-kopf">
+              <h2 id="variablen-dialog-titel">Neue Variable</h2>
+            </div>
+            <p className="dialog-einleitung">
+              Gib deiner Variable einen kurzen, eindeutigen Namen.
+            </p>
+            <label className="form-label" htmlFor="variablen-name">
+              Name der Variable
+            </label>
+            <input
+              id="variablen-name"
+              className="form-input"
+              value={variablenName}
+              onChange={(e) => {
+                setVariablenName(e.target.value);
+                setVariablenFehler(null);
+              }}
+              placeholder="z. B. Punkte"
+              autoFocus
+            />
+            {variablenFehler && <p className="form-fehler" role="alert">{variablenFehler}</p>}
+            <div className="dialog-aktionen dialog-aktionen-rechts">
+              <button
+                className="btn-secondary"
+                type="button"
+                onClick={() => setVariablenDialogOffen(false)}
+              >
+                Abbrechen
+              </button>
+              <button className="btn-primary" type="submit">
+                Variable erstellen
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {toast && (
