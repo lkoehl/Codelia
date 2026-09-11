@@ -27,9 +27,27 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 Blockly.defineBlocksWithJsonArray(blockDefinitions);
 
+// Kategorien, die ihren Inhalt erst zur Laufzeit im Browser aufbauen, haben
+// im Werkzeugkasten keine Blockliste, die sich hier auslesen ließe. Damit sie
+// trotzdem mitgeprüft werden, stehen ihre Blöcke hier — sonst fielen sie
+// unbemerkt aus der Prüfung, sobald eine Kategorie dynamisch wird.
+const BLOECKE_DYNAMISCHER_KATEGORIEN = {
+  CODELIA_VARIABLES: ["variables_set", "variables_get", "math_change"],
+};
+
 function sammleTypen(knoten, hinein = []) {
   for (const kind of knoten.contents ?? []) {
-    if (kind.kind === "category") sammleTypen(kind, hinein);
+    if (kind.custom) {
+      const bekannt = BLOECKE_DYNAMISCHER_KATEGORIEN[kind.custom];
+      if (!bekannt) {
+        throw new Error(
+          `Die Kategorie „${kind.name}" baut ihren Inhalt dynamisch auf ` +
+            `(custom: "${kind.custom}"). Trage ihre Blöcke in ` +
+            `BLOECKE_DYNAMISCHER_KATEGORIEN ein, sonst prüft sie niemand.`,
+        );
+      }
+      hinein.push(...bekannt);
+    } else if (kind.kind === "category") sammleTypen(kind, hinein);
     else if (kind.type) hinein.push(kind.type);
   }
   return hinein;
