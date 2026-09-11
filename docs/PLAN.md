@@ -39,6 +39,7 @@ Blöcke → Python → fertige `.hex` → aufs Board.
 | Python → fertige .hex | `spike/build-hex.mjs` | **am Gerät bestätigt** (11.09.2026) |
 | Blockly-Editor, Blockkatalog v1 | `src/` | **am Gerät bestätigt** (11.09.2026) |
 | WebUSB-Übertragung und Konsole | `src/device/` | gebaut, **am Gerät noch ungetestet** |
+| Simulator | `src/sim/` | gebaut, im Browser geprüft |
 
 Der Durchstich ist damit **auf Software-Seite bewiesen**: `@microbit/microbit-fs@0.9.2`
 liest die Calliope-Firmware mit Board-ID `0x9903`, findet 20.480 Bytes Dateisystem,
@@ -78,6 +79,7 @@ sehr engen Schleifen und Audio-Synthese.
 | Speichern | IndexedDB, Export/Import als `.json` | |
 | Offline | PWA mit Service Worker | muss die 1,2-MB-Firmware mit cachen |
 | Sprache der Oberfläche | Deutsch, Englisch vorbereiten | |
+| Simulator | zweiter Generator: Blöcke → JavaScript | kein MicroPython-WebAssembly, Begründung unten |
 
 Diese Kombination ist keine Spekulation: Der offizielle Calliope Python Editor
 (`calliope-edu/calliope-mini-python-editor`) benutzt exakt `@microbit/microbit-fs@^0.9.2`
@@ -234,8 +236,53 @@ Unterpfad (etwa als GitHub-Pages-Projektseite), muss zusätzlich `base` in
 
 ### M6 — Kür, erst danach
 
-Simulator (Vorlage: `calliope-edu/micropython-simulator`), Funk zwischen zwei Boards,
-Grove und externe Sensoren, Umschalten Blöcke ↔ Python-Text.
+Funk zwischen zwei Boards, Grove und externe Sensoren, Umschalten
+Blöcke ↔ Python-Text.
+
+#### Simulator — umgesetzt am 11.09.2026
+
+Ein nachgebauter Calliope mini 3 in der Seitenspalte: Start, Stopp, LED-Matrix,
+die drei bunten LEDs, Taster A und B, die vier Ringpads, Motoren, Lautsprecher,
+dazu Regler für Licht, Temperatur, Lautstärke, Kompass, Neigung und einen
+Pin-Eingang. Taster, Ringpads und der Schriftzug sind direkt auf dem Bild
+anklickbar. Ändert sich das Programm, während es läuft, startet der Simulator
+von allein neu.
+
+**Nicht die Vorlage `calliope-edu/micropython-simulator`, sondern ein zweiter
+Generator.** Jener Simulator ist ein nach WebAssembly übersetztes MicroPython:
+mehrere Megabyte, die die PWA zusätzlich zur 1,2-MB-Firmware offline vorhalten
+müsste, plus eine fremde Codebasis. Die Blöcke kennen wir dagegen selbst — und
+aus ihnen entsteht in `src/sim/generator.ts` JavaScript, das der Browser ohnehin
+ausführt. Preis dieser Wahl: **Zwei Generatoren müssen zusammenpassen.** Darum
+prüft `npm run check:blocks` jetzt beides, Python und Simulatorcode, für jeden
+Block des Werkzeugkastens.
+
+Zwei Dinge, die beim Nachbauen leicht schiefgehen und hier gelöst sind:
+
+1. **Eine Endlosschleife darf die Seite nicht einfrieren.** Jede Schleife bekommt
+   einen Atemzug vorangestellt (`INFINITE_LOOP_TRAP`), der abbricht und dem
+   Browser alle zwölf Millisekunden die Kontrolle zurückgibt. Das ganze Programm
+   läuft deshalb in einer `async`-Funktion.
+2. **Zwei Programme dürfen nie gleichzeitig auf demselben Gerät laufen.** Wird das
+   Programm während einer Pause ersetzt, wacht das alte danach wieder auf. Die
+   Maschine zählt darum ihre Läufe; wer beim Aufwachen nicht mehr an der Reihe
+   ist, hört auf. Ohne das würgte ein alter Lauf den neuen ab — der Simulator
+   stand dann still, obwohl er „läuft" meldete.
+
+**Bewusst nachempfunden statt nachgebaut** — und an der Oberfläche so benannt:
+Der 5x5-Zeichensatz ist eigener Entwurf, die Melodien stimmen nur teilweise mit
+denen der Firmware überein (siehe `genau`-Feld in `src/sim/audio.ts`), und die
+eingebauten Geräusche sind Tonrutschen statt Aufnahmen. Was der Simulator nicht
+kennt, zeigt er wie das Board als Fragezeichen.
+
+Das Bild der Platine in `src/sim/Board.tsx` ist selbst gezeichnet, die
+Proportionen sind aber am offiziellen Bild von calliope.cc ausgemessen: Umriss
+als Kurve über den Winkel, Lage von Matrix, Tastern, Ringpads, Stiftleiste und
+Motorklemmen. **Kein fremdes Asset ist übernommen.**
+
+**Noch offen:** Funk, Radio-Blöcke und `speech` gibt es im Simulator nur als
+Anzeige. Der Lichtsensor liefert den Reglerwert, nicht das, was die Matrix
+sähe.
 
 ## Blockkatalog v1
 

@@ -15,7 +15,7 @@ Vite + React + TypeScript + Blockly. Blöcke → Python → `.hex`, alles im Bro
 npm install
 npm run dev           # Entwicklung, http://localhost:5173
 npm run build         # Typ-Check + Produktionsbuild nach dist/
-npm run check:blocks  # jeder Block erzeugt gültiges Python?
+npm run check:blocks  # jeder Block erzeugt gültiges Python und Simulatorcode?
 ```
 
 Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das
@@ -26,6 +26,12 @@ Projekte lassen sich anlegen, umbenennen, kopieren und löschen; alles liegt im
 `localStorage` dieses Browsers. Zum Mitnehmen auf ein anderes Gerät gibt es Sichern
 und Öffnen als `.codelia.json`-Datei. Der Produktionsbuild ist eine PWA und läuft
 nach dem ersten Aufruf offline — die Firmware steckt im vorgehaltenen Bundle.
+
+Ausprobieren ohne Board: Der Simulator zeigt einen nachgebauten Calliope mini 3.
+Ein Klick auf **Start** lässt das Programm dort laufen — LED-Matrix, bunte LEDs,
+Taster, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
+zweites Programm in JavaScript (`src/sim/`). Ändert man etwas, während es läuft,
+startet der Simulator von allein neu.
 
 Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB und
 zeigt die serielle Ausgabe des Boards an. Wo es kein WebUSB gibt — Safari, iPad —
