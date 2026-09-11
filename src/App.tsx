@@ -173,18 +173,19 @@ export default function App() {
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
   // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
   // dann schon als Hinweis auf dem Bildschirm.
-  function erzeugeHex(): string | null {
+  function erzeugeHex(): { hex: string; python: string } | null {
     const ws = workspaceRef.current;
     if (!ws) return null;
     try {
-      const { hex, storageRemaining } = buildHex(generatePython(ws));
+      const python = generatePython(ws);
+      const { hex, storageRemaining } = buildHex(python);
       if (storageRemaining < 1024) {
         setToast({
           kind: "error",
           text: `Das Programm ist fast zu groß für das Board — es bleiben nur ${storageRemaining} Bytes frei. Kürze es besser etwas.`,
         });
       }
-      return hex;
+      return { hex, python };
     } catch (error) {
       setToast({
         kind: "error",
@@ -198,21 +199,27 @@ export default function App() {
   }
 
   async function handleUebertragen() {
-    const hex = erzeugeHex();
-    if (!hex) return;
-    const ok = await mini.uebertragen(hex);
-    if (ok) {
+    const ergebnis = erzeugeHex();
+    if (!ergebnis) return;
+    const weg = await mini.uebertragen(ergebnis.hex, ergebnis.python);
+    if (weg === "schnell") {
       setToast({
         kind: "ok",
         text: "Übertragen. Dein Programm läuft jetzt auf dem Calliope mini.",
+      });
+    } else if (weg === "vollstaendig") {
+      setToast({
+        kind: "ok",
+        text: "Übertragen. Beim ersten Mal wird die Firmware mit geschrieben — ab jetzt geht es schnell.",
       });
     }
   }
 
   function handleDownload() {
-    const hex = erzeugeHex();
-    if (hex === null) return;
+    const ergebnis = erzeugeHex();
+    if (ergebnis === null) return;
     {
+      const hex = ergebnis.hex;
       const safeName =
         name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") ||
         "codelia";
@@ -311,9 +318,11 @@ export default function App() {
                 onClick={handleUebertragen}
                 disabled={mini.status === "uebertraegt"}
               >
-                {mini.status === "uebertraegt"
-                  ? `Überträgt … ${Math.round(mini.fortschritt * 100)} %`
-                  : "Auf den Calliope übertragen"}
+                {mini.status !== "uebertraegt"
+                  ? "Auf den Calliope übertragen"
+                  : mini.fortschritt > 0
+                    ? `Überträgt … ${Math.round(mini.fortschritt * 100)} %`
+                    : "Überträgt …"}
               </button>
             </>
           )}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalliopeVerbindung,
   webUsbUnterstuetzt,
+  type Uebertragungsweg,
   type Verbindungsstatus,
 } from "./calliope";
 
@@ -28,7 +29,7 @@ export interface CalliopeSteuerung {
   fehler: string | null;
   verbinden: () => Promise<void>;
   trennen: () => Promise<void>;
-  uebertragen: (hex: string) => Promise<boolean>;
+  uebertragen: (hex: string, python: string) => Promise<Uebertragungsweg>;
   ausgabeLeeren: () => void;
   fehlerSchliessen: () => void;
 }
@@ -70,9 +71,9 @@ export function useCalliope(): CalliopeSteuerung {
     await verbindungRef.current?.trennen();
   }, []);
 
-  const uebertragen = useCallback(async (hex: string) => {
+  const uebertragen = useCallback(async (hex: string, python: string) => {
     setFehler(null);
-    return (await verbindungRef.current?.uebertragen(hex)) ?? false;
+    return (await verbindungRef.current?.uebertragen(hex, python)) ?? false;
   }, []);
 
   const ausgabeLeeren = useCallback(() => setAusgabe(""), []);

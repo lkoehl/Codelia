@@ -9,6 +9,14 @@
 // Browser auf dem iPad — kann das nicht und wird es absehbar nicht können.
 // Dort bleibt der Download-Weg, siehe docs/PLAN.md.
 import { DAPLink, WebUSB } from "dapjs";
+import {
+  AUSFUEHREN,
+  dateiSchreibProgramm,
+  inHaeppchen,
+  ROH_AUS,
+  ROH_EIN,
+  UNTERBRECHEN,
+} from "./repl";
 
 /** Calliope mini 3 im DAPLink-Modus. */
 const USB_FILTER: USBDeviceFilter = { vendorId: 0x0d28, productId: 0x0204 };
@@ -46,6 +54,10 @@ function mitZeitlimit<T>(
   });
 }
 
+function warte(ms: number): Promise<void> {
+  return new Promise((fertig) => setTimeout(fertig, ms));
+}
+
 /** Protokoll für die Fehlersuche — in der Browser-Konsole sichtbar. */
 function protokoll(...teile: unknown[]): void {
   console.info("[codelia]", ...teile);
@@ -80,6 +92,9 @@ function beschreibeSchnittstellen(geraet: USBDevice): void {
   }
 }
 
+/** Welcher Weg für die Übertragung genutzt wurde — false heißt: gescheitert. */
+export type Uebertragungsweg = "schnell" | "vollstaendig" | false;
+
 export type Verbindungsstatus =
   | "nicht-unterstuetzt"
   | "getrennt"
@@ -108,6 +123,11 @@ export class CalliopeVerbindung {
   private geraet: USBDevice | null = null;
   private link: DAPLink | null = null;
   private seriellLaeuft = false;
+  /**
+   * Während einer REPL-Sitzung wandert die serielle Ausgabe hierher statt ins
+   * Konsolenfenster — der Nutzer soll das Protokollgeplapper nicht sehen.
+   */
+  private replPuffer: string | null = null;
   private callbacks: CalliopeCallbacks;
 
   constructor(callbacks: CalliopeCallbacks) {
@@ -163,7 +183,8 @@ export class CalliopeVerbindung {
       this.callbacks.onFortschritt(anteil);
     });
     link.on(DAPLink.EVENT_SERIAL_DATA, (text: string) => {
-      this.callbacks.onSeriell(text);
+      if (this.replPuffer !== null) this.replPuffer += text;
+      else this.callbacks.onSeriell(text);
     });
 
     // Schritt 1: die eigentliche Verbindung. Ohne sie geht gar nichts.
@@ -227,13 +248,115 @@ export class CalliopeVerbindung {
    * Überträgt eine fertige .hex auf das Board. Die serielle Mitlesung wird
    * währenddessen angehalten — beides gleichzeitig verträgt die Verbindung nicht.
    */
-  async uebertragen(hex: string): Promise<boolean> {
+  /**
+   * Bringt das Programm auf das Board.
+   *
+   * Zwei Wege, in dieser Reihenfolge:
+   *
+   *  1. Über die serielle REPL nur main.py schreiben. Ein paar hundert Bytes,
+   *     ein Sekundenbruchteil. Setzt voraus, dass auf dem Board schon unsere
+   *     MicroPython-Firmware läuft und das Mitlesen funktioniert.
+   *  2. Die komplette .hex flashen. Rund 1,2 MB, etwa zehn Sekunden. Nötig
+   *     beim ersten Mal und immer dann, wenn Weg 1 nicht antwortet.
+   *
+   * Zwischen zwei Programmen ändern sich gemessen rund 260 Bytes von 1,2 MB.
+   * Deshalb lohnt der Umweg über die REPL so deutlich.
+   */
+  async uebertragen(hex: string, python: string): Promise<Uebertragungsweg> {
     if (!this.link) return false;
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
+
+    if (this.seriellLaeuft) {
+      try {
+        await this.ueberRepl(python);
+        protokoll("über die REPL übertragen");
+        this.callbacks.onFortschritt(1);
+        this.callbacks.onStatus("verbunden");
+        return "schnell";
+      } catch (fehler) {
+        protokoll("REPL-Weg nicht möglich, flashe vollständig:", fehler);
+      }
+    }
+
+    return (await this.vollFlashen(hex)) ? "vollstaendig" : false;
+  }
+
+  /**
+   * Legt main.py über die rohe REPL auf dem Board ab und startet es neu.
+   * Wirft, wenn das Board nicht wie erwartet antwortet — der Aufrufer flasht dann.
+   */
+  private async ueberRepl(python: string): Promise<void> {
+    const link = this.link;
+    if (!link) throw new Error("Nicht verbunden");
+
+    let gelungen = false;
+    this.replPuffer = "";
+    try {
+      // Laufendes Programm anhalten. Zweimal, weil das erste Strg-C oft nur
+      // aus einem sleep() aufweckt.
+      await link.serialWrite(UNTERBRECHEN + UNTERBRECHEN);
+      await warte(120);
+
+      // In die rohe REPL. Dort gibt es kein Echo und keine automatische
+      // Einrückung — nur so kommt mehrzeiliger Code unverändert an.
+      this.replPuffer = "";
+      await link.serialWrite(ROH_EIN);
+      await this.warteAufAntwort("raw REPL", 2500);
+
+      const programm = dateiSchreibProgramm("main.py", python);
+      this.replPuffer = "";
+      for (const haeppchen of inHaeppchen(programm)) {
+        await link.serialWrite(haeppchen);
+      }
+      await link.serialWrite(AUSFUEHREN);
+
+      // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
+      // beiden \x04 steht, ist die Fehlerausgabe.
+      const antwort = await this.warteAufAntwort("\x04>", 8000);
+      const teile = antwort.split("\x04");
+      const fehlerausgabe = (teile[1] ?? "").trim();
+      if (fehlerausgabe) {
+        throw new Error(`Board meldet: ${fehlerausgabe.split("\n").pop()}`);
+      }
+
+      // Zurück in die normale REPL, dann Neustart — dabei läuft main.py an.
+      await link.serialWrite(ROH_AUS);
+      await warte(60);
+      this.replPuffer = null;
+      await link.serialWrite(AUSFUEHREN);
+      gelungen = true;
+    } finally {
+      this.replPuffer = null;
+      if (!gelungen) {
+        // Auf halbem Weg steckengeblieben: das Board säße sonst weiter in der
+        // rohen REPL. Zurückholen, damit der Rückfall aufs Flashen und ein
+        // späterer Versuch auf einem sauberen Zustand aufsetzen.
+        try {
+          await link.serialWrite(ROH_AUS);
+        } catch {
+          /* Verbindung ist ohnehin hin. */
+        }
+      }
+    }
+  }
+
+  /** Wartet, bis der Mitschnitt das Muster enthält, und gibt ihn zurück. */
+  private async warteAufAntwort(muster: string, ms: number): Promise<string> {
+    const ende = Date.now() + ms;
+    while (Date.now() < ende) {
+      const puffer = this.replPuffer ?? "";
+      if (puffer.includes(muster)) return puffer;
+      await warte(40);
+    }
+    throw new Error(`Die REPL hat nicht geantwortet (erwartet: ${muster})`);
+  }
+
+  private async vollFlashen(hex: string): Promise<boolean> {
+    if (!this.link) return false;
     if (this.seriellLaeuft) this.link.stopSerialRead();
     try {
-      protokoll("übertrage", hex.length, "Zeichen …");
+      protokoll("flashe vollständig:", hex.length, "Zeichen …");
       await mitZeitlimit(
         this.link.flash(new TextEncoder().encode(hex)),
         120000,

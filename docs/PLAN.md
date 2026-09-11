@@ -134,6 +134,27 @@ Erkennen des Abziehens. Ohne WebUSB — also in Safari und auf dem iPad — vers
 Verbindungsknopf und Konsole vollständig, und die Anleitung beschreibt den Weg über die
 Dateien-App. Beides ist im Browser geprüft, die gestapelte Ansicht auch in iPad-Breite.
 
+**Zwei Wege aufs Board, in dieser Reihenfolge:**
+
+1. **Über die serielle REPL** — MicroPython schreibt sich `main.py` selbst ins
+   Dateisystem, dann Soft-Reset. Ein paar hundert Bytes, ein Sekundenbruchteil.
+   Dasselbe Verfahren benutzt `microfs` beim micro:bit.
+2. **Vollständiges Flashen** — die komplette 1,2-MB-Hex, rund zehn Sekunden.
+   Nötig beim ersten Mal und immer dann, wenn Weg 1 nicht antwortet.
+
+Der Grund für den Aufwand: Gemessen ändern sich zwischen zwei Programmen rund
+**260 Bytes von 1,2 MB**. Die zehn Sekunden gingen also fast vollständig für
+Daten drauf, die schon unverändert auf dem Board lagen.
+
+Der Rückfall auf Weg 2 passiert von allein, sobald die REPL nicht wie erwartet
+antwortet — etwa weil noch eine fremde Firmware auf dem Board liegt. Scheitert
+Weg 1 auf halbem Weg, wird das Board mit Strg-B aus der rohen REPL zurückgeholt,
+damit der Rückfall auf sauberem Zustand aufsetzt.
+
+Das Escaping des Programmtexts für die REPL (`pythonBytesLiteral` in
+`src/device/repl.ts`) ist gegen echtes Python geprüft — Umlaute, Emoji,
+Anführungszeichen, Backslashes, Tabs und leerer Text laufen verlustfrei durch.
+
 **Noch offen:** eine echte Übertragung auf ein angeschlossenes Board.
 
 ### M5 — Alltagstauglich
