@@ -1,0 +1,558 @@
+// Der nachgebaute Calliope mini 3.
+//
+// Diese Klasse ist das ganze Gerät: Sie hält den Zustand (Matrix, LEDs,
+// Motoren, Sensoren), bietet dem erzeugten Programm eine Schnittstelle in
+// derselben Form wie MicroPython auf dem Board — und meldet der Oberfläche,
+// wenn sich etwas geändert hat.
+//
+// Wichtig: Alles, was Zeit kostet, läuft über schlafe(); alles, was
+// wiederholt wird, über atme(). Nur dadurch lässt sich ein Programm
+// jederzeit anhalten, und nur dadurch bleibt die Seite bedienbar, während
+// eine „Wiederhole endlos"-Schleife läuft.
+
+import { BILDER, LEER, textSpalten, type Bild } from "./font";
+import {
+  GERAEUSCHE,
+  Lautsprecher,
+  MELODIEN,
+  noten,
+  TAKT_MS,
+} from "./audio";
+
+/** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
+export class SimGestoppt extends Error {
+  constructor() {
+    super("angehalten");
+    this.name = "SimGestoppt";
+  }
+}
+
+/** Ein Fehler, der auf dem echten Board das Programm beenden würde. */
+export class SimFehler extends Error {
+  constructor(meldung: string) {
+    super(meldung);
+    this.name = "SimFehler";
+  }
+}
+
+export type Geste =
+  | "shake"
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "face up"
+  | "face down"
+  | "freefall";
+
+export interface Motor {
+  /** 0 bis 100. */
+  tempo: number;
+  /** 0 = vorwärts, 1 = rückwärts. */
+  richtung: number;
+}
+
+export interface PinZustand {
+  /** Zuletzt geschriebener Wert, 0 bis 1023; null heißt „nichts geschrieben". */
+  ausgabe: number | null;
+  /** Wird der Stecker gerade berührt bzw. gedrückt? */
+  beruehrt: boolean;
+}
+
+/** Millisekunden je Spalte beim Textlauf — wie display.scroll auf dem Board. */
+const SCROLL_MS = 150;
+
+const LEERSPALTE = [0, 0, 0, 0, 0];
+
+export class Maschine {
+  // ---------- Anzeige ----------
+  matrix: number[][] = LEER.map((zeile) => [...zeile]);
+  anzeigeAn = true;
+
+  // ---------- Bunte LEDs, Motoren, Pins ----------
+  rgb: (string | null)[] = [null, null, null];
+  motoren: Motor[] = [
+    { tempo: 0, richtung: 0 },
+    { tempo: 0, richtung: 0 },
+  ];
+  pins: PinZustand[] = [0, 1, 2, 3].map(() => ({
+    ausgabe: null,
+    beruehrt: false,
+  }));
+
+  // ---------- Was gerade zu hören ist ----------
+  klang: string | null = null;
+  protokoll: string[] = [];
+
+  // ---------- Eingaben aus der Oberfläche ----------
+  taster: Record<"a" | "b", boolean> = { a: false, b: false };
+  logoBeruehrt = false;
+  licht = 128;
+  temperaturWert = 24;
+  lautstaerke = 40;
+  kompassWert = 0;
+  /** Was „Lies Pin analog" liefert. */
+  pinEingang = 0;
+  beschleunigung = { x: 0, y: 0, z: 1020 };
+
+  // ---------- Laufzustand ----------
+  laeuft = false;
+  private gestoppt = true;
+  /**
+   * Zählt die Läufe. Ein Programm, das während einer Pause durch ein neues
+   * ersetzt wurde, erkennt daran beim Aufwachen, dass es nicht mehr an der
+   * Reihe ist — sonst liefen nach jeder Änderung zwei Programme zugleich
+   * auf demselben Gerät.
+   */
+  private laufNummer = 0;
+  private gedruecktSeit: Record<"a" | "b", boolean> = { a: false, b: false };
+  private gestenSpeicher = new Set<Geste>();
+  private schuetteltBis = 0;
+  private wecker: (() => void) | null = null;
+  private schlafTimer: number | undefined;
+  private letzterAtemzug = 0;
+
+  readonly lautsprecher = new Lautsprecher();
+
+  // ---------- Benachrichtigung der Oberfläche ----------
+  private zuhoerer = new Set<() => void>();
+  private version = 0;
+  private angemeldeteBildrate = 0;
+
+  constructor() {
+    this.abonniere = this.abonniere.bind(this);
+    this.standAbfragen = this.standAbfragen.bind(this);
+  }
+
+  abonniere(fn: () => void): () => void {
+    this.zuhoerer.add(fn);
+    return () => this.zuhoerer.delete(fn);
+  }
+
+  standAbfragen(): number {
+    return this.version;
+  }
+
+  /**
+   * Meldet eine Änderung — aber höchstens einmal je Bild. Ohne das
+   * Zusammenfassen löst eine Schleife, die 300-mal je Sekunde einen Punkt
+   * setzt, auch 300 Neuzeichnungen aus.
+   */
+  private geaendert(): void {
+    if (this.angemeldeteBildrate) return;
+    this.angemeldeteBildrate = requestAnimationFrame(() => {
+      this.angemeldeteBildrate = 0;
+      this.version++;
+      for (const fn of this.zuhoerer) fn();
+    });
+  }
+
+  /** Erzwingt eine sofortige Meldung (für Eingaben aus der Oberfläche). */
+  private sofortGeaendert(): void {
+    if (this.angemeldeteBildrate) {
+      cancelAnimationFrame(this.angemeldeteBildrate);
+      this.angemeldeteBildrate = 0;
+    }
+    this.version++;
+    for (const fn of this.zuhoerer) fn();
+  }
+
+  // ---------- Start und Stopp ----------
+
+  /** Setzt das Gerät auf den Einschaltzustand zurück. Sensoren bleiben. */
+  zuruecksetzen(): void {
+    this.matrix = LEER.map((zeile) => [...zeile]);
+    this.anzeigeAn = true;
+    this.rgb = [null, null, null];
+    this.motoren = [
+      { tempo: 0, richtung: 0 },
+      { tempo: 0, richtung: 0 },
+    ];
+    for (const pin of this.pins) pin.ausgabe = null;
+    this.klang = null;
+    this.protokoll = [];
+    this.gestenSpeicher.clear();
+    this.gedruecktSeit = { a: this.taster.a, b: this.taster.b };
+    this.gestoppt = false;
+    this.laeuft = true;
+    this.laufNummer++;
+    this.letzterAtemzug = performance.now();
+    this.sofortGeaendert();
+  }
+
+  anhalten(): void {
+    this.gestoppt = true;
+    this.laeuft = false;
+    this.lautsprecher.aus();
+    this.klang = null;
+    window.clearTimeout(this.schlafTimer);
+    // Ein wartendes schlafe() sofort aufwecken, damit es den Abbruch merkt,
+    // statt erst nach seiner vollen Wartezeit.
+    this.wecker?.();
+    this.wecker = null;
+    this.motoren = this.motoren.map(() => ({ tempo: 0, richtung: 0 }));
+    this.sofortGeaendert();
+  }
+
+  /** Meldet der Oberfläche, dass das Programm von selbst zu Ende ist. */
+  fertig(): void {
+    this.laeuft = false;
+    this.gestoppt = true;
+    this.lautsprecher.aus();
+    this.klang = null;
+    this.sofortGeaendert();
+  }
+
+  melde(zeile: string): void {
+    this.protokoll = [...this.protokoll.slice(-199), zeile];
+    this.geaendert();
+  }
+
+  // ---------- Zeit ----------
+
+  /** Wartet — und bricht ab, sobald das Programm angehalten wird. */
+  async schlafe(ms: number): Promise<void> {
+    if (this.gestoppt) throw new SimGestoppt();
+    const dauer = Number(ms);
+    if (!Number.isFinite(dauer) || dauer <= 0) {
+      return this.atme();
+    }
+    const meinLauf = this.laufNummer;
+    await new Promise<void>((fertig) => {
+      this.wecker = fertig;
+      this.schlafTimer = window.setTimeout(fertig, dauer);
+    });
+    this.wecker = null;
+    this.letzterAtemzug = performance.now();
+    if (this.gestoppt || this.laufNummer !== meinLauf) throw new SimGestoppt();
+  }
+
+  /**
+   * Der Atemzug in jeder Schleife: Prüft den Abbruch und gibt dem Browser
+   * ab und zu die Kontrolle zurück, damit die Seite bedienbar bleibt.
+   */
+  async atme(): Promise<void> {
+    if (this.gestoppt) throw new SimGestoppt();
+    const jetzt = performance.now();
+    if (jetzt - this.letzterAtemzug < 12) return;
+    this.letzterAtemzug = jetzt;
+    const meinLauf = this.laufNummer;
+    await new Promise<void>((fertig) => {
+      this.wecker = fertig;
+      this.schlafTimer = window.setTimeout(fertig, 0);
+    });
+    this.wecker = null;
+    if (this.gestoppt || this.laufNummer !== meinLauf) throw new SimGestoppt();
+  }
+
+  // ---------- Anzeige ----------
+
+  private zeichne(bild: Bild): void {
+    this.matrix = bild.map((zeile) => [...zeile]);
+    this.geaendert();
+  }
+
+  zeigeBild(name: string): void {
+    this.zeichne(BILDER[name] ?? LEER);
+  }
+
+  loeschen(): void {
+    this.zeichne(LEER);
+  }
+
+  anzeigeSchalten(an: boolean): void {
+    this.anzeigeAn = an;
+    this.geaendert();
+  }
+
+  setzePunkt(x: number, y: number, helligkeit: number): void {
+    const sx = Math.trunc(Number(x));
+    const sy = Math.trunc(Number(y));
+    if (!(sx >= 0 && sx <= 4 && sy >= 0 && sy <= 4)) {
+      throw new SimFehler(
+        `Der Punkt ${sx}/${sy} liegt nicht auf der Matrix — X und Y gehen von 0 bis 4.`,
+      );
+    }
+    this.matrix[sy][sx] = Math.max(0, Math.min(9, Math.trunc(helligkeit)));
+    this.matrix = this.matrix.map((zeile) => [...zeile]);
+    this.geaendert();
+  }
+
+  /** Lässt Text einmal von rechts nach links durchlaufen. */
+  async laufschrift(text: string): Promise<void> {
+    const band = [
+      ...Array.from({ length: 5 }, () => [...LEERSPALTE]),
+      ...textSpalten(text),
+      ...Array.from({ length: 5 }, () => [...LEERSPALTE]),
+    ];
+    for (let start = 0; start <= band.length - 5; start++) {
+      const fenster = band.slice(start, start + 5);
+      this.matrix = [0, 1, 2, 3, 4].map((y) =>
+        fenster.map((spalte) => spalte[y]),
+      );
+      this.geaendert();
+      await this.schlafe(SCROLL_MS);
+    }
+  }
+
+  /** Zahlen so ausgeben, wie Python es täte. */
+  text(wert: unknown): string {
+    if (typeof wert === "boolean") return wert ? "True" : "False";
+    if (wert === null || wert === undefined) return "None";
+    return String(wert);
+  }
+
+  // ---------- Eingaben ----------
+
+  taste(welche: "a" | "b", modus: string): boolean {
+    if (modus === "is_pressed") return this.taster[welche];
+    // was_pressed: einmal wahr, danach wieder falsch.
+    const gedrueckt = this.gedruecktSeit[welche];
+    this.gedruecktSeit[welche] = false;
+    return gedrueckt;
+  }
+
+  pinBeruehrt(nummer: number): boolean {
+    return this.pins[nummer]?.beruehrt ?? false;
+  }
+
+  logo(): boolean {
+    return this.logoBeruehrt;
+  }
+
+  // ---------- Sensoren ----------
+
+  achse(welche: "get_x" | "get_y" | "get_z"): number {
+    const wert =
+      welche === "get_x"
+        ? this.beschleunigung.x
+        : welche === "get_y"
+          ? this.beschleunigung.y
+          : this.beschleunigung.z;
+    return Math.round(wert);
+  }
+
+  /**
+   * Die Geste, die sich aus der Lage ergibt — genauso leitet das Board sie
+   * aus den Beschleunigungswerten ab.
+   */
+  aktuelleGeste(): Geste {
+    if (performance.now() < this.schuetteltBis) return "shake";
+    const { x, y, z } = this.beschleunigung;
+    if (x < -700) return "left";
+    if (x > 700) return "right";
+    if (y < -700) return "up";
+    if (y > 700) return "down";
+    if (z < -700) return "face down";
+    return "face up";
+  }
+
+  gesteWar(geste: Geste): boolean {
+    const war = this.gestenSpeicher.has(geste);
+    this.gestenSpeicher.delete(geste);
+    return war;
+  }
+
+  kompass(): number {
+    return Math.round(this.kompassWert);
+  }
+
+  temperatur(): number {
+    return Math.round(this.temperaturWert);
+  }
+
+  lichtstaerke(): number {
+    return Math.round(this.licht);
+  }
+
+  schallpegel(): number {
+    return Math.round(this.lautstaerke);
+  }
+
+  // ---------- Ton ----------
+
+  async melodie(name: string): Promise<void> {
+    const eintrag = MELODIEN[name];
+    if (!eintrag) return;
+    this.klang = `Melodie ${name}${eintrag.genau ? "" : " (angedeutet)"}`;
+    this.melde(`♪ Melodie: ${name}`);
+    this.geaendert();
+    try {
+      for (const note of noten(eintrag.noten)) {
+        if (note.hz > 0) this.lautsprecher.an(note.hz);
+        else this.lautsprecher.aus();
+        await this.schlafe(note.takte * TAKT_MS);
+      }
+    } finally {
+      this.lautsprecher.aus();
+      this.klang = null;
+      this.geaendert();
+    }
+  }
+
+  async ton(hz: number, ms: number): Promise<void> {
+    this.klang = `${Math.round(Number(hz))} Hz`;
+    this.geaendert();
+    try {
+      this.lautsprecher.an(Number(hz));
+      await this.schlafe(Number(ms));
+    } finally {
+      this.lautsprecher.aus();
+      this.klang = null;
+      this.geaendert();
+    }
+  }
+
+  async geraeusch(name: string): Promise<void> {
+    const klang = GERAEUSCHE[name];
+    if (!klang) return;
+    this.klang = `Geräusch ${name} (angedeutet)`;
+    this.melde(`♪ Geräusch: ${name}`);
+    this.geaendert();
+    try {
+      this.lautsprecher.rutsche(klang.von, klang.bis, klang.ms);
+      await this.schlafe(klang.ms);
+    } finally {
+      this.lautsprecher.aus();
+      this.klang = null;
+      this.geaendert();
+    }
+  }
+
+  async sprich(text: string): Promise<void> {
+    const gesagt = this.text(text);
+    this.klang = `„${gesagt}"`;
+    this.melde(`🗣 ${gesagt}`);
+    this.geaendert();
+    // Die Stimme des Browsers ist nicht die Roboterstimme des Boards —
+    // aber sie sagt dasselbe, und darum geht es beim Ausprobieren.
+    let dauer = Math.max(600, gesagt.length * 90);
+    try {
+      if (!this.lautsprecher.stumm && "speechSynthesis" in window) {
+        const spruch = new SpeechSynthesisUtterance(gesagt);
+        spruch.lang = "de-DE";
+        spruch.rate = 1.05;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(spruch);
+        dauer = Math.max(dauer, 400);
+      }
+      await this.schlafe(dauer);
+    } finally {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      this.klang = null;
+      this.geaendert();
+    }
+  }
+
+  // ---------- Bunte LEDs ----------
+
+  private alsFarbe(wert: unknown): string {
+    const text = String(wert).trim();
+    return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : "#ffffff";
+  }
+
+  rgbEine(nummer: number, farbe: unknown): void {
+    this.rgb = this.rgb.map((alt, i) =>
+      i === Number(nummer) ? this.alsFarbe(farbe) : alt,
+    );
+    this.geaendert();
+  }
+
+  rgbAlle(farbe: unknown): void {
+    const wert = this.alsFarbe(farbe);
+    this.rgb = [wert, wert, wert];
+    this.geaendert();
+  }
+
+  rgbAus(): void {
+    this.rgb = [null, null, null];
+    this.geaendert();
+  }
+
+  // ---------- Motoren ----------
+
+  motor(welcher: "M0" | "M1", richtung: number, tempo: number): void {
+    const index = welcher === "M0" ? 0 : 1;
+    const begrenzt = Math.max(0, Math.min(100, Math.round(Number(tempo))));
+    this.motoren = this.motoren.map((alt, i) =>
+      i === index ? { tempo: begrenzt, richtung: Number(richtung) } : alt,
+    );
+    this.geaendert();
+  }
+
+  motorStopp(welcher: "M0" | "M1" | "BEIDE"): void {
+    this.motoren = this.motoren.map((alt, i) =>
+      welcher === "BEIDE" || (welcher === "M0" ? i === 0 : i === 1)
+        ? { ...alt, tempo: 0 }
+        : alt,
+    );
+    this.geaendert();
+  }
+
+  // ---------- Pins ----------
+
+  pinLiesDigital(nummer: number): number {
+    return this.pins[nummer]?.beruehrt ? 1 : 0;
+  }
+
+  pinLiesAnalog(): number {
+    return Math.round(this.pinEingang);
+  }
+
+  pinSchreibeDigital(nummer: number, wert: number): void {
+    this.pins[nummer].ausgabe = Number(wert) ? 1023 : 0;
+    this.pins = [...this.pins];
+    this.geaendert();
+  }
+
+  pinSchreibeAnalog(nummer: number, wert: number): void {
+    const zahl = Math.round(Number(wert));
+    if (!(zahl >= 0 && zahl <= 1023)) {
+      throw new SimFehler(
+        `${zahl} ist als Pin-Wert nicht erlaubt — er muss zwischen 0 und 1023 liegen.`,
+      );
+    }
+    this.pins[nummer].ausgabe = zahl;
+    this.pins = [...this.pins];
+    this.geaendert();
+  }
+
+  // ---------- Bedienung durch die Oberfläche ----------
+
+  tasterDruecken(welche: "a" | "b", gedrueckt: boolean): void {
+    this.taster[welche] = gedrueckt;
+    if (gedrueckt) this.gedruecktSeit[welche] = true;
+    this.sofortGeaendert();
+  }
+
+  padBeruehren(nummer: number, beruehrt: boolean): void {
+    this.pins[nummer].beruehrt = beruehrt;
+    this.pins = [...this.pins];
+    this.sofortGeaendert();
+  }
+
+  logoBeruehren(beruehrt: boolean): void {
+    this.logoBeruehrt = beruehrt;
+    this.sofortGeaendert();
+  }
+
+  schuetteln(): void {
+    this.schuetteltBis = performance.now() + 400;
+    this.gestenSpeicher.add("shake");
+    this.sofortGeaendert();
+  }
+
+  /** Neue Lage; die passende Geste wird daraus abgeleitet und gemerkt. */
+  lageSetzen(x: number, y: number, z: number): void {
+    const vorher = this.aktuelleGeste();
+    this.beschleunigung = { x, y, z };
+    const nachher = this.aktuelleGeste();
+    if (nachher !== vorher) this.gestenSpeicher.add(nachher);
+    this.sofortGeaendert();
+  }
+
+  reglerSetzen(feld: "licht" | "temperaturWert" | "lautstaerke" | "kompassWert" | "pinEingang", wert: number): void {
+    this[feld] = wert;
+    this.sofortGeaendert();
+  }
+}

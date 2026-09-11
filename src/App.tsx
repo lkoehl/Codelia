@@ -5,6 +5,8 @@ import { blockDefinitions } from "./blocks/definitions";
 import { toolbox } from "./blocks/toolbox";
 import { codeliaTheme } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
+import { generateSimJs } from "./sim/generator";
+import { Simulator } from "./sim/Simulator";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import { buildHex } from "./hex/buildHex";
 import {
@@ -100,6 +102,8 @@ export default function App() {
   // aktuellen Stand sieht.
   aktuellRef.current = { id: projektId, name };
   const [pythonCode, setPythonCode] = useState("");
+  /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
+  const [simCode, setSimCode] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -116,6 +120,14 @@ export default function App() {
       setCodeError(null);
     } catch (error) {
       setCodeError(error instanceof Error ? error.message : String(error));
+    }
+    // Eigener Versuch: Ein Stolperstein im Python-Generator (etwa ein
+    // fehlendes Modul auf dem Board) muss den Simulator nicht betreffen —
+    // und umgekehrt genauso.
+    try {
+      setSimCode(generateSimJs(ws));
+    } catch {
+      setSimCode(null);
     }
     setIsEmpty(ws.getAllBlocks(false).every((block) => block.type === START_BLOCK_TYPE));
   }, []);
@@ -204,8 +216,11 @@ export default function App() {
     refresh();
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
-    // Python-Generators über die Browser-Konsole.
-    (window as unknown as { __codelia: object }).__codelia = {
+    // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
+    // zugewiesen: Der Simulator trägt sich hier ebenfalls ein, und seine
+    // Effekte laufen vor denen dieser Komponente.
+    const debugZugang = (window as unknown as { __codelia?: object }).__codelia ?? {};
+    (window as unknown as { __codelia: object }).__codelia = Object.assign(debugZugang, {
       workspace,
       loadProgram: (json: object) => {
         Blockly.serialization.workspaces.load(json, workspace);
@@ -213,8 +228,9 @@ export default function App() {
       },
       getProgram: () => Blockly.serialization.workspaces.save(workspace),
       getPython: () => generatePython(workspace),
+      getSimJs: () => generateSimJs(workspace),
       getHex: () => buildHex(generatePython(workspace)),
-    };
+    });
 
     function positioniereFlyout() {
       const flyout = workspace.getFlyout();
@@ -571,6 +587,8 @@ export default function App() {
         </div>
 
         <aside className="side">
+          <Simulator code={simCode} leer={isEmpty} />
+
           <section className="panel">
             <div className="panel-head">
               <h2>Python</h2>

@@ -1,0 +1,258 @@
+// Die Simulator-Tafel: Board, Start/Stopp und die Regler für alles, was
+// am echten Gerät die Wirklichkeit liefert.
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Board } from "./Board";
+import { Maschine, SimGestoppt } from "./machine";
+import { fehlertext, fuehreAus } from "./runner";
+
+interface Props {
+  /** Das erzeugte JavaScript; null, wenn der Generator gerade scheitert. */
+  code: string | null;
+  /** Hat das Programm überhaupt Blöcke am Startblock? */
+  leer: boolean;
+}
+
+type Lage = { x: number; y: number };
+
+export function Simulator({ code, leer }: Props) {
+  const maschine = useMemo(() => new Maschine(), []);
+  useSyncExternalStore(maschine.abonniere, maschine.standAbfragen);
+
+  // Nicht „läuft ja/nein", sondern eine Laufnummer: Ein erneutes Start
+  // ergibt immer einen neuen Wert und damit sicher einen neuen Lauf.
+  const [lauf, setLauf] = useState(0);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [durchgelaufen, setDurchgelaufen] = useState(false);
+  const [stumm, setStumm] = useState(false);
+  const [lage, setLage] = useState<Lage>({ x: 0, y: 0 });
+  const [reglerOffen, setReglerOffen] = useState(false);
+  const protokollRef = useRef<HTMLPreElement>(null);
+
+  // Starten, neu starten und anhalten. Ändert sich das Programm, während es
+  // läuft, startet der Simulator es von vorn — wie ein frisch
+  // aufgespieltes Programm auf dem Board.
+  useEffect(() => {
+    if (lauf === 0) return;
+    if (code === null) {
+      setFehler("Aus diesen Blöcken lässt sich gerade kein Programm bauen.");
+      setLauf(0);
+      return;
+    }
+    let lebt = true;
+    setFehler(null);
+    setDurchgelaufen(false);
+    maschine.zuruecksetzen();
+    fuehreAus(maschine, code)
+      .then(() => {
+        if (!lebt) return;
+        maschine.fertig();
+        setDurchgelaufen(true);
+        setLauf(0);
+      })
+      .catch((ausnahme) => {
+        if (!lebt || ausnahme instanceof SimGestoppt) return;
+        maschine.fertig();
+        setFehler(fehlertext(ausnahme));
+        setLauf(0);
+      });
+    return () => {
+      lebt = false;
+      maschine.anhalten();
+    };
+  }, [lauf, code, maschine]);
+
+  // Beim Verlassen der Seite nichts weiterlaufen lassen.
+  useEffect(() => () => maschine.anhalten(), [maschine]);
+
+  // Debug-Zugriff wie beim Generator: So lässt sich der Simulator aus der
+  // Browser-Konsole beobachten und automatisiert prüfen.
+  useEffect(() => {
+    const fenster = window as unknown as { __codelia?: Record<string, unknown> };
+    fenster.__codelia = Object.assign(fenster.__codelia ?? {}, { maschine });
+  }, [maschine]);
+
+  useEffect(() => {
+    maschine.lautsprecher.stumm = stumm;
+    if (stumm) maschine.lautsprecher.aus();
+  }, [stumm, maschine]);
+
+  useEffect(() => {
+    const feld = protokollRef.current;
+    if (feld) feld.scrollTop = feld.scrollHeight;
+  });
+
+  function starten() {
+    // Muss aus dem Klick heraus geschehen: Browser lassen Ton erst nach
+    // einer Nutzeraktion zu.
+    if (!stumm) maschine.lautsprecher.wecken();
+    setLauf((nummer) => nummer + 1);
+  }
+
+  function lageAendern(achse: "x" | "y", wert: number) {
+    const neu = { ...lage, [achse]: wert };
+    setLage(neu);
+    // Die Z-Achse ergibt sich aus den beiden anderen: Die Erdanziehung
+    // verteilt sich auf drei Achsen, in Summe gut 1000.
+    const rest = Math.max(0, 1024 * 1024 - neu.x * neu.x - neu.y * neu.y);
+    maschine.lageSetzen(neu.x, neu.y, Math.round(Math.sqrt(rest)));
+  }
+
+  const status = maschine.laeuft
+    ? "läuft"
+    : fehler
+      ? "gestoppt"
+      : durchgelaufen
+        ? "Programm zu Ende"
+        : "bereit";
+
+  return (
+    <section className="panel sim-panel">
+      <div className="panel-head">
+        <h2>Simulator</h2>
+        <div className="sim-kopf-knoepfe">
+          <button
+            className="icon-btn icon-btn-klein"
+            onClick={() => setStumm((s) => !s)}
+            title={stumm ? "Ton einschalten" : "Ton ausschalten"}
+            aria-label={stumm ? "Ton einschalten" : "Ton ausschalten"}
+          >
+            {stumm ? "🔇" : "🔊"}
+          </button>
+          {maschine.laeuft ? (
+            <button className="btn-secondary btn-klein" onClick={() => setLauf(0)}>
+              ■ Stopp
+            </button>
+          ) : (
+            <button className="btn-primary btn-klein" onClick={starten} disabled={leer}>
+              ▶ Start
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Board m={maschine} />
+
+      <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
+        {fehler ??
+          (leer
+            ? "Häng ein paar Blöcke an „Beim Start“ — dann kannst du sie hier ausprobieren."
+            : maschine.klang
+              ? // Steht hier und nicht bei den Reglern: Dass eine Melodie im
+                // Simulator nur angedeutet ist, muss man in dem Moment lesen
+                // können, in dem sie spielt.
+                `♪ ${maschine.klang}`
+              : `${status}. Taster, Ringpads und der Schriftzug auf dem Bild sind anklickbar.`)}
+      </p>
+
+      <div className="sim-knopfreihe">
+        <button className="btn-secondary btn-klein" onClick={() => maschine.schuetteln()}>
+          Schütteln
+        </button>
+        <button
+          className="text-btn"
+          onClick={() => setReglerOffen((o) => !o)}
+          aria-expanded={reglerOffen}
+        >
+          {reglerOffen ? "Sensoren ausblenden" : "Sensoren einstellen"}
+        </button>
+      </div>
+
+      {reglerOffen && (
+        <div className="sim-regler">
+          <Regler
+            name="Neigen links ↔ rechts"
+            wert={lage.x}
+            min={-1024}
+            max={1024}
+            anzeige={`${lage.x}`}
+            onChange={(w) => lageAendern("x", w)}
+          />
+          <Regler
+            name="Neigen vor ↔ zurück"
+            wert={lage.y}
+            min={-1024}
+            max={1024}
+            anzeige={`${lage.y}`}
+            onChange={(w) => lageAendern("y", w)}
+          />
+          <Regler
+            name="Lichtstärke"
+            wert={maschine.licht}
+            min={0}
+            max={255}
+            anzeige={`${Math.round(maschine.licht)}`}
+            onChange={(w) => maschine.reglerSetzen("licht", w)}
+          />
+          <Regler
+            name="Temperatur am Chip"
+            wert={maschine.temperaturWert}
+            min={-10}
+            max={60}
+            anzeige={`${Math.round(maschine.temperaturWert)} °C`}
+            onChange={(w) => maschine.reglerSetzen("temperaturWert", w)}
+          />
+          <Regler
+            name="Lautstärke"
+            wert={maschine.lautstaerke}
+            min={0}
+            max={255}
+            anzeige={`${Math.round(maschine.lautstaerke)}`}
+            onChange={(w) => maschine.reglerSetzen("lautstaerke", w)}
+          />
+          <Regler
+            name="Kompassrichtung"
+            wert={maschine.kompassWert}
+            min={0}
+            max={359}
+            anzeige={`${Math.round(maschine.kompassWert)}°`}
+            onChange={(w) => maschine.reglerSetzen("kompassWert", w)}
+          />
+          <Regler
+            name="Pin-Eingang (analog)"
+            wert={maschine.pinEingang}
+            min={0}
+            max={1023}
+            anzeige={`${Math.round(maschine.pinEingang)}`}
+            onChange={(w) => maschine.reglerSetzen("pinEingang", w)}
+          />
+          <p className="sim-hinweis">
+            Die Geste ergibt sich aus der Neigung: stark nach links gekippt
+            heißt „nach links gekippt“.
+          </p>
+        </div>
+      )}
+
+      {maschine.protokoll.length > 0 && (
+        <pre className="serial-out sim-protokoll" ref={protokollRef}>
+          {maschine.protokoll.join("\n")}
+        </pre>
+      )}
+    </section>
+  );
+}
+
+interface ReglerProps {
+  name: string;
+  wert: number;
+  min: number;
+  max: number;
+  anzeige: string;
+  onChange: (wert: number) => void;
+}
+
+function Regler({ name, wert, min, max, anzeige, onChange }: ReglerProps) {
+  return (
+    <label className="sim-regler-zeile">
+      <span className="sim-regler-name">{name}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={wert}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <span className="sim-regler-wert">{anzeige}</span>
+    </label>
+  );
+}

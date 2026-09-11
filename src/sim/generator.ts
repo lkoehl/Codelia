@@ -1,0 +1,203 @@
+// Zweiter Generator: derselbe Arbeitsraum, aber als JavaScript für den
+// Simulator statt als Python für das Board.
+//
+// Warum zwei Generatoren und kein Python im Browser? Ein MicroPython im
+// Browser wäre ein mehrere Megabyte großes WebAssembly-Paket, das auch noch
+// offline mitzuschleppen wäre. Die Blöcke kennen wir dagegen selbst — und
+// aus ihnen entsteht JavaScript, das der Browser ohnehin ausführt.
+//
+// Die Regel dabei: Jeder Block, der im Werkzeugkasten steht, braucht hier
+// eine Entsprechung. „npm run check:blocks" prüft das mit.
+//
+// Alles, was Zeit kostet, wird mit await aufgerufen; jede Schleife bekommt
+// zusätzlich einen Atemzug (INFINITE_LOOP_TRAP). Das erzeugte Programm läuft
+// deshalb in einer async-Funktion, die jederzeit abgebrochen werden kann.
+
+import type * as Blockly from "blockly";
+import { javascriptGenerator, Order } from "blockly/javascript";
+
+/** Name des Maschinenobjekts im erzeugten Code. */
+const M = "m";
+
+javascriptGenerator.forBlock["codelia_on_start"] = () => null;
+
+javascriptGenerator.forBlock["codelia_forever"] = (block) => {
+  const rumpf = javascriptGenerator.statementToCode(block, "DO");
+  return `while (true) {\n  await ${M}.atme();\n${rumpf}}\n`;
+};
+
+javascriptGenerator.forBlock["codelia_wait"] = (block) => {
+  const zeit = javascriptGenerator.valueToCode(block, "TIME", Order.NONE) || "1000";
+  return `await ${M}.schlafe(${zeit});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_display_image"] = (block) => {
+  return `${M}.zeigeBild('${block.getFieldValue("IMAGE")}');\n`;
+};
+
+javascriptGenerator.forBlock["codelia_display_text"] = (block) => {
+  const text = javascriptGenerator.valueToCode(block, "TEXT", Order.NONE) || "''";
+  return `await ${M}.laufschrift(${M}.text(${text}));\n`;
+};
+
+javascriptGenerator.forBlock["codelia_display_number"] = (block) => {
+  const zahl = javascriptGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
+  return `await ${M}.laufschrift(${M}.text(${zahl}));\n`;
+};
+
+javascriptGenerator.forBlock["codelia_display_clear"] = () => `${M}.loeschen();\n`;
+
+javascriptGenerator.forBlock["codelia_display_on_off"] = (block) => {
+  const an = block.getFieldValue("STATUS") === "AN";
+  return `${M}.anzeigeSchalten(${an});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_set_pixel"] = (block) => {
+  const x = javascriptGenerator.valueToCode(block, "X", Order.NONE) || "0";
+  const y = javascriptGenerator.valueToCode(block, "Y", Order.NONE) || "0";
+  const hell = block.getFieldValue("STATUS") === "AN" ? 9 : 0;
+  return `${M}.setzePunkt(${x}, ${y}, ${hell});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_button_pressed"] = (block) => {
+  const taste = block.getFieldValue("BUTTON");
+  const modus = block.getFieldValue("MODE");
+  return [`${M}.taste('${taste}', '${modus}')`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_pin_touched"] = (block) => {
+  return [`${M}.pinBeruehrt(${block.getFieldValue("PIN")})`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_logo_touched"] = () => {
+  return [`${M}.logo()`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_acceleration"] = (block) => {
+  return [`${M}.achse('${block.getFieldValue("ACHSE")}')`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_gesture"] = (block) => {
+  const geste = block.getFieldValue("GESTE");
+  if (block.getFieldValue("MODE") === "was_gesture") {
+    return [`${M}.gesteWar('${geste}')`, Order.FUNCTION_CALL];
+  }
+  return [`${M}.aktuelleGeste() === '${geste}'`, Order.EQUALITY];
+};
+
+javascriptGenerator.forBlock["codelia_compass"] = () => [
+  `${M}.kompass()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_temperature"] = () => [
+  `${M}.temperatur()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_light"] = () => [
+  `${M}.lichtstaerke()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_sound_level"] = () => [
+  `${M}.schallpegel()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_play_melody"] = (block) => {
+  return `await ${M}.melodie('${block.getFieldValue("MELODIE")}');\n`;
+};
+
+javascriptGenerator.forBlock["codelia_tone"] = (block) => {
+  const hz = javascriptGenerator.valueToCode(block, "FREQUENZ", Order.NONE) || "440";
+  const ms = javascriptGenerator.valueToCode(block, "DAUER", Order.NONE) || "250";
+  return `await ${M}.ton(${hz}, ${ms});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_sound"] = (block) => {
+  return `await ${M}.geraeusch('${block.getFieldValue("GERAEUSCH")}');\n`;
+};
+
+javascriptGenerator.forBlock["codelia_say"] = (block) => {
+  const text = javascriptGenerator.valueToCode(block, "TEXT", Order.NONE) || "''";
+  return `await ${M}.sprich(${text});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_rgb_one"] = (block) => {
+  const farbe =
+    javascriptGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
+  return `${M}.rgbEine(${block.getFieldValue("LED")}, ${farbe});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_rgb_all"] = (block) => {
+  const farbe =
+    javascriptGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
+  return `${M}.rgbAlle(${farbe});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_rgb_off"] = () => `${M}.rgbAus();\n`;
+
+javascriptGenerator.forBlock["codelia_motor_fahren"] = (block) => {
+  const tempo = javascriptGenerator.valueToCode(block, "TEMPO", Order.NONE) || "0";
+  return (
+    `${M}.motor('${block.getFieldValue("MOTOR")}', ` +
+    `${block.getFieldValue("RICHTUNG")}, ${tempo});\n`
+  );
+};
+
+javascriptGenerator.forBlock["codelia_motor_stopp"] = (block) => {
+  return `${M}.motorStopp('${block.getFieldValue("MOTOR")}');\n`;
+};
+
+javascriptGenerator.forBlock["codelia_pin_read_digital"] = (block) => {
+  return [`${M}.pinLiesDigital(${block.getFieldValue("PIN")})`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_pin_read_analog"] = () => {
+  return [`${M}.pinLiesAnalog()`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["codelia_pin_write_digital"] = (block) => {
+  return (
+    `${M}.pinSchreibeDigital(${block.getFieldValue("PIN")}, ` +
+    `${block.getFieldValue("WERT")});\n`
+  );
+};
+
+javascriptGenerator.forBlock["codelia_pin_write_analog"] = (block) => {
+  const wert = javascriptGenerator.valueToCode(block, "WERT", Order.NONE) || "0";
+  return `${M}.pinSchreibeAnalog(${block.getFieldValue("PIN")}, ${wert});\n`;
+};
+
+// Der Farbwähler ist ein eigener Block (Blockly 11 hat die Farbblöcke
+// ausgelagert) und braucht darum auch hier einen Generator.
+javascriptGenerator.forBlock["colour_picker"] = (block) => {
+  return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
+};
+
+/**
+ * Erzeugt das lauffähige JavaScript für einen Arbeitsraum.
+ *
+ * Wie beim Python-Generator zählt nur, was an einem „Beim Start"-Hut hängt.
+ * Zurück kommt der Rumpf einer async-Funktion, die das Maschinenobjekt
+ * unter dem Namen `m` erwartet.
+ */
+export function generateSimJs(workspace: Blockly.Workspace): string {
+  javascriptGenerator.init(workspace);
+  // Jede Schleife — auch „wiederhole solange" aus dem Standardkatalog —
+  // bekommt einen Atemzug an den Anfang. Ohne ihn friert eine Schleife ohne
+  // Warte-Block die Seite ein und ließe sich nicht mehr anhalten.
+  javascriptGenerator.INFINITE_LOOP_TRAP = `await ${M}.atme();\n`;
+
+  let code = "";
+  for (const hut of workspace.getBlocksByType("codelia_on_start")) {
+    if (!hut.isEnabled()) continue;
+    const erster = hut.getNextBlock();
+    if (!erster) continue;
+    const rumpf = javascriptGenerator.blockToCode(erster);
+    if (typeof rumpf === "string") code += rumpf;
+  }
+
+  return javascriptGenerator.finish(code);
+}
