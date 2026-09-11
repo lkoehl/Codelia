@@ -7,6 +7,20 @@ und im Browser in eine fertige `.hex` eingebettet — ohne Server.
 - **Hardware- und API-Referenz:** [docs/hardware-mini3.md](docs/hardware-mini3.md)
 - **Durchstich zum Ausprobieren:** [spike/](spike/)
 
+## Editor (Meilenstein 2)
+
+Vite + React + TypeScript + Blockly. Blöcke → Python → `.hex`, alles im Browser.
+
+```bash
+npm install
+npm run dev      # Entwicklung, http://localhost:5173
+npm run build    # Typ-Check + Produktionsbuild nach dist/
+```
+
+Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das
+Bundle eingebettet — es gibt keinen Server und keinen Download zur Laufzeit.
+Projekte liegen automatisch im `localStorage`, Format siehe `src/project/storage.ts`.
+
 ```bash
 cd spike && npm install && node build-hex.mjs
 ```

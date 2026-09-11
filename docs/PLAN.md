@@ -185,10 +185,23 @@ Beschriftung, gegen den Python-Generator geprüft.
    kryptische Meldung über die Matrix. Der Serial-Monitor mit übersetzten Meldungen ist
    Pflichtprogramm, kein Zusatz.
 
-6. **`master` von `micropython-calliope-mini-v3` ist eine Falle** — das ist der
+6. **Der Python-Generator braucht `init()` und `finish()`.** `generatePython()` muss
+   `pythonGenerator.init(workspace)` aufrufen, sonst wirft jeder Block aus den
+   Kategorien Variablen, Schleifen und Mathematik („Name database is not defined"),
+   und `finish()` muss das Ergebnis einsammeln, sonst fehlen angeforderte Importe.
+
+7. **Blockly-Standardblöcke erzeugen CPython-Importe, die es auf dem Board nicht gibt.**
+   Siehe die Falle in `docs/hardware-mini3.md`. Jeder neu aufgenommene Standardblock
+   gehört einmal durchgespielt und sein erzeugter Python-Code angesehen.
+
+8. **Fehler beim Codeerzeugen dürfen nie stillschweigend durchschlagen.** Sonst friert
+   die Python-Spalte auf dem vorigen Stand ein und niemand merkt es. `App.tsx` fängt
+   sie ab und speichert grundsätzlich vor dem Erzeugen.
+
+9. **`master` von `micropython-calliope-mini-v3` ist eine Falle** — das ist der
    unveränderte micro:bit-Port. Der Calliope-Stand liegt auf `oct24-mini3`.
 
-7. **Keine Assets von MakeCode oder Open Roberta übernehmen** und deren Compile-Server
+10. **Keine Assets von MakeCode oder Open Roberta übernehmen** und deren Compile-Server
    nicht anzapfen. Blockly ist Apache-2.0, MicroPython und microbit-fs sind MIT — das ist
    alles unproblematisch.
 

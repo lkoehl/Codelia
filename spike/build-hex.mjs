@@ -7,7 +7,7 @@ import fs from "node:fs";
 const BOARD_ID = 0x9903; // Calliope mini 3, wie micro:bit v2
 const firmware = fs.readFileSync("../firmware/calliope-v3.hex", "utf8");
 
-const programm = `from microbit import *
+const programm = `from calliopemini import *
 
 while True:
     display.show(Image.HEART)

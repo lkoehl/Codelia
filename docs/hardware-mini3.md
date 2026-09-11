@@ -26,7 +26,16 @@ Anschluss: USB-C. Board-ID gegenüber DAPLink/microbit-fs: **`0x9903`** (identis
 
 ## Pins, die aus MicroPython erreichbar sind
 
-Import: `from microbit import *`
+Import: `from calliopemini import *`
+
+> ⚠️ **Korrektur (2026-09-10, gegen den Firmware-Quellcode verifiziert):** Das
+> Hauptmodul der mini-3-Firmware heißt **`calliopemini`**, nicht `microbit`.
+> Belege: `modmicrobit.c` registriert `MP_REGISTER_MODULE(MP_QSTR_calliopemini, …)`,
+> `main.c` importiert bei fehlender `main.py` mit
+> `mp_import_all(… MP_QSTR_calliopemini …)`, und das eingefrorene
+> `modules/neopixel.py` nutzt `from calliopemini import ws2812_write`.
+> Ein `microbit`-Alias existiert nicht. Programme mit
+> `from microbit import *` werfen auf dem Board einen ImportError.
 
 | MicroPython-Name | logisch | nRF52833 | Funktion auf dem Board | Besonderheit |
 |---|---|---|---|---|
@@ -101,6 +110,25 @@ damit auch hier, bis auf die Calliope-Zusatzpins oben.
 | `machine`, `os`, `power`, `utime` | System |
 | global | `sleep()`, `running_time()`, `temperature()`, `panic()`, `reset()` |
 
+## Welche Python-Module es wirklich gibt
+
+Gegen `src/codal_port/mpconfigport.h` und `manifest.py` des Branches `oct24-mini3` geprüft.
+
+**Vorhanden:** `calliopemini` (Hauptmodul), `audio`, `music`, `speech`, `radio`, `neopixel`
+(einziges eingefrorenes Modul), `machine`, `os`, `power`, `log`, `time`/`utime`, `random`.
+
+**Nicht vorhanden:** alles andere aus der CPython-Standardbibliothek — insbesondere
+**`numbers`**, `collections`, `json`, `re`. `math` ist ungeprüft: In `mpconfigport.h`
+steht kein `MICROPY_PY_MATH`, der Wert kommt also aus den Port-Vorgaben. Vor dem Bau
+eines Wurzel- oder Sinus-Blocks am Gerät nachsehen.
+
+> ⚠️ **Falle mit Blockly-Standardblöcken.** Manche erzeugen Importe, die es nur in
+> CPython gibt. Der Block „ändere Variable um" schreibt von Haus aus
+> `from numbers import Number` an den Programmanfang — auf dem Board bricht das
+> Programm damit sofort mit einem ImportError ab, bevor irgendetwas sichtbar wird.
+> `src/blocks/generator.ts` überschreibt diesen Block deshalb und prüft zusätzlich
+> jede erzeugte Importzeile gegen die obige Liste.
+
 ## Rezepte für die Calliope-Zusatzhardware
 
 Diese beiden sind aus dem Quellcode **abgeleitet, aber noch nicht am Gerät verifiziert.**
@@ -109,13 +137,16 @@ Vor dem Entwurf der zugehörigen Blöcke am echten mini 3 prüfen.
 ### RGB-LEDs (3 Stück, WS2812)
 
 ```python
-from microbit import *
+from calliopemini import *
 import neopixel
 
 rgb = neopixel.NeoPixel(pin_RGB, 3)
 rgb[0] = (255, 0, 0)
 rgb.show()
 ```
+
+Das eingefrorene `neopixel.py` bietet `fill()`, `clear()`, `write()` und `show()`
+(`show` ist ein Alias auf `write`), dazu Indexzugriff und `len()`.
 
 ### Motoren (TI DRV8835)
 
@@ -124,7 +155,7 @@ den PHASE/ENABLE-Modus nahe: `MODE` auf 1, `DIR` gibt digital die Richtung vor, 
 bekommt ein PWM-Signal.
 
 ```python
-from microbit import *
+from calliopemini import *
 
 pin_M_MODE.write_digital(1)      # PHASE/ENABLE-Modus
 pin_M0_DIR.write_digital(0)      # Richtung
