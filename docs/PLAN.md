@@ -173,24 +173,31 @@ Anführungszeichen, Backslashes, Tabs und leerer Text laufen verlustfrei durch.
 
 **Noch offen:** eine echte Übertragung auf ein angeschlossenes Board.
 
-**Offener Punkt (11.09.2026): der schnelle Weg greift vermutlich nicht.** Am Gerät
-war kein Geschwindigkeitsunterschied spürbar. Ein Zwischending gibt es hier kaum —
-über die REPL wären es einige hundert Millisekunden, beim Vollflash rund zehn
-Sekunden. Bleibt es bei zehn, wird also still auf Weg 2 zurückgefallen.
+**Ursache gefunden (11.09.2026): `startSerialRead()` darf nicht awaitet werden.**
 
-Beim Wiederaufnehmen in dieser Reihenfolge prüfen:
+In dapjs ist `startSerialRead()` eine Endlosschleife — sie pollt, schläft und
+pollt weiter, und kehrt erst zurück, wenn `stopSerialRead()` gerufen wird. Ein
+`await` darauf wird also **nie** erfüllt. Belegt im Quelltext von
+`dapjs/dist/dap.esm.js`.
 
-1. Zeigt das Fenster „Ausgabe vom Board" überhaupt etwas an? Steht dort
-   „lässt sich nicht mitlesen", ist die serielle Verbindung das eigentliche
-   Problem — dann ist `startSerialRead`/`setSerialBaudrate` der Ansatzpunkt,
-   nicht die REPL.
-2. Falls das Mitlesen läuft: Die Zeile `[codelia] REPL-Weg nicht möglich …` in
-   der Browser-Konsole nennt den Grund. Wahrscheinlichster Kandidat ist, dass
-   auf `\x01` keine Antwort mit „raw REPL" kommt, weil die Ausgabe anders
-   lautet oder zu langsam eintrifft (Zeitlimit in `warteAufAntwort`).
-3. Als Gegenprobe hilft ein Terminalprogramm auf `/dev/tty.usbmodem*` mit
-   115200 Baud: Kommt dort nach Strg-C ein `>>>`, lebt die REPL, und der Fehler
-   liegt bei uns.
+Daran hingen nacheinander alle drei beobachteten Symptome:
+
+1. Das ursprüngliche dauerhafte „Verbinde …": Der Verbindungsaufbau wartete am
+   `await` und kam nie beim Statuswechsel an.
+2. Nachdem jeder Schritt ein Zeitlimit bekam, lief dieses Zeitlimit ab und die
+   serielle Konsole galt fälschlich als **nicht verfügbar** — obwohl die
+   Abfrageschleife in Wahrheit lief.
+3. Und weil sie als nicht verfügbar galt, wurde der schnelle Weg über die REPL
+   nie versucht. Es wurde immer vollständig geflasht — daher „tut sich nicht
+   viel".
+
+Die Schleife wird jetzt ohne `await` angestoßen; bricht sie ab, meldet ein
+`catch` das nachträglich. Zwei Ergänzungen dazu: zwischen den Sendehäppchen an
+die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein einmal
+gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht.
+
+**Noch am Gerät zu bestätigen:** dass die Konsole jetzt Ausgaben zeigt und die
+Übertragung spürbar schneller ist.
 
 ### M5 — Alltagstauglich
 

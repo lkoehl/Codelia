@@ -128,6 +128,12 @@ export class CalliopeVerbindung {
    * Konsolenfenster — der Nutzer soll das Protokollgeplapper nicht sehen.
    */
   private replPuffer: string | null = null;
+  /**
+   * Hat der schnelle Weg einmal nicht funktioniert, wird er für diese
+   * Verbindung nicht erneut versucht — sonst kostet jede Übertragung erst
+   * wieder die Wartezeit auf eine REPL, die nicht antwortet.
+   */
+  private replUnbrauchbar = false;
   private callbacks: CalliopeCallbacks;
 
   constructor(callbacks: CalliopeCallbacks) {
@@ -210,6 +216,7 @@ export class CalliopeVerbindung {
     }
 
     this.link = link;
+    this.replUnbrauchbar = false;
     this.callbacks.onStatus("verbunden");
 
     // Schritt 2: die serielle Konsole. Bewusst NACH dem Statuswechsel und
@@ -230,7 +237,7 @@ export class CalliopeVerbindung {
         3000,
         "Baudrate setzen",
       );
-      await mitZeitlimit(link.startSerialRead(50), 3000, "Mitlesen starten");
+      this.starteMitlesen(link);
       this.seriellLaeuft = true;
       protokoll("serielle Konsole läuft");
     } catch (fehler) {
@@ -238,6 +245,26 @@ export class CalliopeVerbindung {
       protokoll("serielle Konsole nicht verfügbar:", fehler);
       this.callbacks.onSeriellNichtVerfuegbar();
     }
+  }
+
+  /**
+   * Startet die Abfrageschleife für die serielle Ausgabe.
+   *
+   * Bewusst ohne await: startSerialRead() ist in dapjs eine Endlosschleife, die
+   * pollt, schläft und weiterpollt — sie kehrt erst zurück, wenn
+   * stopSerialRead() gerufen wird. Ein await darauf wird also nie erfüllt.
+   * Genau daran hing hier lange alles: Der Verbindungsaufbau blieb stehen, und
+   * nachdem er ein Zeitlimit bekam, galt die Konsole fälschlich als nicht
+   * verfügbar — womit auch der schnelle Weg über die REPL nie versucht wurde.
+   */
+  private starteMitlesen(link: DAPLink): void {
+    void link.startSerialRead(50).catch((fehler: unknown) => {
+      // Die Schleife ist abgebrochen — ab jetzt kommt nichts mehr.
+      if (this.link !== link) return;
+      this.seriellLaeuft = false;
+      protokoll("Mitlesen abgebrochen:", fehler);
+      this.callbacks.onSeriellNichtVerfuegbar();
+    });
   }
 
   get istVerbunden(): boolean {
@@ -267,7 +294,7 @@ export class CalliopeVerbindung {
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
 
-    if (this.seriellLaeuft) {
+    if (this.seriellLaeuft && !this.replUnbrauchbar) {
       try {
         await this.ueberRepl(python);
         protokoll("über die REPL übertragen");
@@ -275,6 +302,7 @@ export class CalliopeVerbindung {
         this.callbacks.onStatus("verbunden");
         return "schnell";
       } catch (fehler) {
+        this.replUnbrauchbar = true;
         protokoll("REPL-Weg nicht möglich, flashe vollständig:", fehler);
       }
     }
@@ -308,6 +336,11 @@ export class CalliopeVerbindung {
       this.replPuffer = "";
       for (const haeppchen of inHaeppchen(programm)) {
         await link.serialWrite(haeppchen);
+        // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
+        // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
+        // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
+        // Programm fiele erst auf dem Board auf.
+        await warte(5);
       }
       await link.serialWrite(AUSFUEHREN);
 
@@ -373,13 +406,7 @@ export class CalliopeVerbindung {
     } finally {
       // Mitlesen wieder anwerfen, damit die Konsole auch nach einem
       // Fehlschlag nicht stumm bleibt.
-      if (this.seriellLaeuft) {
-        try {
-          await this.link.startSerialRead(50);
-        } catch {
-          this.seriellLaeuft = false;
-        }
-      }
+      if (this.seriellLaeuft && this.link) this.starteMitlesen(this.link);
     }
   }
 
