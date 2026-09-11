@@ -76,7 +76,7 @@ body {
 
 .project-name {
   flex: 0 1 16rem;
-  min-width: 6rem;
+  min-width: 4rem;
   font: inherit;
   font-weight: 700;
   color: var(--ink);
@@ -136,6 +136,9 @@ body {
   padding: 0.6rem 1.1rem;
   cursor: pointer;
   box-shadow: var(--shadow);
+  /* Ohne das bricht „Als .hex laden“ zweizeilig um, sobald die Kopfleiste
+     enger wird — zuletzt passiert, als der Projekte-Knopf dazukam. */
+  white-space: nowrap;
 }
 
 .btn-primary:hover {
