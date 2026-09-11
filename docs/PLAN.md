@@ -76,7 +76,7 @@ sehr engen Schleifen und Audio-Synthese.
 | Hex-Erzeugung | `@microbit/microbit-fs@^0.9.2` | im Browser, kein Server |
 | Flashen | `dapjs@2.2.0` über WebUSB | nur Chrome/Edge am Rechner |
 | Serielle Konsole | Web Serial | nur Chrome/Edge am Rechner |
-| Speichern | IndexedDB, Export/Import als `.json` | |
+| Speichern | localStorage, Export/Import als `.json` | ein Schlüssel je Projekt; Begründung bei M5 |
 | Offline | PWA mit Service Worker | muss die 1,2-MB-Firmware mit cachen |
 | Sprache der Oberfläche | Deutsch, Englisch vorbereiten | |
 | Simulator | zweiter Generator: Blöcke → JavaScript | kein MicroPython-WebAssembly, Begründung unten |
