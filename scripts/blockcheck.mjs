@@ -1,4 +1,5 @@
-// Prüft, dass jeder Block des Werkzeugkastens gültigen Python-Code erzeugt.
+// Prüft, dass jeder Block des Werkzeugkastens gültigen Code erzeugt —
+// Python für das Board und JavaScript für den Simulator.
 //
 // Läuft ohne Browser: Blockly kann einen Arbeitsraum auch ohne DOM aufbauen,
 // solange man ihn nicht anzeigt. Jeder Block wird einzeln an einen
@@ -17,6 +18,12 @@ fieldColour.registerFieldColour?.();
 import { blockDefinitions } from "../src/blocks/definitions.ts";
 import { toolbox } from "../src/blocks/toolbox.ts";
 import { generatePython } from "../src/blocks/generator.ts";
+import { generateSimJs } from "../src/sim/generator.ts";
+
+// Der Simulatorcode läuft später in einer async-Funktion; nur die kann
+// await auf oberster Ebene. Der Konstruktor führt nichts aus, er übersetzt
+// nur — und wirft bei einem Syntaxfehler.
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 Blockly.defineBlocksWithJsonArray(blockDefinitions);
 
@@ -29,7 +36,7 @@ function sammleTypen(knoten, hinein = []) {
 }
 
 const typen = [...new Set(sammleTypen(toolbox))];
-const ergebnis = { programme: {}, fehler: [], uebersprungen: [] };
+const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] };
 
 for (const typ of typen) {
   const ws = new Blockly.Workspace();
@@ -49,6 +56,15 @@ for (const typ of typen) {
       continue;
     }
     ergebnis.programme[typ] = generatePython(ws);
+    try {
+      const simCode = generateSimJs(ws);
+      new AsyncFunction("m", simCode);
+    } catch (fehler) {
+      ergebnis.simFehler.push({
+        typ,
+        meldung: String(fehler?.message ?? fehler),
+      });
+    }
   } catch (fehler) {
     ergebnis.fehler.push({ typ, meldung: String(fehler?.message ?? fehler) });
   } finally {

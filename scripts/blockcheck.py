@@ -1,4 +1,4 @@
-"""Syntaxprüfung für den von Blockly erzeugten Python-Code.
+"""Syntaxprüfung für den von Blockly erzeugten Code.
 
 Liest das Ergebnis von blockcheck.mjs von der Standardeingabe und lässt jeden
 erzeugten Code von Pythons eigenem Compiler prüfen. Namen müssen dafür nicht
@@ -20,6 +20,7 @@ for typ, code in sorted(daten["programme"].items()):
         fehlerhaft.append((typ, f"Zeile {fehler.lineno}: {fehler.msg}"))
 
 erzeugungsfehler = daten.get("fehler", [])
+simfehler = daten.get("simFehler", [])
 anzahl = len(daten["programme"])
 
 print(f"{anzahl} Blöcke geprüft")
@@ -36,7 +37,12 @@ if fehlerhaft:
     for typ, meldung in fehlerhaft:
         print(f"  {typ}: {meldung}")
 
-if erzeugungsfehler or fehlerhaft:
+if simfehler:
+    print(f"\n{len(simfehler)} Block/Blöcke erzeugen keinen gültigen Simulatorcode:")
+    for eintrag in simfehler:
+        print(f"  {eintrag['typ']}: {eintrag['meldung']}")
+
+if erzeugungsfehler or fehlerhaft or simfehler:
     sys.exit(1)
 
-print("Alle erzeugen gültiges Python.")
+print("Alle erzeugen gültiges Python und gültigen Simulatorcode.")
