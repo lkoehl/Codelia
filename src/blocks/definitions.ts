@@ -44,10 +44,24 @@ export const blockDefinitions: BlockDefinition[] = [
     message1: "%1",
     args1: [{ type: "input_statement", name: "DO" }],
     previousStatement: null,
-    nextStatement: null,
     colour: COLOR_KONTROLLE,
     tooltip:
       "Diese Blöcke laufen immer wieder von vorne, bis der Calliope ausgeschaltet wird.",
+  },
+  {
+    // Eine Wiederholung ist hier bewusst ein Endblock: Was danach käme,
+    // würde für Kinder leicht wie ein Teil der Schleife wirken. Ohne unteren
+    // Anschluss ist klar, dass die folgenden Anweisungen in den Schleifenrumpf
+    // gehören.
+    type: "controls_repeat_ext",
+    message0: "%{BKY_CONTROLS_REPEAT_TITLE}",
+    args0: [{ type: "input_value", name: "TIMES", check: "Number" }],
+    message1: "%{BKY_CONTROLS_REPEAT_INPUT_DO} %1",
+    args1: [{ type: "input_statement", name: "DO" }],
+    previousStatement: null,
+    style: "loop_blocks",
+    tooltip: "%{BKY_CONTROLS_REPEAT_TOOLTIP}",
+    helpUrl: "%{BKY_CONTROLS_REPEAT_HELPURL}",
   },
   {
     type: "codelia_wait",
