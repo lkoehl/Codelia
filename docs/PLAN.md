@@ -198,8 +198,11 @@ Die Schleife wird jetzt ohne `await` angestoßen; bricht sie ab, meldet ein
 die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein einmal
 gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht.
 
-**Noch am Gerät zu bestätigen:** dass die Konsole jetzt Ausgaben zeigt und die
-Übertragung spürbar schneller ist.
+✅ **REPL-Übertragungsweg am Gerät bestätigt (11.09.2026).** Der schnelle Weg
+schreibt `main.py` erfolgreich über die REPL und ist damit für weitere
+Übertragungen nutzbar. Die Konsole bleibt ein eigener, kleiner Abnahmepunkt:
+eine `print()`-Ausgabe und ein Python-Fehler sollen dort noch sichtbar geprüft
+werden, falls das nicht bereits im selben Test geschehen ist.
 
 ### M5 — Alltagstauglich
 
@@ -221,13 +224,13 @@ ist das der Zeitpunkt für IndexedDB.
 Projekte aus der Einzelprojekt-Fassung (Format 2) werden beim ersten Start
 übernommen — geprüft.
 
-**Noch offen:** Der Offline-Betrieb ist nur am Bauergebnis geprüft, nicht zur
-Laufzeit. Der eingebettete Browser lässt keine Service Worker zu
-(„unknown error when fetching the script"), obwohl `sw.js` korrekt ausgeliefert
-wird. Nachweisbar ist: Der Service Worker wird erzeugt, und das Precache-Verzeichnis
-enthält alle 44 Dateien einschließlich des 2,3-MB-Bundles mit der Firmware. Das ist
-der Punkt, an dem es leicht schiefgeht — Workbox überginge Dateien über 2 MB
-stillschweigend, weshalb `maximumFileSizeToCacheInBytes` hochgesetzt ist.
+✅ **Offline-Betrieb im echten Browser bestätigt (11.09.2026).** Die PWA lässt
+sich nach dem ersten Aufruf offline verwenden. Der eingebettete Browser bleibt
+für diese Prüfung ungeeignet, weil er keine Service Worker registriert; maßgeblich
+ist deshalb der erfolgreiche Test im echten Browser. Der Build legt weiterhin
+alle 44 Dateien einschließlich des 2,3-MB-Bundles mit der Firmware im Precache ab.
+Workbox würde Dateien über 2 MB sonst stillschweigend übergehen, weshalb
+`maximumFileSizeToCacheInBytes` bewusst hochgesetzt ist.
 
 **Vor dem Veröffentlichen beachten:** `start_url` und `scope` stehen auf `./`. Wird
 die Seite nicht im Wurzelverzeichnis einer Domain abgelegt, sondern in einem
@@ -283,6 +286,50 @@ Motorklemmen. **Kein fremdes Asset ist übernommen.**
 **Noch offen:** Funk, Radio-Blöcke und `speech` gibt es im Simulator nur als
 Anzeige. Der Lichtsensor liefert den Reglerwert, nicht das, was die Matrix
 sähe.
+
+### M7 — Produktreife und Veröffentlichung
+
+Erst nach der verbleibenden Hardware-Abnahme. Diese Arbeit erweitert den
+Funktionsumfang nicht wahllos, sondern macht den vorhandenen Editor dauerhaft
+vertrauenswürdig und einfach auslieferbar.
+
+#### M7.1 — Wiederholbare Qualitätsprüfung
+
+- Eine kleine Testmatrix für Chrome/Edge am Rechner, Safari auf dem iPad und
+  mindestens einen echten mini 3 anlegen. Sie enthält Verbindung, Download,
+  Offline-Neustart, Import/Export, Simulator und die kritischen Hardwareblöcke.
+- Die vorhandenen Blockprüfungen in CI bei jedem Commit ausführen; dazu Build
+  und ein Browser-Smoke-Test für Laden, Programm erzeugen und Simulator starten.
+- Regressionstests für gespeicherte Projektformate ergänzen, damit Änderungen
+  an Blockly-Blöcken keine bestehenden Kinderprojekte beschädigen.
+
+#### M7.2 — Robuste Geräteerfahrung
+
+- Die serielle Konsole mit einer echten `print()`-Ausgabe und einem absichtlichen
+  Python-Fehler abnehmen; Fehlermeldungen auf klare, kindgerechte Hinweise prüfen.
+- Eine sichtbare Geräte-/Übertragungsdiagnose ergänzen: erkannter Browserweg,
+  Fortschritt, Rückfall von REPL auf Komplett-Flash und konkrete Hilfe, wenn kein
+  Board erreichbar ist.
+- Speichergrenze des Boards mit einem absichtlich großen Programm prüfen und die
+  verständliche Fehlermeldung samt möglichem Ausweg testen.
+
+#### M7.3 — Zugänglichkeit und iPad-Abnahme
+
+- Einen Touch-Test auf einem echten iPad durchführen: Blöcke ziehen, Kontextmenü,
+  Zoom, Papierkorb, Dialoge und die schmale Simulatoransicht.
+- Tastaturbedienung, sichtbaren Fokus, Kontraste und Screenreader-Beschriftungen
+  prüfen. Besonders Blockly-Steuerung und Modal-Dialoge sind dabei Risikostellen.
+- Die Download-Anleitung am iPad einmal von einer frischen Seite bis zur Datei auf
+  `MINI` durchspielen und auf unnötige Fachbegriffe kürzen.
+
+#### M7.4 — Release-Grundlage
+
+- Ziel-URL und Hosting festlegen. Bei einem Unterpfad `base` in `vite.config.ts`
+  setzen und erneut Offline-Cache sowie Importpfade prüfen.
+- Eine kurze Datenschutz- und Lizenzseite ergänzen: keine Konten, kein Tracking,
+  lokale Projektdaten sowie Lizenzen der verwendeten Bibliotheken und Firmware.
+- Versionsnummer, Changelog und einen reproduzierbaren Release-Ablauf definieren;
+  besonders Firmware-Version und unterstützte mini-Generation sichtbar festhalten.
 
 ## Blockkatalog v1
 
