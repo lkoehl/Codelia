@@ -191,6 +191,28 @@ pythonGenerator.forBlock["codelia_motor_stopp"] = (block) => {
   return `motor_tempo(pin_${motor}_SPEED, 0)\n`;
 };
 
+// Das ServoBoard reicht vier freie GPIOs direkt an seine Servo-Buchsen durch.
+// Die Zeitkritik (20-ms-PWM und Pulsbreite) liegt im kleinen mitgelieferten
+// Treiber, damit die Blöcke selbst gut lesbar bleiben.
+pythonGenerator.forBlock["codelia_servoboard_winkel"] = (block) => {
+  const winkel =
+    pythonGenerator.valueToCode(block, "WINKEL", Order.NONE) || "90";
+  return `servoboard.angle(${block.getFieldValue("PORT")}, ${winkel})\n`;
+};
+
+pythonGenerator.forBlock["codelia_servoboard_drehen"] = (block) => {
+  const tempo =
+    pythonGenerator.valueToCode(block, "TEMPO", Order.NONE) || "0";
+  return (
+    `servoboard.rotate(${block.getFieldValue("PORT")}, ` +
+    `${block.getFieldValue("RICHTUNG")}, ${tempo})\n`
+  );
+};
+
+pythonGenerator.forBlock["codelia_servoboard_stopp"] = (block) => {
+  return `servoboard.stop(${block.getFieldValue("PORT")})\n`;
+};
+
 pythonGenerator.forBlock["codelia_pin_read_digital"] = (block) => {
   return [`pin${block.getFieldValue("PIN")}.read_digital()`, Order.ATOMIC];
 };
@@ -251,6 +273,9 @@ const MODUL_JE_BLOCK: Record<string, string[]> = {
   codelia_rgb_off: ["neopixel"],
   codelia_scd40: ["scd40"],
   codelia_ultrasonic: ["ultraschallsensor"],
+  codelia_servoboard_winkel: ["servoboard"],
+  codelia_servoboard_drehen: ["servoboard"],
+  codelia_servoboard_stopp: ["servoboard"],
 };
 
 // Erzeugt das komplette Python-Programm für einen Workspace.
@@ -340,6 +365,7 @@ const VERFUEGBARE_MODULE = new Set([
   "music",
   "neopixel",
   "scd40",
+  "servoboard",
   "ultraschallsensor",
   "os",
   "power",

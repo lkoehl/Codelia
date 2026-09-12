@@ -52,6 +52,20 @@ export interface Motor {
   richtung: number;
 }
 
+export interface Servo {
+  /** Der letzte Winkel eines 180°-Servos, 0 bis 180. */
+  winkel: number;
+  /** Ein Rundum-Servo dreht nur bei Tempo über 0. */
+  tempo: number;
+  /** 1 = vorwärts, -1 = rückwärts. */
+  richtung: number;
+  /** Welche der beiden Servoarten der letzte Block angesprochen hat. */
+  art: "winkel" | "drehen";
+}
+
+const SERVO_ANFANG: Servo = { winkel: 90, tempo: 0, richtung: 1, art: "winkel" };
+const SERVO_PORTS = [15, 14, 9, 8] as const;
+
 export interface PinZustand {
   /** Zuletzt geschriebener Wert, 0 bis 1023; null heißt „nichts geschrieben". */
   ausgabe: number | null;
@@ -86,6 +100,7 @@ export class Maschine {
     { tempo: 0, richtung: 0 },
     { tempo: 0, richtung: 0 },
   ];
+  servos: Servo[] = SERVO_PORTS.map(() => ({ ...SERVO_ANFANG }));
   pins: PinZustand[] = [0, 1, 2, 3].map(() => ({
     ausgabe: null,
     beruehrt: false,
@@ -190,6 +205,7 @@ export class Maschine {
       { tempo: 0, richtung: 0 },
       { tempo: 0, richtung: 0 },
     ];
+    this.servos = SERVO_PORTS.map(() => ({ ...SERVO_ANFANG }));
     for (const pin of this.pins) pin.ausgabe = null;
     this.klang = null;
     this.protokoll = [];
@@ -213,6 +229,11 @@ export class Maschine {
     this.wecker?.();
     this.wecker = null;
     this.motoren = this.motoren.map(() => ({ tempo: 0, richtung: 0 }));
+    // Ein Rundum-Servo stoppt sicher am neutralen Signal; ein Positionsservo
+    // hält seinen letzten Winkel wie die echte Hardware.
+    this.servos = this.servos.map((servo) =>
+      servo.art === "drehen" ? { ...servo, tempo: 0 } : servo,
+    );
     this.sofortGeaendert();
   }
 
@@ -537,6 +558,43 @@ export class Maschine {
       welcher === "BEIDE" || (welcher === "M0" ? i === 0 : i === 1)
         ? { ...alt, tempo: 0 }
         : alt,
+    );
+    this.geaendert();
+  }
+
+  // ---------- ServoBoard ----------
+
+  private servoIndex(anschluss: number): number {
+    const port = Math.trunc(Number(anschluss)) as (typeof SERVO_PORTS)[number];
+    const index = SERVO_PORTS.indexOf(port);
+    if (index < 0) throw new SimFehler(`C${anschluss} ist kein ServoBoard-Anschluss.`);
+    return index;
+  }
+
+  servoWinkel(anschluss: number, winkel: number): void {
+    const index = this.servoIndex(anschluss);
+    const begrenzt = Math.max(0, Math.min(180, Math.round(Number(winkel))));
+    this.servos = this.servos.map((servo, i) =>
+      i === index ? { ...servo, winkel: begrenzt, tempo: 0, art: "winkel" } : servo,
+    );
+    this.geaendert();
+  }
+
+  servoDrehen(anschluss: number, richtung: number, tempo: number): void {
+    const index = this.servoIndex(anschluss);
+    const begrenzt = Math.max(0, Math.min(100, Math.round(Number(tempo))));
+    this.servos = this.servos.map((servo, i) =>
+      i === index
+        ? { ...servo, tempo: begrenzt, richtung: Number(richtung) >= 0 ? 1 : -1, art: "drehen" }
+        : servo,
+    );
+    this.geaendert();
+  }
+
+  servoStopp(anschluss: number): void {
+    const index = this.servoIndex(anschluss);
+    this.servos = this.servos.map((servo, i) =>
+      i === index ? { ...servo, tempo: 0, art: "drehen" } : servo,
     );
     this.geaendert();
   }

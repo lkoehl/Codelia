@@ -355,7 +355,7 @@ Kategorien und Blöcke. Deutsche Beschriftung, Python-Ausgabe daneben.
 Braucht `neopixel.NeoPixel(pin_RGB, 3)` — genau ein Objekt pro Programm, der Generator
 muss das oben einmalig anlegen.
 
-**Motoren** — `Motor A/B mit Tempo T vorwärts/rückwärts`, `Motoren stopp`.
+**Motoren** — `Motor M0/M1 mit Tempo T vorwärts/rückwärts`, `Motoren stopp`.
 Rezept und offene Fragen stehen in `docs/hardware-mini3.md`.
 
 **Pins** — `lies Pin digital/analog`, `schreibe Pin digital/analog`.

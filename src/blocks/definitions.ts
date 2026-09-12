@@ -8,6 +8,16 @@ const COLOR_KONTROLLE = "#D94645";
 const COLOR_FARBEN = "#F2C500";
 const COLOR_BILDER = "#D600D7";
 
+// Die Beschriftungen entsprechen direkt dem Aufdruck auf dem ServoBoard.
+// Damit muss niemand eine willkürliche Portnummer zur richtigen Buchse
+// zurückübersetzen.
+const SERVOBOARD_PORTS = [
+  ["C15 · links oben", "15"],
+  ["C14 · links unten", "14"],
+  ["C9 · rechts oben", "9"],
+  ["C8 · rechts unten", "8"],
+];
+
 export interface BlockDefinition {
   type: string;
   [key: string]: unknown;
@@ -516,9 +526,56 @@ export const blockDefinitions: BlockDefinition[] = [
       "Erstellt eine Farbe aus Rot, Grün und Blau. Jeder Wert liegt zwischen 0 und 255.",
   },
 
-  // ---------- Motoren ----------
-  // Der mini 3 hat einen Motortreiber TI DRV8835 für zwei Motoren.
-  // Pinbelegung und Betriebsart stehen in docs/hardware-mini3.md.
+  // ---------- ServoBoard ----------
+  {
+    type: "codelia_servoboard_winkel",
+    message0: "180°-Servo %1 auf %2 Grad stellen",
+    args0: [
+      { type: "field_dropdown", name: "PORT", options: SERVOBOARD_PORTS },
+      { type: "input_value", name: "WINKEL", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_AKTION,
+    inputsInline: true,
+    tooltip:
+      "Stellt einen 180°-Servo auf einen Winkel von 0 bis 180 Grad. Der Anschluss steht direkt auf dem ServoBoard.",
+  },
+  {
+    type: "codelia_servoboard_drehen",
+    message0: "360°-Servo %1 %2 mit Tempo %3 drehen",
+    args0: [
+      { type: "field_dropdown", name: "PORT", options: SERVOBOARD_PORTS },
+      {
+        type: "field_dropdown",
+        name: "RICHTUNG",
+        options: [
+          ["vorwärts", "1"],
+          ["rückwärts", "-1"],
+        ],
+      },
+      { type: "input_value", name: "TEMPO", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_AKTION,
+    inputsInline: true,
+    tooltip:
+      "Lässt einen 360°-Servo drehen. Tempo geht von 0 (aus) bis 100 (volle Kraft).",
+  },
+  {
+    type: "codelia_servoboard_stopp",
+    message0: "Stoppe 360°-Servo %1",
+    args0: [{ type: "field_dropdown", name: "PORT", options: SERVOBOARD_PORTS }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_AKTION,
+    inputsInline: true,
+    tooltip: "Hält einen 360°-Servo mit seinem neutralen Steuersignal an.",
+  },
+
+  // ---------- Gleichstrommotoren am ServoBoard ----------
+  // Das ServoBoard führt die beiden Motorkanäle des mini 3 auf Schraubklemmen.
   {
     type: "codelia_motor_fahren",
     message0: "Motor %1 %2 mit Tempo %3",
@@ -527,8 +584,8 @@ export const blockDefinitions: BlockDefinition[] = [
         type: "field_dropdown",
         name: "MOTOR",
         options: [
-          ["A", "M0"],
-          ["B", "M1"],
+          ["M0", "M0"],
+          ["M1", "M1"],
         ],
       },
       {
@@ -556,9 +613,9 @@ export const blockDefinitions: BlockDefinition[] = [
         type: "field_dropdown",
         name: "MOTOR",
         options: [
-          ["A", "M0"],
-          ["B", "M1"],
-          ["A und B", "BEIDE"],
+          ["M0", "M0"],
+          ["M1", "M1"],
+          ["M0 und M1", "BEIDE"],
         ],
       },
     ],

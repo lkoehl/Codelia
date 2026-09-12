@@ -12,7 +12,14 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon-192.png", "icon-512.png", "icon-maskable-512.png"],
+      includeAssets: [
+        "favicon.svg",
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png",
+        "og-image.png",
+      ],
       workbox: {
         // Die MicroPython-Firmware steckt als Text im Haupt-Bundle, das damit
         // über 2 MB groß ist — Workbox überginge es sonst stillschweigend, und

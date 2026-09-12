@@ -1,6 +1,6 @@
 // Zusatzdateien, die nur dann in die .hex kommen, wenn ein entsprechender
-// Sensorblock benutzt wird. Der normale Speicher bleibt dadurch frei.
-// Beide Treiber verwenden die offizielle Pinbelegung des Calliope mini 3.
+// Sensor- oder Aktorblock benutzt wird. Der normale Speicher bleibt dadurch
+// frei. Alle Treiber verwenden die offizielle Pinbelegung des Calliope mini 3.
 
 const scd40 = `# SCD40 am Grove A0 (I2C)
 from calliopemini import *
@@ -78,7 +78,51 @@ def measure_in_cm(pin):
     return _letzter_abstand
 `;
 
+// Calliope mini ServoBoard: C15, C14, C9 und C8 liegen an den vier
+// dreipoligen Servo-Buchsen. Ein Servo erwartet alle 20 ms einen Puls; der
+// Calliope-PWM-Wert beschreibt dessen Tastverhältnis auf 0..1023.
+const servoboard = `# Calliope mini ServoBoard
+from calliopemini import *
+
+_PERIODE_US = 20000
+_NEUTRAL_US = 1500
+_WINKEL_MIN_US = 500
+_WINKEL_MAX_US = 2500
+_DREHUNG_US = 500
+
+_pins = {
+    15: pin15,
+    14: pin14,
+    9: pin9,
+    8: pin8,
+}
+
+def _pin(anschluss):
+    return _pins.get(anschluss, pin15)
+
+def _puls(anschluss, mikrosekunden):
+    # set_analog_period erwartet Millisekunden; begrenzen schützt zugleich
+    # gegen ungültige Benutzereingaben und gegen write_analog-Fehler.
+    wert = int(max(0, min(_PERIODE_US, mikrosekunden)) * 1023 // _PERIODE_US)
+    pin = _pin(anschluss)
+    pin.set_analog_period(20)
+    pin.write_analog(wert)
+
+def angle(anschluss, grad):
+    grad = int(max(0, min(180, grad)))
+    _puls(anschluss, _WINKEL_MIN_US + grad * (_WINKEL_MAX_US - _WINKEL_MIN_US) // 180)
+
+def rotate(anschluss, richtung, prozent):
+    prozent = int(max(0, min(100, prozent)))
+    richtung = 1 if richtung >= 0 else -1
+    _puls(anschluss, _NEUTRAL_US + richtung * prozent * _DREHUNG_US // 100)
+
+def stop(anschluss):
+    _puls(anschluss, _NEUTRAL_US)
+`;
+
 export const sensorModules: Record<string, string> = {
   "scd40.py": scd40,
   "ultraschallsensor.py": ultraschallsensor,
+  "servoboard.py": servoboard,
 };

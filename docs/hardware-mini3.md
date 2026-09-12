@@ -178,6 +178,30 @@ dabei begrenzt — `write_analog()` wirft außerhalb dieses Bereichs einen Value
 das Programm auf dem Board sofort beenden würde. Stellt sich die Betriebsart als anders
 heraus, ist nur `codelia_motor_fahren` in `src/blocks/generator.ts` zu ändern.
 
+### ServoBoard (4 Servos, 2 Gleichstrommotoren)
+
+Das Calliope mini ServoBoard wird rückseitig auf die Pinleiste gesteckt. Sein
+4×AAA-Batteriefach versorgt Board und Calliope; für die Servos ist **VCC** die
+Standardstellung des Schalters, **VM** nur bei zu langsamen Servos. Die Pfeile
+an den Buchsen zeigen auf GND: dort gehört das braune bzw. schwarze Servokabel
+hin, rot ist Versorgung und orange/gelb das Signal.
+
+| Buchse am ServoBoard | MicroPython-Pin | Lage bei Blick auf die Buchsenseite |
+|---|---|---|
+| Servo | `pin15` / C15 | links oben |
+| Servo | `pin14` / C14 | links unten |
+| Servo | `pin9` / C9 | rechts oben |
+| Servo | `pin8` / C8 | rechts unten |
+| Gleichstrommotor M0 | `pin_M0_DIR`, `pin_M0_SPEED` | Schraubklemme M0 |
+| Gleichstrommotor M1 | `pin_M1_DIR`, `pin_M1_SPEED` | Schraubklemme M1 |
+
+Der Codelia-Treiber setzt für jeden Servo-Pin eine PWM-Periode von 20 ms und
+verwendet zunächst 500–2500 µs für 0–180°. Bei Rundum-Servos bedeutet 1500 µs
+Stopp, 1000 bzw. 2000 µs volle Drehung. Diese Werte sind übliche Startwerte;
+Endlagen und Neutralstellung müssen mit den mitgelieferten Servos noch am Gerät
+bestätigt werden. Das ServoBoard erlaubt höchstens vier gleichzeitig bewegte
+Aktoren (Servos und Gleichstrommotoren zusammen).
+
 ## Ungeklärt
 
 - **Lichtsensor:** Der mini 3 hat keinen eigenen. `display.read_light_level()` nutzt die

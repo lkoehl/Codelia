@@ -16,6 +16,7 @@ npm install
 npm run dev           # Entwicklung, http://localhost:5173
 npm run build         # Typ-Check + Produktionsbuild nach dist/
 npm run check:blocks  # jeder Block erzeugt gültiges Python und Simulatorcode?
+npm run check:hex     # Zusatztreiber liegen nur bei Bedarf in der .hex
 ```
 
 Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das

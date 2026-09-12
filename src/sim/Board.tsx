@@ -71,6 +71,7 @@ interface Props {
   m: Maschine;
   /** Ändert sich nur, wenn die Maschine einen neuen sichtbaren Stand meldet. */
   version: number;
+  servoBoardAktiv: boolean;
 }
 
 /** Ein Steckverbinder am Rand — Grove links und rechts, Batterie unten rechts. */
@@ -97,7 +98,7 @@ function Buchse({
   );
 }
 
-function BoardAnsicht({ m }: Props) {
+function BoardAnsicht({ m, servoBoardAktiv }: Props) {
   // Beim Loslassen außerhalb des Elements darf der Taster nicht hängen
   // bleiben — darum reagiert auch onPointerLeave.
   function halten(
@@ -205,7 +206,7 @@ function BoardAnsicht({ m }: Props) {
       <rect x="-15.5" y="-93" width="31" height="11" rx="5" fill="#b9bec7" />
       <rect x="-12" y="-90.5" width="24" height="6" rx="3" fill="#70767f" />
 
-      {/* Grove A0 und A1 sind nicht austauschbar: links I²C, rechts analog/PWM. */}
+      {/* Grove A0 und A1 sind nicht austauschbar. */}
       <Buchse
         x={-66}
         y={-52}
@@ -221,11 +222,11 @@ function BoardAnsicht({ m }: Props) {
         belegt={m.groveA1 !== null}
       />
       <Buchse x={72} y={30} drehung={-62} />
-      <text x="-76" y="-68" className="board-buchse-text" textAnchor="middle">
-        A0 · I²C
+      <text x="-48" y="-64" className="board-buchse-text" textAnchor="middle">
+        A0
       </text>
-      <text x="76" y="-68" className="board-buchse-text" textAnchor="middle">
-        A1 · analog/PWM
+      <text x="48" y="-64" className="board-buchse-text" textAnchor="middle">
+        A1
       </text>
 
       {/* Die 5x5-Matrix */}
@@ -407,6 +408,45 @@ function BoardAnsicht({ m }: Props) {
           </g>
         );
       })}
+
+      {servoBoardAktiv && (
+        <g aria-label="Angestecktes ServoBoard mit vier Servo-Anschlüssen">
+          {/* Das Zusatzboard sitzt hinter der Pinleiste; im Simulator ragt es
+              unten heraus, damit seine vier Anschlüsse gut ablesbar bleiben. */}
+          <rect x="-69" y="62" width="138" height="70" rx="7" fill="#dd5b31" stroke="#a63d21" strokeWidth="1.5" />
+          <text x="0" y="72" className="board-servo-title" textAnchor="middle">SERVOBOARD</text>
+          {[15, 14, 9, 8].map((port, i) => {
+            const servo = m.servos[i];
+            const x = -48 + i * 32;
+            const dreht = servo.art === "drehen" && servo.tempo > 0;
+            return (
+              <g key={port}>
+                <rect x={x - 12} y="78" width="24" height="35" rx="3" fill="#25272b" />
+                <circle cx={x} cy="91" r="8" fill="#ece7d8" stroke="#a8a18e" strokeWidth="1" />
+                {servo.art === "winkel" ? (
+                  <g transform={`translate(${x} 91) rotate(${servo.winkel - 90})`}>
+                    <path d="M0 5 L0 -6 L3 -2 L0 -9 L-3 -2 L0 -6" fill="#4b6472" />
+                  </g>
+                ) : (
+                  <g
+                    className={dreht ? "servo-dreht" : undefined}
+                    style={{
+                      transformOrigin: `${x}px 91px`,
+                      animationDirection: servo.richtung < 0 ? "reverse" : "normal",
+                      animationDuration: `${Math.max(0.25, 1.6 - servo.tempo / 80)}s`,
+                    }}
+                  >
+                    <path d="M-5 1 A6 6 0 0 1 4 -4" fill="none" stroke="#4b6472" strokeWidth="1.8" />
+                    <path d="M3 -6 L6 -4 L2 -2" fill="none" stroke="#4b6472" strokeWidth="1.8" />
+                  </g>
+                )}
+                <text x={x} y="106" className="board-servo-port" textAnchor="middle">C{port}</text>
+              </g>
+            );
+          })}
+          <text x="0" y="124" className="board-servo-note" textAnchor="middle">M0 · M1</text>
+        </g>
+      )}
 
       {/* Schriftzug, zweizeilig wie auf der Platine — hier zugleich der
           Logo-Taste. Beim mini 3 sitzt sie auf der Rückseite. */}

@@ -750,6 +750,31 @@ body {
   font-size: 9px;
 }
 
+.board-servo-title,
+.board-servo-port,
+.board-servo-note {
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.board-servo-title {
+  fill: #fff2d7;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.board-servo-port {
+  fill: #f6d4a6;
+  font-size: 6px;
+}
+
+.board-servo-note {
+  fill: #ffd8ae;
+  font-size: 6px;
+  letter-spacing: 0.16em;
+}
+
 .board-logo-klein {
   fill: #d9d3c2;
   font-family: "Atkinson Hyperlegible", sans-serif;
@@ -769,15 +794,19 @@ body {
 }
 
 .board-buchse-text {
-  fill: #d9d3c2;
+  fill: #fffaf0;
   font-family: "Atkinson Hyperlegible", sans-serif;
-  font-size: 5.5px;
-  font-weight: 700;
+  font-size: 7px;
+  font-weight: 800;
   letter-spacing: 0.02em;
   pointer-events: none;
 }
 
 .motor-dreht {
+  animation: motor-drehung 1s linear infinite;
+}
+
+.servo-dreht {
   animation: motor-drehung 1s linear infinite;
 }
 
@@ -788,7 +817,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .motor-dreht {
+  .motor-dreht,
+  .servo-dreht {
     animation: none;
   }
 }

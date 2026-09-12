@@ -11,8 +11,8 @@ import * as deMessages from "blockly/msg/de";
 import { blockDefinitions } from "./blocks/definitions";
 import {
   baueWerkzeugkasten,
+  ERWEITERUNGS_ALLE_BLOCKTYPEN,
   ERWEITERUNGEN,
-  ERWEITERUNGS_BLOCKTYPEN,
   type ErweiterungId,
 } from "./blocks/toolbox";
 import { codeliaTheme } from "./blocks/theme";
@@ -402,7 +402,7 @@ export default function App() {
     });
 
     workspace.registerToolboxCategoryCallback("CODELIA_EXTENSIONS", () => {
-      const inhalt: object[] = [{ kind: "label", text: "Sensor-Erweiterungen" }];
+      const inhalt: object[] = [{ kind: "label", text: "Hardware-Erweiterungen" }];
       for (const id of Object.keys(ERWEITERUNGEN) as ErweiterungId[]) {
         const installiert = erweiterungenRef.current.includes(id);
         inhalt.push({
@@ -686,7 +686,9 @@ export default function App() {
 
   function handleErweiterungEntfernen(id: ErweiterungId) {
     const workspace = workspaceRef.current;
-    if (workspace?.getBlocksByType(ERWEITERUNGS_BLOCKTYPEN[id], false).length) {
+    if (workspace && ERWEITERUNGS_ALLE_BLOCKTYPEN[id].some(
+      (typ) => workspace.getBlocksByType(typ, false).length > 0,
+    )) {
       setToast({
         kind: "error",
         text: `Entferne zuerst die ${ERWEITERUNGEN[id].name}-Blöcke aus deinem Programm.`,
@@ -894,7 +896,11 @@ export default function App() {
         </div>
 
         <aside className="side">
-          <Simulator code={simCode} leer={isEmpty} />
+          <Simulator
+            code={simCode}
+            leer={isEmpty}
+            servoBoardAktiv={erweiterungen.includes("servoboard")}
+          />
 
           <section className="panel">
             <div className="panel-head">

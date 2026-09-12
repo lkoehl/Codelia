@@ -25,6 +25,9 @@ export function buildHex(pythonCode: string): HexResult {
   if (pythonCode.includes("import ultraschallsensor")) {
     fs.write("ultraschallsensor.py", sensorModules["ultraschallsensor.py"]);
   }
+  if (pythonCode.includes("import servoboard")) {
+    fs.write("servoboard.py", sensorModules["servoboard.py"]);
+  }
   return {
     hex: fs.getIntelHex(BOARD_ID),
     storageRemaining: fs.getStorageRemaining(),

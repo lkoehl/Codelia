@@ -165,6 +165,23 @@ javascriptGenerator.forBlock["codelia_motor_stopp"] = (block) => {
   return `${M}.motorStopp('${block.getFieldValue("MOTOR")}');\n`;
 };
 
+javascriptGenerator.forBlock["codelia_servoboard_winkel"] = (block) => {
+  const winkel = javascriptGenerator.valueToCode(block, "WINKEL", Order.NONE) || "90";
+  return `${M}.servoWinkel(${block.getFieldValue("PORT")}, ${winkel});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_servoboard_drehen"] = (block) => {
+  const tempo = javascriptGenerator.valueToCode(block, "TEMPO", Order.NONE) || "0";
+  return (
+    `${M}.servoDrehen(${block.getFieldValue("PORT")}, ` +
+    `${block.getFieldValue("RICHTUNG")}, ${tempo});\n`
+  );
+};
+
+javascriptGenerator.forBlock["codelia_servoboard_stopp"] = (block) => {
+  return `${M}.servoStopp(${block.getFieldValue("PORT")});\n`;
+};
+
 javascriptGenerator.forBlock["codelia_pin_read_digital"] = (block) => {
   return [`${M}.pinLiesDigital(${block.getFieldValue("PIN")})`, Order.FUNCTION_CALL];
 };

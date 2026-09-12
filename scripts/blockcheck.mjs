@@ -59,6 +59,7 @@ function sammleTypen(knoten, hinein = []) {
 // der Einstiegs-Werkzeugkasten geprüft werden.
 const typen = [...new Set(sammleTypen(baueWerkzeugkasten([
   "bodenfeuchte", "ultraschall", "co2",
+  "servoboard",
 ], true)))];
 const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] };
 

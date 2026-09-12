@@ -12,7 +12,7 @@ const COLOR_TEXT = "#B8C91B";
 const COLOR_LEDS = "#D600D7";
 const COLOR_VARIABLEN = "#9186B9";
 
-export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2";
+export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2" | "servoboard";
 
 export const ERWEITERUNGEN: Record<ErweiterungId, {
   name: string;
@@ -22,12 +22,28 @@ export const ERWEITERUNGEN: Record<ErweiterungId, {
   bodenfeuchte: { name: "Bodenfeuchtigkeit", beschreibung: "Misst, wie trocken oder feucht die Erde ist.", farbe: "#6F9C3A" },
   ultraschall: { name: "Ultraschall-Sensor", beschreibung: "Misst Abstände mit einem Ultraschallimpuls.", farbe: "#467EC1" },
   co2: { name: "CO₂-Sensor", beschreibung: "Misst CO₂, Temperatur und Luftfeuchtigkeit.", farbe: "#D86A45" },
+  servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: "#C8732E" },
 };
 
 export const ERWEITERUNGS_BLOCKTYPEN: Record<ErweiterungId, string> = {
   bodenfeuchte: "codelia_soil_moisture",
   ultraschall: "codelia_ultrasonic",
   co2: "codelia_scd40",
+  servoboard: "codelia_servoboard_winkel",
+};
+
+/** Alle Blocktypen, die eine Erweiterung tatsächlich benutzt. */
+export const ERWEITERUNGS_ALLE_BLOCKTYPEN: Record<ErweiterungId, readonly string[]> = {
+  bodenfeuchte: ["codelia_soil_moisture"],
+  ultraschall: ["codelia_ultrasonic"],
+  co2: ["codelia_scd40"],
+  servoboard: [
+    "codelia_servoboard_winkel",
+    "codelia_servoboard_drehen",
+    "codelia_servoboard_stopp",
+    "codelia_motor_fahren",
+    "codelia_motor_stopp",
+  ],
 };
 
 function block(type: string, extras?: Record<string, unknown>): object {
@@ -121,7 +137,6 @@ export function baueWerkzeugkasten(
     weitereKategorien.push(
       { kind: "category", name: "Bewegung", colour: "#4C93A8", contents: [block("codelia_acceleration"), block("codelia_gesture"), block("codelia_compass")] },
       { kind: "category", name: "Pins", colour: "#6B7E9F", contents: [block("codelia_pin_read_digital"), block("codelia_pin_read_analog"), block("codelia_pin_write_digital"), block("codelia_pin_write_analog")] },
-      { kind: "category", name: "Motoren", colour: "#C8732E", contents: [block("codelia_motor_fahren"), block("codelia_motor_stopp")] },
       { kind: "category", name: "Ton", colour: "#9B6AA8", contents: [block("codelia_play_melody"), block("codelia_tone"), block("codelia_sound"), block("codelia_say")] },
     );
   }
@@ -131,11 +146,29 @@ export function baueWerkzeugkasten(
   const extensionsIndex = kopie.contents.findIndex(
     (eintrag) => (eintrag as { custom?: string }).custom === "CODELIA_EXTENSIONS",
   );
-  const sensorKategorien: object[] = [];
-  if (installiert.has("bodenfeuchte")) sensorKategorien.push({ kind: "category", name: "Bodenfeuchtigkeit", colour: ERWEITERUNGEN.bodenfeuchte.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.bodenfeuchte)] });
-  if (installiert.has("ultraschall")) sensorKategorien.push({ kind: "category", name: "Ultraschall-Sensor", colour: ERWEITERUNGEN.ultraschall.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.ultraschall)] });
-  if (installiert.has("co2")) sensorKategorien.push({ kind: "category", name: "CO₂-Sensor", colour: ERWEITERUNGEN.co2.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.co2)] });
-  kopie.contents.splice(extensionsIndex, 0, ...sensorKategorien);
+  const erweiterungsKategorien: object[] = [];
+  if (installiert.has("bodenfeuchte")) erweiterungsKategorien.push({ kind: "category", name: "Bodenfeuchtigkeit", colour: ERWEITERUNGEN.bodenfeuchte.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.bodenfeuchte)] });
+  if (installiert.has("ultraschall")) erweiterungsKategorien.push({ kind: "category", name: "Ultraschall-Sensor", colour: ERWEITERUNGEN.ultraschall.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.ultraschall)] });
+  if (installiert.has("co2")) erweiterungsKategorien.push({ kind: "category", name: "CO₂-Sensor", colour: ERWEITERUNGEN.co2.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.co2)] });
+  if (installiert.has("servoboard")) erweiterungsKategorien.push({
+    kind: "category",
+    name: "ServoBoard",
+    colour: ERWEITERUNGEN.servoboard.farbe,
+    contents: [
+      block("codelia_servoboard_winkel", {
+        inputs: { WINKEL: { shadow: { type: "math_number", fields: { NUM: 90 } } } },
+      }),
+      block("codelia_servoboard_drehen", {
+        inputs: { TEMPO: { shadow: { type: "math_number", fields: { NUM: 50 } } } },
+      }),
+      block("codelia_servoboard_stopp"),
+      block("codelia_motor_fahren", {
+        inputs: { TEMPO: { shadow: { type: "math_number", fields: { NUM: 50 } } } },
+      }),
+      block("codelia_motor_stopp"),
+    ],
+  });
+  kopie.contents.splice(extensionsIndex, 0, ...erweiterungsKategorien);
 
   const advancedIndex = kopie.contents.findIndex(
     (eintrag) => (eintrag as { custom?: string }).custom === "CODELIA_ADVANCED",

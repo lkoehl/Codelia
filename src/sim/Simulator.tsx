@@ -23,11 +23,13 @@ interface Props {
   code: string | null;
   /** Hat das Programm überhaupt Blöcke am Startblock? */
   leer: boolean;
+  /** Das aufgesteckte ServoBoard wird nur gezeigt, wenn es installiert ist. */
+  servoBoardAktiv: boolean;
 }
 
 type Lage = { x: number; y: number };
 
-export const Simulator = memo(function Simulator({ code, leer }: Props) {
+export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }: Props) {
   const maschine = useMemo(() => new Maschine(), []);
   const maschinenVersion = useSyncExternalStore(
     maschine.abonniere,
@@ -147,7 +149,7 @@ export const Simulator = memo(function Simulator({ code, leer }: Props) {
         </div>
       </div>
 
-      <Board m={maschine} version={maschinenVersion} />
+      <Board m={maschine} version={maschinenVersion} servoBoardAktiv={servoBoardAktiv} />
 
       <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
         {fehler ??
@@ -235,7 +237,7 @@ export const Simulator = memo(function Simulator({ code, leer }: Props) {
           <fieldset className="sim-grove">
             <legend>Angesteckte Grove-Sensoren</legend>
             <SensorAnschluss
-              name="Links · A0 · I²C"
+              name="A0"
               value={maschine.groveA0 ?? ""}
               onChange={(wert) =>
                 maschine.anschlussSetzen("a0", (wert || null) as GroveA0Sensor)
@@ -243,7 +245,7 @@ export const Simulator = memo(function Simulator({ code, leer }: Props) {
               optionen={[["SCD40 (CO₂, Temperatur, Luftfeuchte)", "scd40"]]}
             />
             <SensorAnschluss
-              name="Rechts · A1 · analog/PWM"
+              name="A1"
               value={maschine.groveA1 ?? ""}
               onChange={(wert) =>
                 maschine.anschlussSetzen("a1", (wert || null) as GroveA1Sensor)

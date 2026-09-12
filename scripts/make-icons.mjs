@@ -91,12 +91,50 @@ function zeichneHerz(groesse, rand) {
   return png(groesse, groesse, pixel);
 }
 
+// Breites Vorschaubild für Links in Messengern und sozialen Netzwerken.
+// Es nutzt dasselbe 5x5-Herz wie App- und PWA-Icons, damit der Auftritt
+// auch außerhalb der Website sofort wiedererkennbar bleibt.
+function zeichneVorschau() {
+  const breite = 1200;
+  const hoehe = 630;
+  const pixel = Buffer.alloc(breite * hoehe * 4);
+  for (let i = 0; i < breite * hoehe; i++) {
+    pixel.set(GRUND, i * 4);
+  }
+
+  const raster = 420;
+  const zelle = raster / 5;
+  const links = 120;
+  const oben = (hoehe - raster) / 2;
+  for (let y = 0; y < raster; y++) {
+    for (let x = 0; x < raster; x++) {
+      const sx = x / zelle;
+      const sy = y / zelle;
+      const spalte = Math.floor(sx);
+      const zeile = Math.floor(sy);
+      const an = HERZ[zeile][spalte] === 1;
+      const dx = sx - spalte - 0.5;
+      const dy = sy - zeile - 0.5;
+      const abstand = Math.sqrt(dx * dx + dy * dy);
+      const radius = an ? 0.34 : 0.14;
+      if (abstand <= radius) {
+        pixel.set(an ? AN : AUS, (Math.floor(oben + y) * breite + links + x) * 4);
+      }
+    }
+  }
+  return png(breite, hoehe, pixel);
+}
+
 mkdirSync("public", { recursive: true });
 for (const [datei, groesse, rand] of [
   ["public/icon-192.png", 192, 0.1],
   ["public/icon-512.png", 512, 0.1],
   ["public/icon-maskable-512.png", 512, 0.2],
+  ["public/apple-touch-icon.png", 180, 0.1],
 ]) {
   writeFileSync(datei, zeichneHerz(groesse, rand));
   console.log("geschrieben:", datei);
 }
+
+writeFileSync("public/og-image.png", zeichneVorschau());
+console.log("geschrieben: public/og-image.png");
