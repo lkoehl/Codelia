@@ -142,7 +142,7 @@ export function Simulator({ code, leer }: Props) {
                 // Simulator nur angedeutet ist, muss man in dem Moment lesen
                 // können, in dem sie spielt.
                 `♪ ${maschine.klang}`
-              : `${status}. Taster, Ringpads und der Schriftzug auf dem Bild sind anklickbar.`)}
+              : `${status}. Tasten, Ringpads und der Schriftzug auf dem Bild sind anklickbar.`)}
       </p>
 
       <div className="sim-knopfreihe">

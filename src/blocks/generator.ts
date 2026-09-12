@@ -126,17 +126,23 @@ function farbeZuRgb(feld: string): string {
   return `${(wert >> 16) & 255}, ${(wert >> 8) & 255}, ${wert & 255}`;
 }
 
-pythonGenerator.forBlock["codelia_rgb_one"] = (block) => {
-  const led = block.getFieldValue("LED");
+function rgbFarbe(block: Blockly.Block): string {
   const farbe =
     pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
-  return `rgb_leds[${led}] = (${farbeZuRgb(farbe)})\nrgb_leds.show()\n`;
+  // Der RGB-Block erzeugt bereits ein MicroPython-Farbtripel. Der
+  // Farbwähler hingegen liefert einen Hex-Text, der erst zerlegt werden muss.
+  return block.getInputTargetBlock("FARBE")?.type === "codelia_colour_rgb"
+    ? farbe
+    : `(${farbeZuRgb(farbe)})`;
+}
+
+pythonGenerator.forBlock["codelia_rgb_one"] = (block) => {
+  const led = block.getFieldValue("LED");
+  return `rgb_leds[${led}] = ${rgbFarbe(block)}\nrgb_leds.show()\n`;
 };
 
 pythonGenerator.forBlock["codelia_rgb_all"] = (block) => {
-  const farbe =
-    pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
-  return `rgb_leds.fill((${farbeZuRgb(farbe)}))\nrgb_leds.show()\n`;
+  return `rgb_leds.fill(${rgbFarbe(block)})\nrgb_leds.show()\n`;
 };
 
 pythonGenerator.forBlock["codelia_rgb_off"] = () => {
@@ -197,6 +203,13 @@ pythonGenerator.forBlock["math_change"] = (block) => {
 
 pythonGenerator.forBlock["colour_picker"] = (block) => {
   return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_colour_rgb"] = (block) => {
+  return [
+    `(${block.getFieldValue("ROT")}, ${block.getFieldValue("GRUEN")}, ${block.getFieldValue("BLAU")})`,
+    Order.ATOMIC,
+  ];
 };
 
 // ---------- Programmzusammenbau ----------

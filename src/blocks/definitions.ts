@@ -163,7 +163,7 @@ export const blockDefinitions: BlockDefinition[] = [
   // ---------- Eingabe ----------
   {
     type: "codelia_button_pressed",
-    message0: "Taster %1 %2",
+    message0: "Taste %1 %2",
     args0: [
       {
         type: "field_dropdown",
@@ -445,6 +445,41 @@ export const blockDefinitions: BlockDefinition[] = [
     colour: COLOR_FARBEN,
     tooltip: "Wähle eine Farbe, z. B. für die RGB-LEDs.",
   },
+  {
+    type: "codelia_colour_rgb",
+    message0: "RGB Rot %1 Grün %2 Blau %3",
+    args0: [
+      {
+        type: "field_number",
+        name: "ROT",
+        value: 255,
+        min: 0,
+        max: 255,
+        precision: 1,
+      },
+      {
+        type: "field_number",
+        name: "GRUEN",
+        value: 0,
+        min: 0,
+        max: 255,
+        precision: 1,
+      },
+      {
+        type: "field_number",
+        name: "BLAU",
+        value: 0,
+        min: 0,
+        max: 255,
+        precision: 1,
+      },
+    ],
+    output: "Colour",
+    colour: COLOR_FARBEN,
+    inputsInline: true,
+    tooltip:
+      "Erstellt eine Farbe aus Rot, Grün und Blau. Jeder Wert liegt zwischen 0 und 255.",
+  },
 
   // ---------- Motoren ----------
   // Der mini 3 hat einen Motortreiber TI DRV8835 für zwei Motoren.
@@ -518,7 +553,7 @@ export const blockDefinitions: BlockDefinition[] = [
     output: "Number",
     colour: COLOR_SENSOREN,
     tooltip:
-      "Liest 0 (aus) oder 1 (an) vom Bananenstecker, z. B. von einem Taster zwischen Pin und 3V.",
+      "Liest 0 (aus) oder 1 (an) vom Bananenstecker, z. B. von einer Taste zwischen Pin und 3V.",
   },
   {
     type: "codelia_pin_read_analog",

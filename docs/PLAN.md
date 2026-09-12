@@ -94,11 +94,11 @@ Jeder Meilenstein hat ein Akzeptanzkriterium. Nicht weitergehen, bevor es erfül
 
 Ohne Oberfläche. `spike/programm.hex` von Hand auf das Laufwerk `MINI` kopieren.
 
-**Fertig, wenn:** Auf dem mini 3 blinkt ein Herz und ein Druck auf Taster A lässt
+**Fertig, wenn:** Auf dem mini 3 blinkt ein Herz und ein Druck auf Taste A lässt
 „Hallo Codelia" über die Matrix laufen.
 
 ✅ **Erledigt am 11.09.2026.** Damit sind zugleich bestätigt: die Firmware startet,
-die Einbettung über microbit-fs stimmt, `display`, `sleep` und die Taster tun es.
+die Einbettung über microbit-fs stimmt, `display`, `sleep` und die Tasten tun es.
 
 Schlägt das fehl, ist die Firmware oder die Board-ID das Problem — dann zuerst prüfen, ob
 die unveränderte `firmware/calliope-v3.hex` selbst startet und einen REPL auf der seriellen
@@ -245,9 +245,9 @@ Blöcke ↔ Python-Text.
 #### Simulator — umgesetzt am 11.09.2026
 
 Ein nachgebauter Calliope mini 3 in der Seitenspalte: Start, Stopp, LED-Matrix,
-die drei bunten LEDs, Taster A und B, die vier Ringpads, Motoren, Lautsprecher,
+die drei bunten LEDs, Taste A und B, die vier Ringpads, Motoren, Lautsprecher,
 dazu Regler für Licht, Temperatur, Lautstärke, Kompass, Neigung und einen
-Pin-Eingang. Taster, Ringpads und der Schriftzug sind direkt auf dem Bild
+Pin-Eingang. Tasten, Ringpads und der Schriftzug sind direkt auf dem Bild
 anklickbar. Ändert sich das Programm, während es läuft, startet der Simulator
 von allein neu.
 
@@ -280,7 +280,7 @@ kennt, zeigt er wie das Board als Fragezeichen.
 
 Das Bild der Platine in `src/sim/Board.tsx` ist selbst gezeichnet, die
 Proportionen sind aber am offiziellen Bild von calliope.cc ausgemessen: Umriss
-als Kurve über den Winkel, Lage von Matrix, Tastern, Ringpads, Stiftleiste und
+als Kurve über den Winkel, Lage von Matrix, Tasten, Ringpads, Stiftleiste und
 Motorklemmen. **Kein fremdes Asset ist übernommen.**
 
 **Noch offen:** Funk, Radio-Blöcke und `speech` gibt es im Simulator nur als
@@ -341,7 +341,7 @@ Kategorien und Blöcke. Deutsche Beschriftung, Python-Ausgabe daneben.
 **Anzeige** — `zeige Bild`, `zeige Text` (`display.scroll`), `zeige Zahl`,
 `Punkt x,y an/aus` (`set_pixel`), `Bildschirm löschen`, `Anzeige an/aus`
 
-**Eingabe** — `wenn Taster A/B gedrückt`, `Taster A wurde gedrückt`,
+**Eingabe** — `wenn Taste A/B gedrückt`, `Taste A wurde gedrückt`,
 `Pin 0/1/2/3 wird berührt`, `Logo wird berührt`
 
 **Sensoren** — `Beschleunigung x/y/z`, `Geste erkannt` (geschüttelt, gekippt …),

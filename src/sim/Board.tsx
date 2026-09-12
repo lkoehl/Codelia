@@ -229,7 +229,7 @@ export function Board({ m }: Props) {
         }),
       )}
 
-      {/* Taster A und B — außen die Taste, innen das weiße Plättchen mit
+      {/* Tasten A und B — außen die Taste, innen das weiße Plättchen mit
           dem Buchstaben; beides zusammen ist eine Schaltfläche. */}
       {(["a", "b"] as const).map((welche) => {
         const seite = welche === "a" ? -1 : 1;
@@ -242,7 +242,7 @@ export function Board({ m }: Props) {
             key={welche}
             {...halten(
               (an) => m.tasterDruecken(welche, an),
-              `Taster ${welche.toUpperCase()}`,
+              `Taste ${welche.toUpperCase()}`,
             )}
           >
             <rect
@@ -375,7 +375,7 @@ export function Board({ m }: Props) {
       })}
 
       {/* Schriftzug, zweizeilig wie auf der Platine — hier zugleich der
-          Logo-Taster. Beim mini 3 sitzt der auf der Rückseite. */}
+          Logo-Taste. Beim mini 3 sitzt sie auf der Rückseite. */}
       <g
         transform="translate(-66 24) rotate(-58)"
         {...halten((an) => m.logoBeruehren(an), "Logo berühren")}

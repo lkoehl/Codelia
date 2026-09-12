@@ -29,7 +29,7 @@ nach dem ersten Aufruf offline — die Firmware steckt im vorgehaltenen Bundle.
 
 Ausprobieren ohne Board: Der Simulator zeigt einen nachgebauten Calliope mini 3.
 Ein Klick auf **Start** lässt das Programm dort laufen — LED-Matrix, bunte LEDs,
-Taster, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
+Tasten, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
 zweites Programm in JavaScript (`src/sim/`). Ändert man etwas, während es läuft,
 startet der Simulator von allein neu.
 

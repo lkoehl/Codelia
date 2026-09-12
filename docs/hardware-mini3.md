@@ -50,13 +50,13 @@ Import: `from calliopemini import *`
 | `pin2` | P2 | P0.04 | Bananenstecker 2 | Touch, analog |
 | `pin3` | P3 | **P1.03** | Bananenstecker 3 | Touch. **Calliope-Abweichung** (micro:bit: P0.31) |
 | `pin4` | P4 | P0.28 | Pinleiste | analog, **= COL_1 der LED-Matrix** |
-| `pin5` | P5 | P0.14 | Taster A | |
+| `pin5` | P5 | P0.14 | Taste A | |
 | `pin6` | P6 | P1.05 | Pinleiste | **= COL_4** |
 | `pin7` | P7 | P0.11 | Pinleiste | **= COL_2** |
 | `pin8` | P8 | P0.10 | Pinleiste | frei |
 | `pin9` | P9 | P0.09 | Pinleiste | frei |
 | `pin10` | P10 | P0.30 | Pinleiste | analog, **= COL_5** |
-| `pin11` | P11 | P0.23 | Taster B | |
+| `pin11` | P11 | P0.23 | Taste B | |
 | `pin12` | P12 | P0.12 | Pinleiste | frei |
 | `pin13` | P13 | P0.17 | Pinleiste | SPI SCK |
 | `pin14` | P14 | P0.01 | Pinleiste | SPI MISO |

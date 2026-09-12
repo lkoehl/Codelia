@@ -81,7 +81,7 @@ export const toolbox = {
       contents: [
         block("codelia_rgb_one", { inputs: { FARBE: { shadow: { type: "colour_picker", fields: { COLOUR: "#ff0000" } } } } }),
         block("codelia_rgb_all", { inputs: { FARBE: { shadow: { type: "colour_picker", fields: { COLOUR: "#00cc44" } } } } }),
-        block("codelia_rgb_off"), block("colour_picker"),
+        block("codelia_rgb_off"), block("colour_picker"), block("codelia_colour_rgb"),
       ],
     },
     { kind: "category", name: "Bilder", colour: COLOR_BILDER, contents: [block("codelia_display_image")] },

@@ -176,6 +176,13 @@ javascriptGenerator.forBlock["colour_picker"] = (block) => {
   return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
 };
 
+javascriptGenerator.forBlock["codelia_colour_rgb"] = (block) => {
+  return [
+    `[${block.getFieldValue("ROT")}, ${block.getFieldValue("GRUEN")}, ${block.getFieldValue("BLAU")}]`,
+    Order.ATOMIC,
+  ];
+};
+
 /**
  * Erzeugt das lauffähige JavaScript für einen Arbeitsraum.
  *

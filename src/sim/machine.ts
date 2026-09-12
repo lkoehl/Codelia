@@ -447,6 +447,12 @@ export class Maschine {
   // ---------- Bunte LEDs ----------
 
   private alsFarbe(wert: unknown): string {
+    if (Array.isArray(wert) && wert.length === 3) {
+      const rgb = wert.map((teil) => Math.round(Number(teil)));
+      if (rgb.every((teil) => Number.isInteger(teil) && teil >= 0 && teil <= 255)) {
+        return `#${rgb.map((teil) => teil.toString(16).padStart(2, "0")).join("")}`;
+      }
+    }
     const text = String(wert).trim();
     return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : "#ffffff";
   }
