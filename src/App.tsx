@@ -68,7 +68,7 @@ const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
 const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
 const FARBWELT_SPEICHER = "codelia-farbwelt-v1";
 const SEITENLEISTE_MIN_BREITE = 288;
-const SEITENLEISTE_MAX_BREITE = 640;
+const SEITENLEISTE_MAX_BREITE = 960;
 const ARBEITSFLAECHE_MIN_BREITE = 416;
 
 function ladeErweiterungen(): ErweiterungId[] {

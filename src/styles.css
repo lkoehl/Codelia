@@ -991,11 +991,19 @@ body {
 .board {
   display: block;
   width: 100%;
-  max-width: 19rem;
+  /* Das Board nutzt den gewonnenen Platz der breiteren Seitenleiste aus,
+     bleibt aber auch auf sehr großen Bildschirmen angenehm überblickbar. */
+  max-width: 42rem;
   margin: 0 auto;
   /* Damit ein Halten auf dem Taster nicht die Seite mitscrollt. */
   touch-action: manipulation;
   user-select: none;
+}
+
+@media (max-width: 52rem) {
+  .board {
+    max-width: 22rem;
+  }
 }
 
 .board-taste {
