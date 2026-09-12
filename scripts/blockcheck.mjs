@@ -19,6 +19,7 @@ import { blockDefinitions } from "../src/blocks/definitions.ts";
 import { baueWerkzeugkasten } from "../src/blocks/toolbox.ts";
 import { generatePython } from "../src/blocks/generator.ts";
 import { generateSimJs } from "../src/sim/generator.ts";
+import { beispielprogramme } from "../src/project/examples.ts";
 
 // Der Simulatorcode läuft später in einer async-Funktion; nur die kann
 // await auf oberster Ebene. Der Konstruktor führt nichts aus, er übersetzt
@@ -79,6 +80,35 @@ for (const typ of typen) {
     } else {
       ergebnis.uebersprungen.push(typ);
       continue;
+    }
+    ergebnis.programme[typ] = generatePython(ws);
+    try {
+      const simCode = generateSimJs(ws);
+      new AsyncFunction("m", simCode);
+    } catch (fehler) {
+      ergebnis.simFehler.push({
+        typ,
+        meldung: String(fehler?.message ?? fehler),
+      });
+    }
+  } catch (fehler) {
+    ergebnis.fehler.push({ typ, meldung: String(fehler?.message ?? fehler) });
+  } finally {
+    ws.dispose();
+  }
+}
+
+// Die Vorlagen sind von Hand zusammengesetzte Blockly-Serialisierungen.
+// Sie bekommen deshalb eine eigene Prüfung: Ein Tippfehler in einem Input- oder
+// Feldnamen darf nicht erst beim Klick auf „Öffnen" auffallen.
+for (const beispiel of beispielprogramme) {
+  const ws = new Blockly.Workspace();
+  const typ = `Beispiel: ${beispiel.name}`;
+  try {
+    Blockly.serialization.workspaces.load(beispiel.workspace, ws);
+    const start = ws.getBlocksByType("codelia_on_start", false);
+    if (start.length !== 1 || !start[0].getNextBlock()) {
+      throw new Error("braucht genau einen Startblock mit angeschlossenem Programm");
     }
     ergebnis.programme[typ] = generatePython(ws);
     try {

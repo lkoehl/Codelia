@@ -195,11 +195,11 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
             onChange={(w) => lageAendern("y", w)}
           />
           <Regler
-            name="Lichtstärke"
+            name="Lichtstärke (%)"
             wert={maschine.licht}
             min={0}
-            max={255}
-            anzeige={`${Math.round(maschine.licht)}`}
+            max={100}
+            anzeige={`${Math.round(maschine.licht)} %`}
             onChange={(w) => maschine.reglerSetzen("licht", w)}
           />
           <Regler
@@ -211,11 +211,11 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
             onChange={(w) => maschine.reglerSetzen("temperaturWert", w)}
           />
           <Regler
-            name="Lautstärke"
+            name="Lautstärke (%)"
             wert={maschine.lautstaerke}
             min={0}
-            max={255}
-            anzeige={`${Math.round(maschine.lautstaerke)}`}
+            max={100}
+            anzeige={`${Math.round(maschine.lautstaerke)} %`}
             onChange={(w) => maschine.reglerSetzen("lautstaerke", w)}
           />
           <Regler

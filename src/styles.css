@@ -529,6 +529,66 @@ body {
   color: var(--ink-soft);
 }
 
+.beispiele {
+  margin: 0 0 1rem;
+  padding: 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 28%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--accent) 4%, var(--paper));
+}
+
+.beispiele h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.beispiele > p {
+  margin: 0.3rem 0 0.7rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.beispielliste {
+  list-style: none;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+}
+
+.beispielliste li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.beispielliste li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.beispielliste strong,
+.beispielliste span,
+.beispielliste em {
+  display: block;
+}
+
+.beispielliste span,
+.beispielliste em {
+  margin-top: 0.12rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.beispielliste em {
+  font-style: normal;
+}
+
 .projektliste {
   list-style: none;
   margin: 0;

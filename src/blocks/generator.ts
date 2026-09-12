@@ -91,11 +91,13 @@ pythonGenerator.forBlock["codelia_temperature"] = () => {
 };
 
 pythonGenerator.forBlock["codelia_light"] = () => {
-  return ["display.read_light_level()", Order.ATOMIC];
+  // Das Board liefert 0–255. Die Blöcke zeigen absichtlich die vertrautere
+  // Skala 0–100 %; +127 rundet dabei auf die nächste ganze Prozentzahl.
+  return ["(display.read_light_level() * 100 + 127) // 255", Order.ATOMIC];
 };
 
 pythonGenerator.forBlock["codelia_sound_level"] = () => {
-  return ["microphone.sound_level()", Order.ATOMIC];
+  return ["(microphone.sound_level() * 100 + 127) // 255", Order.ATOMIC];
 };
 
 pythonGenerator.forBlock["codelia_scd40"] = (block) => {
@@ -291,16 +293,28 @@ export function generatePython(workspace: Blockly.Workspace): string {
   pythonGenerator.init(workspace);
 
   const alleBloecke = workspace.getAllBlocks(false);
-  const module = new Set<string>();
+  // Ein neues main.py startet zwar die Python-Laufzeit neu, der Zustand der
+  // WS2812-LEDs selbst bleibt aber am Board erhalten. Deshalb steht neopixel
+  // bewusst in *jedem* Programm: So kann der Startzustand die RGB-LEDs auch
+  // dann ausschalten, wenn das vorherige Projekt sie eingeschaltet hatte.
+  const module = new Set<string>(["neopixel"]);
   for (const block of alleBloecke) {
     for (const m of MODUL_JE_BLOCK[block.type] ?? []) module.add(m);
   }
 
   // Vorbau, der vor allen Blöcken einmalig laufen muss.
-  let prelude = "";
-  if (module.has("neopixel")) {
-    prelude += "rgb_leds = neopixel.NeoPixel(pin_RGB, 3)\n";
-  }
+  // Eingebaute Ausgaben beginnen immer in einem definierten Zustand. Das
+  // verhindert insbesondere, dass bunte LEDs oder eine ausgeschaltete Matrix
+  // aus dem vorherigen Programm sichtbar in das nächste Projekt hineinragen.
+  let prelude =
+    "# Startzustand der eingebauten Ausgaben\n" +
+    "display.on()\n" +
+    "display.clear()\n" +
+    "rgb_leds = neopixel.NeoPixel(pin_RGB, 3)\n" +
+    "rgb_leds.clear()\n" +
+    "rgb_leds.show()\n" +
+    "pin_M0_SPEED.write_digital(0)\n" +
+    "pin_M1_SPEED.write_digital(0)\n";
   if (
     alleBloecke.some((block) => MOTORBLOECKE.has(block.type))
   ) {

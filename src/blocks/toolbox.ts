@@ -77,6 +77,19 @@ const basisWerkzeugkasten = {
       ],
     },
     {
+      // Diese drei Messwerte kommen ohne Zusatzteil direkt vom Calliope.
+      // Sie gehören nicht in die versteckten fortgeschrittenen Kategorien:
+      // Gerade Licht und Lautstärke sind gute erste Experimente.
+      kind: "category",
+      name: "Sensoren",
+      colour: COLOR_SENSOREN,
+      contents: [
+        block("codelia_light"),
+        block("codelia_sound_level"),
+        block("codelia_temperature"),
+      ],
+    },
+    {
       kind: "category",
       name: "Ablauf",
       colour: COLOR_KONTROLLE,

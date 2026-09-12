@@ -5,6 +5,7 @@
 // vielen kleinen Einträgen mühsam zu treffen.
 import { useEffect, useRef, useState } from "react";
 import { DATEIENDUNG } from "./file";
+import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
   onLoeschen: (id: string) => void;
   onExportieren: () => void;
   onImportieren: (datei: File) => void;
+  onBeispielOeffnen: (beispiel: Beispielprogramm) => void;
   onSchliessen: () => void;
 }
 
@@ -41,6 +43,7 @@ export function ProjektDialog(props: Props) {
     onLoeschen,
     onExportieren,
     onImportieren,
+    onBeispielOeffnen,
     onSchliessen,
   } = props;
 
@@ -106,6 +109,31 @@ export function ProjektDialog(props: Props) {
             }}
           />
         </div>
+
+        <section className="beispiele" aria-labelledby="beispiele-titel">
+          <h3 id="beispiele-titel">Beispiele zum Ausprobieren</h3>
+          <p>
+            Jedes Beispiel wird als neues Projekt angelegt. Dein offenes
+            Projekt bleibt unverändert.
+          </p>
+          <ul className="beispielliste">
+            {beispielprogramme.map((beispiel) => (
+              <li key={beispiel.id}>
+                <div>
+                  <strong>{beispiel.name}</strong>
+                  <span>{beispiel.beschreibung}</span>
+                  {beispiel.hinweis && <em>{beispiel.hinweis}</em>}
+                </div>
+                <button
+                  className="btn-secondary"
+                  onClick={() => onBeispielOeffnen(beispiel)}
+                >
+                  Öffnen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         {eintraege.length === 0 ? (
           <p className="dialog-leer">Noch keine gespeicherten Projekte.</p>

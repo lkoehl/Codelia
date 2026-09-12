@@ -113,9 +113,10 @@ export class Maschine {
   // ---------- Eingaben aus der Oberfläche ----------
   taster: Record<"a" | "b", boolean> = { a: false, b: false };
   logoBeruehrt = false;
-  licht = 128;
+  /** Licht- und Schallpegel entsprechen direkt den Blöcken: 0 bis 100 %. */
+  licht = 50;
   temperaturWert = 24;
-  lautstaerke = 40;
+  lautstaerke = 16;
   kompassWert = 0;
   /** Was „Lies Pin analog" liefert. */
   pinEingang = 0;

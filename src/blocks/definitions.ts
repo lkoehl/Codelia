@@ -296,18 +296,19 @@ export const blockDefinitions: BlockDefinition[] = [
   },
   {
     type: "codelia_light",
-    message0: "Lichtstärke",
+    message0: "Lichtstärke (%)",
     output: "Number",
     colour: COLOR_SENSOREN,
     tooltip:
-      "Wie hell es rund um das Board ist (0–255). Die LED-Matrix wirkt dabei als Lichtsensor.",
+      "Wie hell es rund um das Board ist: 0 % ist dunkel, 100 % sehr hell. Die LED-Matrix wirkt dabei als Lichtsensor; es ist kein Lux-Wert.",
   },
   {
     type: "codelia_sound_level",
-    message0: "Lautstärke",
+    message0: "Lautstärke (%)",
     output: "Number",
     colour: COLOR_SENSOREN,
-    tooltip: "Wie laut es gerade ist (0–255), gemessen am Mikrofon des Boards.",
+    tooltip:
+      "Wie laut es gerade ist: 0 % ist fast still, 100 % sehr laut. Das Mikrofon misst einen relativen Pegel, keine Dezibel.",
   },
   {
     type: "codelia_scd40",

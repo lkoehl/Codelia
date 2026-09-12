@@ -36,6 +36,7 @@ import {
 import { exportiereProjekt, importiereProjekt } from "./project/file";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { defaultProgram } from "./project/defaultProgram";
+import type { Beispielprogramm } from "./project/examples";
 import { highlightPython } from "./python/highlight";
 import { useCalliope } from "./device/useCalliope";
 import { SerialMonitor } from "./device/SerialMonitor";
@@ -611,6 +612,25 @@ export default function App() {
     setDialogOffen(false);
   }
 
+  function handleBeispielOeffnen(beispiel: Beispielprogramm) {
+    const beispielName = freierName(`Beispiel — ${beispiel.name}`);
+    if (beispiel.erweiterungen) {
+      setErweiterungen((vorher) => [
+        ...new Set([...vorher, ...beispiel.erweiterungen!]),
+      ]);
+    }
+    wechsleZu({
+      id: neueId(),
+      name: beispielName,
+      workspace: beispiel.workspace,
+    });
+    setDialogOffen(false);
+    setToast({
+      kind: "ok",
+      text: `„${beispielName}“ ist bereit. Du kannst es direkt übertragen oder verändern.`,
+    });
+  }
+
   function handleOeffnen(id: string) {
     const projekt = ladeProjekt(id);
     if (!projekt) {
@@ -1001,6 +1021,7 @@ export default function App() {
           onLoeschen={handleLoeschen}
           onExportieren={handleExportieren}
           onImportieren={handleImportieren}
+          onBeispielOeffnen={handleBeispielOeffnen}
           onSchliessen={() => setDialogOffen(false)}
         />
       )}

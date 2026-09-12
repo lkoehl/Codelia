@@ -23,7 +23,7 @@ erzeugungsfehler = daten.get("fehler", [])
 simfehler = daten.get("simFehler", [])
 anzahl = len(daten["programme"])
 
-print(f"{anzahl} Blöcke geprüft")
+print(f"{anzahl} Blöcke und Beispiele geprüft")
 if daten.get("uebersprungen"):
     print(f"übersprungen (weder Anweisung noch Wert): {', '.join(daten['uebersprungen'])}")
 
