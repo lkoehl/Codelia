@@ -57,7 +57,14 @@ jobs:
       - name: Install WebDAV client
         run: |
           set -eu
-          sudo apt-get update
+          # Der GitHub-Runner enthält bereits einen Paketindex. Ein zeitweise
+          # inkonsistenter, für diesen Deploy irrelevanter Fremd-Feed (etwa der
+          # Chrome-Feed) darf dessen Aktualisierung nicht zum Abbruch bringen.
+          # apt behält bei einem fehlgeschlagenen Update den vorhandenen Index;
+          # die eigentliche Installation von rclone bleibt weiterhin zwingend.
+          if ! sudo apt-get update; then
+            echo "apt-get update fehlgeschlagen; verwende den Paketindex des Runners."
+          fi
           sudo apt-get install --yes rclone
 
       - name: Publish verified release through private WebDAV
