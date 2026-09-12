@@ -9,7 +9,12 @@ import {
 import * as Blockly from "blockly";
 import * as deMessages from "blockly/msg/de";
 import { blockDefinitions } from "./blocks/definitions";
-import { toolbox } from "./blocks/toolbox";
+import {
+  baueWerkzeugkasten,
+  ERWEITERUNGEN,
+  ERWEITERUNGS_BLOCKTYPEN,
+  type ErweiterungId,
+} from "./blocks/toolbox";
 import { codeliaTheme } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
@@ -54,6 +59,22 @@ const HEART = [
 const START_BLOCK_TYPE = "codelia_on_start";
 const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
+const ERWEITERUNGEN_SPEICHER = "codelia-erweiterungen-v1";
+const FORTGESCHRITTEN_SPEICHER = "codelia-fortgeschritten-geoeffnet-v1";
+
+function ladeErweiterungen(): ErweiterungId[] {
+  try {
+    const gespeichert = JSON.parse(localStorage.getItem(ERWEITERUNGEN_SPEICHER) ?? "[]");
+    if (!Array.isArray(gespeichert)) return [];
+    return gespeichert.filter((id): id is ErweiterungId => id in ERWEITERUNGEN);
+  } catch {
+    return [];
+  }
+}
+
+function ladeFortgeschritten(): boolean {
+  return localStorage.getItem(FORTGESCHRITTEN_SPEICHER) === "true";
+}
 
 // Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
 // aus. Erst im Leerlauf laden; bei einem sehr frühen Klick wartet der Handler
@@ -139,10 +160,16 @@ export default function App() {
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
+  const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>(ladeErweiterungen);
+  const [fortgeschrittenGeoeffnet, setFortgeschrittenGeoeffnet] = useState(ladeFortgeschritten);
+  const erweiterungenRef = useRef(erweiterungen);
+  const fortgeschritteneRef = useRef(fortgeschrittenGeoeffnet);
 
   // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
   // aktuellen Stand sieht.
   aktuellRef.current = { id: projektId, name };
+  erweiterungenRef.current = erweiterungen;
+  fortgeschritteneRef.current = fortgeschrittenGeoeffnet;
   const [pythonCode, setPythonCode] = useState("");
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
@@ -266,7 +293,7 @@ export default function App() {
     if (!div) return;
 
     const workspace = Blockly.inject(div, {
-      toolbox,
+      toolbox: baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
       renderer: "zelos",
       theme: codeliaTheme,
       zoom: {
@@ -374,6 +401,36 @@ export default function App() {
       setVariablenDialogOffen(true);
     });
 
+    workspace.registerToolboxCategoryCallback("CODELIA_EXTENSIONS", () => {
+      const inhalt: object[] = [{ kind: "label", text: "Sensor-Erweiterungen" }];
+      for (const id of Object.keys(ERWEITERUNGEN) as ErweiterungId[]) {
+        const installiert = erweiterungenRef.current.includes(id);
+        inhalt.push({
+          kind: "button",
+          text: installiert
+            ? `✓ ${ERWEITERUNGEN[id].name} — entfernen`
+            : `+ ${ERWEITERUNGEN[id].name} hinzufügen`,
+          callbackKey: `CODELIA_TOGGLE_EXTENSION_${id}`,
+        });
+      }
+      return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
+    });
+
+    for (const id of Object.keys(ERWEITERUNGEN) as ErweiterungId[]) {
+      workspace.registerButtonCallback(`CODELIA_TOGGLE_EXTENSION_${id}`, () => {
+        if (erweiterungenRef.current.includes(id)) handleErweiterungEntfernen(id);
+        else handleErweiterungHinzufuegen(id);
+      });
+    }
+
+    // Dieser Eintrag ist ein Ausklapp-Schalter, keine Kategorie mit eigenem
+    // Flyout. Blockly liefert dafür ein Auswahlereignis; der Werkzeugkasten
+    // wird daraufhin mit den Unterkategorien direkt unter dem Pfeil gebaut.
+    workspace.registerToolboxCategoryCallback(
+      "CODELIA_ADVANCED",
+      () => [] as unknown as Blockly.utils.toolbox.FlyoutDefinition,
+    );
+
     const strukturelleEreignisse = new Set<string>([
       Blockly.Events.BLOCK_CREATE,
       Blockly.Events.BLOCK_DELETE,
@@ -392,6 +449,25 @@ export default function App() {
     };
 
     workspace.addChangeListener((event) => {
+      if (event.type === Blockly.Events.TOOLBOX_ITEM_SELECT) {
+        const toolboxEvent = event as typeof event & {
+          oldItem?: string;
+          newItem?: string;
+        };
+        const istFortgeschritten = (name?: string) =>
+          name?.includes("Fortgeschrittene Blöcke") ?? false;
+        // Beim erneuten Klick auf einen bereits ausgewählten Eintrag liefert
+        // Blockly den alten Namen und keinen neuen. Beides klappt ein bzw.
+        // aus; der Wechsel zu einer anderen Kategorie dagegen nicht.
+        if (
+          istFortgeschritten(toolboxEvent.newItem) ||
+          (istFortgeschritten(toolboxEvent.oldItem) && !toolboxEvent.newItem)
+        ) {
+          workspace.getFlyout()?.hide();
+          setFortgeschrittenGeoeffnet((offen) => !offen);
+        }
+        return;
+      }
       // Blockly 11 hat mehrere eigene UI-Ereignistypen (Auswahl, Klick,
       // Werkzeugkasten, Drag ...). isUiEvent deckt sie alle ab; der frühere
       // Vergleich mit Events.UI ließ fast jedes Herumklicken durch.
@@ -426,6 +502,23 @@ export default function App() {
     // Absichtlich nur beim Mounten/Unmounten — Blockly lebt eigenständig.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Hardware-Pakete und der Fortschrittsbereich verändern den Werkzeugkasten
+  // sofort. Beide Einstellungen bleiben auf diesem Gerät erhalten.
+  useEffect(() => {
+    localStorage.setItem(ERWEITERUNGEN_SPEICHER, JSON.stringify(erweiterungen));
+    localStorage.setItem(FORTGESCHRITTEN_SPEICHER, String(fortgeschrittenGeoeffnet));
+    const workspace = workspaceRef.current;
+    if (workspace) {
+      workspace.updateToolbox(
+        baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
+      );
+      // Der Erweiterungs-Flyout bleibt beim Ein- oder Auswählen geöffnet.
+      // Seine dynamischen Button-Texte müssen deshalb explizit neu aufgebaut
+      // werden, statt erst nach einem erneuten Klick auf die Kategorie.
+      workspace.refreshToolboxSelection();
+    }
+  }, [erweiterungen, fortgeschrittenGeoeffnet]);
 
   // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
   // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
@@ -583,6 +676,25 @@ export default function App() {
     workspace.createVariable(neuerName);
     workspace.refreshToolboxSelection();
     setVariablenDialogOffen(false);
+  }
+
+  function handleErweiterungHinzufuegen(id: ErweiterungId) {
+    setErweiterungen((vorher) =>
+      vorher.includes(id) ? vorher : [...vorher, id],
+    );
+  }
+
+  function handleErweiterungEntfernen(id: ErweiterungId) {
+    const workspace = workspaceRef.current;
+    if (workspace?.getBlocksByType(ERWEITERUNGS_BLOCKTYPEN[id], false).length) {
+      setToast({
+        kind: "error",
+        text: `Entferne zuerst die ${ERWEITERUNGEN[id].name}-Blöcke aus deinem Programm.`,
+      });
+      return;
+    }
+    setErweiterungen((vorher) => vorher.filter((erweiterung) => erweiterung !== id));
+    setToast({ kind: "ok", text: `${ERWEITERUNGEN[id].name} wurde entfernt.` });
   }
 
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards

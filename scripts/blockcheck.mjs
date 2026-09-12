@@ -16,7 +16,7 @@ import * as fieldColourNS from "@blockly/field-colour";
 const fieldColour = fieldColourNS.default ?? fieldColourNS;
 fieldColour.registerFieldColour?.();
 import { blockDefinitions } from "../src/blocks/definitions.ts";
-import { toolbox } from "../src/blocks/toolbox.ts";
+import { baueWerkzeugkasten } from "../src/blocks/toolbox.ts";
 import { generatePython } from "../src/blocks/generator.ts";
 import { generateSimJs } from "../src/sim/generator.ts";
 
@@ -33,6 +33,8 @@ Blockly.defineBlocksWithJsonArray(blockDefinitions);
 // unbemerkt aus der Prüfung, sobald eine Kategorie dynamisch wird.
 const BLOECKE_DYNAMISCHER_KATEGORIEN = {
   CODELIA_VARIABLES: ["variables_set", "variables_get", "math_change"],
+  CODELIA_EXTENSIONS: [],
+  CODELIA_ADVANCED: [],
 };
 
 function sammleTypen(knoten, hinein = []) {
@@ -53,7 +55,11 @@ function sammleTypen(knoten, hinein = []) {
   return hinein;
 }
 
-const typen = [...new Set(sammleTypen(toolbox))];
+// Alle optionalen Pakete aktivieren, damit ihre Blöcke genauso streng wie
+// der Einstiegs-Werkzeugkasten geprüft werden.
+const typen = [...new Set(sammleTypen(baueWerkzeugkasten([
+  "bodenfeuchte", "ultraschall", "co2",
+], true)))];
 const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] };
 
 for (const typ of typen) {

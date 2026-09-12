@@ -176,13 +176,14 @@ body {
    !important-Regeln für unsere Oberflächensprache. */
 
 .blocklyToolboxDiv {
-  width: 10.75rem !important;
+  width: 16.5rem !important;
   padding: 0.45rem 0.45rem 0.75rem 0 !important;
   background: #f3efe4 !important;
 }
 
 .blocklyTreeRow {
-  height: 2.55rem !important;
+  min-height: 2.55rem !important;
+  height: auto !important;
   margin: 0.16rem 0.1rem 0.16rem 0 !important;
   padding: 0 0.7rem 0 0.9rem !important;
   border-radius: 0 0.6rem 0.6rem 0 !important;
@@ -196,6 +197,9 @@ body {
   font-size: 0.98rem !important;
   font-weight: 700 !important;
   line-height: 1.1 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
 .blocklyTreeRow:hover {
