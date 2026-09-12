@@ -1,0 +1,81 @@
+name: Build and deploy to Synology
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Es wird nur der Quellcode gelesen. Zugangsdaten zum NAS liegen ausschließlich
+# als Repository-Secrets vor und werden nie ins Artefakt geschrieben.
+permissions:
+  contents: read
+
+# Ein neuer Commit ersetzt einen noch laufenden, älteren Deploy. So kann kein
+# alter Stand den gerade gebauten Stand wieder überschreiben.
+concurrency:
+  group: codelia-production-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # GitHub baut auf einem kurzlebigen Runner. Der Zugriff aufs NAS erfolgt
+    # ausschließlich über den privaten Tailscale-Tunnel weiter unten.
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      NAS_HOST: ${{ secrets.NAS_HOST }}
+      NAS_WEBDAV_USER: ${{ secrets.NAS_WEBDAV_USER }}
+      NAS_WEBDAV_PASSWORD: ${{ secrets.NAS_WEBDAV_PASSWORD }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Connect securely through Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:codelia-deploy
+          hostname: codelia-github-${{ github.run_id }}
+          ping: ${{ secrets.NAS_HOST }}
+
+      - name: Install WebDAV client
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --yes rclone
+
+      - name: Deploy through private WebDAV
+        run: |
+          set -eu
+          : "${NAS_HOST:?Repository secret NAS_HOST is missing}"
+          : "${NAS_WEBDAV_USER:?Repository secret NAS_WEBDAV_USER is missing}"
+          : "${NAS_WEBDAV_PASSWORD:?Repository secret NAS_WEBDAV_PASSWORD is missing}"
+
+          # WebDAV ist ausschließlich über Tailscale auf Port 5005 erreichbar.
+          # Der Tunnel verschlüsselt die Verbindung; der Port wird nicht am
+          # Router veröffentlicht.
+          export RCLONE_CONFIG_NAS_TYPE=webdav
+          export RCLONE_CONFIG_NAS_URL="http://${NAS_HOST}:5005"
+          export RCLONE_CONFIG_NAS_VENDOR=other
+          export RCLONE_CONFIG_NAS_USER="$NAS_WEBDAV_USER"
+          export RCLONE_CONFIG_NAS_PASS
+          RCLONE_CONFIG_NAS_PASS="$(rclone obscure "$NAS_WEBDAV_PASSWORD")"
+
+          # Der Benutzer kann nur auf die Freigabe web zugreifen. --delete-
+          # during entfernt Dateien, die nicht mehr zum aktuellen Vite-Build
+          # gehören (etwa alte, gehashte JavaScript-Dateien).
+          rclone sync dist NAS:web/codelia/current --delete-during
