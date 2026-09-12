@@ -9,26 +9,34 @@ const WARNTHELM =
   "Hänge ihn an „Beim Start“.";
 
 export function updateOrphanBlocks(workspace: Blockly.Workspace): void {
-  // Die Markierung ist Buchhaltung, kein Nutzer-Eingriff — sie soll den
-  // Rückgängig-Stapel nicht füllen.
-  Blockly.Events.setRecordUndo(false);
+  // Die Markierung ist reine Buchhaltung. setDisabledReason und
+  // setWarningText erzeugen selbst Blockly-Ereignisse; würden die wieder im
+  // allgemeinen Workspace-Zuhörer landen, entstünde mit jedem losen Block
+  // immer mehr Folgearbeit. Darum während dieser internen Änderungen gar
+  // keine Ereignisse versenden.
+  Blockly.Events.disable();
   try {
-    // Erst alle eigenen Markierungen aufheben, dann neu setzen — so werden
-    // angedockte Blöcke automatisch wieder aktiviert, und vom Nutzer selbst
-    // deaktivierte Blöcke (eigener Grund) bleiben deaktiviert.
+    const loseAnfaenge = new Set(
+      workspace
+        .getTopBlocks(false)
+        .filter((block) => !block.isShadow() && block.type !== "codelia_on_start"),
+    );
+
+    // Nur tatsächlich geänderte Markierungen anfassen. Das vermeidet unnötige
+    // SVG-Neuberechnungen, wenn mehrere Blockly-Ereignisse zu derselben
+    // Nutzeraktion gehören.
     for (const block of workspace.getAllBlocks(false)) {
-      if (block.getDisabledReasons().has(ORPHAN_REASON)) {
+      const istLose = loseAnfaenge.has(block);
+      const warLose = block.getDisabledReasons().has(ORPHAN_REASON);
+      if (istLose) {
+        if (!warLose) block.setDisabledReason(true, ORPHAN_REASON);
+        block.setWarningText(WARNTHELM, ORPHAN_REASON);
+      } else if (warLose) {
         block.setDisabledReason(false, ORPHAN_REASON);
-        block.setWarningText(null);
+        block.setWarningText(null, ORPHAN_REASON);
       }
     }
-
-    for (const top of workspace.getTopBlocks(false)) {
-      if (top.isShadow() || top.type === "codelia_on_start") continue;
-      top.setDisabledReason(true, ORPHAN_REASON);
-      top.setWarningText(WARNTHELM);
-    }
   } finally {
-    Blockly.Events.setRecordUndo(true);
+    Blockly.Events.enable();
   }
 }

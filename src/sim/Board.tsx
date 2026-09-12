@@ -10,7 +10,7 @@
 // Schriftzug — er steht hier für den Logo-Taster, der beim mini 3 auf der
 // Rückseite sitzt.
 
-import type { KeyboardEvent, PointerEvent } from "react";
+import { memo, type KeyboardEvent, type PointerEvent } from "react";
 
 import type { Maschine } from "./machine";
 
@@ -69,6 +69,8 @@ const MATRIX_MITTE_Y = -16;
 
 interface Props {
   m: Maschine;
+  /** Ändert sich nur, wenn die Maschine einen neuen sichtbaren Stand meldet. */
+  version: number;
 }
 
 /** Ein Steckverbinder am Rand — Grove links und rechts, Batterie unten rechts. */
@@ -81,7 +83,7 @@ function Buchse({ x, y, drehung }: { x: number; y: number; drehung: number }) {
   );
 }
 
-export function Board({ m }: Props) {
+function BoardAnsicht({ m }: Props) {
   // Beim Loslassen außerhalb des Elements darf der Taster nicht hängen
   // bleiben — darum reagiert auch onPointerLeave.
   function halten(
@@ -410,3 +412,8 @@ export function Board({ m }: Props) {
     </svg>
   );
 }
+
+// Programmtext, Dialoge oder Projektname können den Simulator neu rendern,
+// ohne dass sich am Board etwas geändert hat. Das große SVG bleibt dann
+// unangetastet; bei einer neuen Maschinen-Version wird es normal aktualisiert.
+export const Board = memo(BoardAnsicht);

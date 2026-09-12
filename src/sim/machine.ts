@@ -62,6 +62,13 @@ export interface PinZustand {
 /** Millisekunden je Spalte beim Textlauf — wie display.scroll auf dem Board. */
 const SCROLL_MS = 150;
 
+/**
+ * Längste Rechenphase einer Simulatorschleife, bevor der Browser drankommt.
+ * Vier Millisekunden lassen auch auf langsameren Geräten genug Luft für
+ * Pointer-Ereignisse und das Zeichnen des nächsten Bildes.
+ */
+const MAX_ARBEIT_AM_STUECK_MS = 4;
+
 const LEERSPALTE = [0, 0, 0, 0, 0];
 
 export class Maschine {
@@ -234,7 +241,7 @@ export class Maschine {
   async atme(): Promise<void> {
     if (this.gestoppt) throw new SimGestoppt();
     const jetzt = performance.now();
-    if (jetzt - this.letzterAtemzug < 12) return;
+    if (jetzt - this.letzterAtemzug < MAX_ARBEIT_AM_STUECK_MS) return;
     this.letzterAtemzug = jetzt;
     const meinLauf = this.laufNummer;
     await new Promise<void>((fertig) => {

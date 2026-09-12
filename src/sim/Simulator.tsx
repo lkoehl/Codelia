@@ -1,7 +1,14 @@
 // Die Simulator-Tafel: Board, Start/Stopp und die Regler für alles, was
 // am echten Gerät die Wirklichkeit liefert.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Board } from "./Board";
 import { Maschine, SimGestoppt } from "./machine";
 import { fehlertext, fuehreAus } from "./runner";
@@ -15,9 +22,12 @@ interface Props {
 
 type Lage = { x: number; y: number };
 
-export function Simulator({ code, leer }: Props) {
+export const Simulator = memo(function Simulator({ code, leer }: Props) {
   const maschine = useMemo(() => new Maschine(), []);
-  useSyncExternalStore(maschine.abonniere, maschine.standAbfragen);
+  const maschinenVersion = useSyncExternalStore(
+    maschine.abonniere,
+    maschine.standAbfragen,
+  );
 
   // Nicht „läuft ja/nein", sondern eine Laufnummer: Ein erneutes Start
   // ergibt immer einen neuen Wert und damit sicher einen neuen Lauf.
@@ -28,6 +38,7 @@ export function Simulator({ code, leer }: Props) {
   const [lage, setLage] = useState<Lage>({ x: 0, y: 0 });
   const [reglerOffen, setReglerOffen] = useState(false);
   const protokollRef = useRef<HTMLPreElement>(null);
+  const protokoll = maschine.protokoll;
 
   // Starten, neu starten und anhalten. Ändert sich das Programm, während es
   // läuft, startet der Simulator es von vorn — wie ein frisch
@@ -80,7 +91,7 @@ export function Simulator({ code, leer }: Props) {
   useEffect(() => {
     const feld = protokollRef.current;
     if (feld) feld.scrollTop = feld.scrollHeight;
-  });
+  }, [protokoll]);
 
   function starten() {
     // Muss aus dem Klick heraus geschehen: Browser lassen Ton erst nach
@@ -131,7 +142,7 @@ export function Simulator({ code, leer }: Props) {
         </div>
       </div>
 
-      <Board m={maschine} />
+      <Board m={maschine} version={maschinenVersion} />
 
       <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
         {fehler ??
@@ -223,14 +234,14 @@ export function Simulator({ code, leer }: Props) {
         </div>
       )}
 
-      {maschine.protokoll.length > 0 && (
+      {protokoll.length > 0 && (
         <pre className="serial-out sim-protokoll" ref={protokollRef}>
-          {maschine.protokoll.join("\n")}
+          {protokoll.join("\n")}
         </pre>
       )}
     </section>
   );
-}
+});
 
 interface ReglerProps {
   name: string;

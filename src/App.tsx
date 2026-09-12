@@ -1,4 +1,11 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as Blockly from "blockly";
 import * as deMessages from "blockly/msg/de";
 import { blockDefinitions } from "./blocks/definitions";
@@ -8,7 +15,6 @@ import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
 import { updateOrphanBlocks } from "./blocks/orphans";
-import { buildHex } from "./hex/buildHex";
 import {
   FORMAT_VERSION,
   freierName,
@@ -46,6 +52,31 @@ const HEART = [
 ];
 
 const START_BLOCK_TYPE = "codelia_on_start";
+const CODE_REFRESH_DELAY_MS = 180;
+const AUTOSAVE_DELAY_MS = 1200;
+
+// Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
+// aus. Erst im Leerlauf laden; bei einem sehr frühen Klick wartet der Handler
+// auf dieselbe Promise, statt das Modul doppelt anzufordern.
+let hexBuilderPromise: Promise<typeof import("./hex/buildHex")> | null = null;
+
+function ladeHexBuilder() {
+  hexBuilderPromise ??= import("./hex/buildHex");
+  return hexBuilderPromise;
+}
+
+// requestIdleCallback fehlt vor allem in älteren Safari-Versionen. Die DOM-
+// Typen führen es als immer vorhanden; für den echten Laufzeit-Fallback
+// betrachten wir die beiden Methoden deshalb bewusst als optional.
+function leerlaufApi() {
+  return window as unknown as {
+    requestIdleCallback?: (
+      callback: IdleRequestCallback,
+      options?: IdleRequestOptions,
+    ) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+}
 
 /**
  * Jeder Arbeitsraum hat genau einen festen Einstiegspunkt. Der Block wird
@@ -89,7 +120,10 @@ interface Toast {
 export default function App() {
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
-  const timerRef = useRef<number | undefined>(undefined);
+  const refreshTimerRef = useRef<number | undefined>(undefined);
+  const saveTimerRef = useRef<number | undefined>(undefined);
+  const saveIdleRef = useRef<number | undefined>(undefined);
+  const orphanFrameRef = useRef<number | undefined>(undefined);
   // Blockly bekommt seinen Änderungs-Zuhörer genau einmal beim Einhängen. Ohne
   // diese Refs würde er für immer den Projektnamen und die id sehen, die beim
   // ersten Rendern galten — ein Umbenennen wäre nach der nächsten
@@ -116,6 +150,10 @@ export default function App() {
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const mini = useCalliope();
+  const hervorgehobenerPythonCode = useMemo(
+    () => highlightPython(pythonCode),
+    [pythonCode],
+  );
 
   const refresh = useCallback(() => {
     const ws = workspaceRef.current;
@@ -162,17 +200,65 @@ export default function App() {
     }
   }, []);
 
-  const scheduleRefresh = useCallback(() => {
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
+  const scheduleCodeRefresh = useCallback(() => {
+    window.clearTimeout(refreshTimerRef.current);
+    const aktualisierenWennFrei = () => {
       const ws = workspaceRef.current;
       if (!ws || wechseltRef.current) return;
-      // Reihenfolge ist Absicht: erst sichern, dann Code erzeugen. Sonst
-      // kostet ein Fehler im Generator die Arbeit seit dem letzten Speichern.
-      speichereAktuell();
+      // Ein Timer kann genau dann fällig werden, wenn der Nutzer den nächsten
+      // Block schon in der Hand hat. Während eines Drags hat Responsiveness
+      // Vorrang vor der nur informativen Codevorschau.
+      if (ws.isDragging()) {
+        refreshTimerRef.current = window.setTimeout(aktualisierenWennFrei, 100);
+        return;
+      }
       refresh();
-    }, 300);
-  }, [refresh, speichereAktuell]);
+    };
+    refreshTimerRef.current = window.setTimeout(
+      aktualisierenWennFrei,
+      CODE_REFRESH_DELAY_MS,
+    );
+  }, [refresh]);
+
+  const brichGeplantesSpeichernAb = useCallback(() => {
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = undefined;
+    const leerlauf = leerlaufApi();
+    if (saveIdleRef.current !== undefined && leerlauf.cancelIdleCallback) {
+      leerlauf.cancelIdleCallback(saveIdleRef.current);
+      saveIdleRef.current = undefined;
+    }
+  }, []);
+
+  const scheduleAutosave = useCallback(() => {
+    brichGeplantesSpeichernAb();
+    saveTimerRef.current = window.setTimeout(() => {
+      const speichernWennFrei = () => {
+        saveIdleRef.current = undefined;
+        const ws = workspaceRef.current;
+        if (!ws || wechseltRef.current) return;
+        if (ws.isDragging()) {
+          saveTimerRef.current = window.setTimeout(speichernWennFrei, 250);
+          return;
+        }
+        speichereAktuell();
+      };
+
+      const leerlauf = leerlaufApi();
+      if (leerlauf.requestIdleCallback) {
+        saveIdleRef.current = leerlauf.requestIdleCallback(speichernWennFrei, {
+          timeout: 2000,
+        });
+      } else {
+        saveTimerRef.current = window.setTimeout(speichernWennFrei, 0);
+      }
+    }, AUTOSAVE_DELAY_MS);
+  }, [brichGeplantesSpeichernAb, speichereAktuell]);
+
+  const scheduleWorkspaceUpdate = useCallback(() => {
+    scheduleCodeRefresh();
+    scheduleAutosave();
+  }, [scheduleAutosave, scheduleCodeRefresh]);
 
   // Blockly einmalig aufbauen — bewusst außerhalb von React verwaltet.
   useEffect(() => {
@@ -236,7 +322,10 @@ export default function App() {
       getProgram: () => Blockly.serialization.workspaces.save(workspace),
       getPython: () => generatePython(workspace),
       getSimJs: () => generateSimJs(workspace),
-      getHex: () => buildHex(generatePython(workspace)),
+      getHex: async () => {
+        const { buildHex } = await ladeHexBuilder();
+        return buildHex(generatePython(workspace));
+      },
     });
 
     workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
@@ -285,11 +374,38 @@ export default function App() {
       setVariablenDialogOffen(true);
     });
 
-    workspace.addChangeListener((event) => {
-      // Ansichts-Ereignisse (Scrollen, Zoomen) ändern das Programm nicht.
-      if (event.type === Blockly.Events.UI) return;
+    const strukturelleEreignisse = new Set<string>([
+      Blockly.Events.BLOCK_CREATE,
+      Blockly.Events.BLOCK_DELETE,
+      Blockly.Events.BLOCK_MOVE,
+    ]);
+
+    const markiereLoseBloeckeWennFrei = () => {
+      if (workspace.isDragging()) {
+        orphanFrameRef.current = window.requestAnimationFrame(
+          markiereLoseBloeckeWennFrei,
+        );
+        return;
+      }
+      orphanFrameRef.current = undefined;
       updateOrphanBlocks(workspace);
-      scheduleRefresh();
+    };
+
+    workspace.addChangeListener((event) => {
+      // Blockly 11 hat mehrere eigene UI-Ereignistypen (Auswahl, Klick,
+      // Werkzeugkasten, Drag ...). isUiEvent deckt sie alle ab; der frühere
+      // Vergleich mit Events.UI ließ fast jedes Herumklicken durch.
+      if (event.isUiEvent) return;
+
+      if (
+        strukturelleEreignisse.has(event.type) &&
+        orphanFrameRef.current === undefined
+      ) {
+        orphanFrameRef.current = window.requestAnimationFrame(
+          markiereLoseBloeckeWennFrei,
+        );
+      }
+      scheduleWorkspaceUpdate();
     });
 
     const resizeObserver = new ResizeObserver(() => {
@@ -299,7 +415,11 @@ export default function App() {
 
     return () => {
       resizeObserver.disconnect();
-      window.clearTimeout(timerRef.current);
+      window.clearTimeout(refreshTimerRef.current);
+      brichGeplantesSpeichernAb();
+      if (orphanFrameRef.current !== undefined) {
+        window.cancelAnimationFrame(orphanFrameRef.current);
+      }
       workspace.dispose();
       workspaceRef.current = null;
     };
@@ -307,11 +427,35 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
+  // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
+  // interaktiv, ohne dass der spätere Download warten muss.
+  useEffect(() => {
+    const leerlauf = leerlaufApi();
+    if (leerlauf.requestIdleCallback) {
+      const id = leerlauf.requestIdleCallback(() => void ladeHexBuilder(), {
+        timeout: 5000,
+      });
+      return () => leerlauf.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => void ladeHexBuilder(), 2000);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen.
+  useEffect(() => {
+    const beimVerlassenSpeichern = () => {
+      if (!wechseltRef.current) speichereAktuell();
+    };
+    window.addEventListener("pagehide", beimVerlassenSpeichern);
+    return () => window.removeEventListener("pagehide", beimVerlassenSpeichern);
+  }, [speichereAktuell]);
+
   useEffect(() => {
     if (!mini.fehler) return;
     setToast({ kind: "error", text: mini.fehler });
     mini.fehlerSchliessen();
-  }, [mini]);
+  }, [mini.fehler, mini.fehlerSchliessen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -329,15 +473,18 @@ export default function App() {
   function wechsleZu(projekt: Projekt | { id: string; name: string; workspace: object }) {
     const ws = workspaceRef.current;
     if (!ws) return;
-    window.clearTimeout(timerRef.current);
+    window.clearTimeout(refreshTimerRef.current);
+    brichGeplantesSpeichernAb();
     speichereAktuell();
 
     wechseltRef.current = true;
+    Blockly.Events.disable();
     try {
       ws.clear();
       Blockly.serialization.workspaces.load(projekt.workspace, ws);
       sichereStartblock(ws);
     } finally {
+      Blockly.Events.enable();
       wechseltRef.current = false;
     }
 
@@ -441,11 +588,12 @@ export default function App() {
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
   // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
   // dann schon als Hinweis auf dem Bildschirm.
-  function erzeugeHex(): { hex: string; python: string } | null {
+  async function erzeugeHex(): Promise<{ hex: string; python: string } | null> {
     const ws = workspaceRef.current;
     if (!ws) return null;
     try {
       const python = generatePython(ws);
+      const { buildHex } = await ladeHexBuilder();
       const { hex, storageRemaining } = buildHex(python);
       if (storageRemaining < 1024) {
         setToast({
@@ -467,7 +615,7 @@ export default function App() {
   }
 
   async function handleUebertragen() {
-    const ergebnis = erzeugeHex();
+    const ergebnis = await erzeugeHex();
     if (!ergebnis) return;
     const weg = await mini.uebertragen(ergebnis.hex, ergebnis.python);
     if (weg === "schnell") {
@@ -483,8 +631,8 @@ export default function App() {
     }
   }
 
-  function handleDownload() {
-    const ergebnis = erzeugeHex();
+  async function handleDownload() {
+    const ergebnis = await erzeugeHex();
     if (ergebnis === null) return;
     {
       const hex = ergebnis.hex;
@@ -523,7 +671,7 @@ export default function App() {
           className="project-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onBlur={() => scheduleRefresh()}
+          onBlur={scheduleAutosave}
           placeholder="Projektname"
           aria-label="Projektname"
         />
@@ -658,7 +806,7 @@ export default function App() {
               <pre className="python-code">
                 <code
                   dangerouslySetInnerHTML={{
-                    __html: highlightPython(pythonCode),
+                    __html: hervorgehobenerPythonCode,
                   }}
                 />
               </pre>

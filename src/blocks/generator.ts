@@ -243,8 +243,9 @@ export function generatePython(workspace: Blockly.Workspace): string {
   // Ausnahme ("Name database is not defined").
   pythonGenerator.init(workspace);
 
+  const alleBloecke = workspace.getAllBlocks(false);
   const module = new Set<string>();
-  for (const block of workspace.getAllBlocks(false)) {
+  for (const block of alleBloecke) {
     for (const m of MODUL_JE_BLOCK[block.type] ?? []) module.add(m);
   }
 
@@ -254,7 +255,7 @@ export function generatePython(workspace: Blockly.Workspace): string {
     prelude += "rgb_leds = neopixel.NeoPixel(pin_RGB, 3)\n";
   }
   if (
-    workspace.getAllBlocks(false).some((block) => MOTORBLOECKE.has(block.type))
+    alleBloecke.some((block) => MOTORBLOECKE.has(block.type))
   ) {
     // Tempo kommt als 0 bis 100 aus den Blöcken, write_analog will 0 bis 1023
     // und wirft außerhalb davon einen ValueError. Der Hilfsaufruf begrenzt
