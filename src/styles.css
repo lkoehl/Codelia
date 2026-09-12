@@ -1,21 +1,104 @@
-/* Codelia — warmes Papier, Tinte in dunklem Braun-Oliv, Bernstein als Akzent.
+/* Codelia — helles Papierweiß, Tinte in tiefem Nachtviolett, dazu eine
+   kräftige Akzentfarbe. Es gibt sieben Farbwelten (Beere, Petrol, Koralle,
+   Smaragd, Himmel, Pflaume, Honig), die über data-farbwelt am Wurzelelement
+   umgeschaltet werden; alle bleiben hell und freundlich, ohne in das
+   verstaubte Beige-Gelb klassischer „Lernsoftware“ zu kippen.
    Schriften sind lokal gebündelt (Offline-Pflicht, siehe docs/PLAN.md). */
 
 :root {
-  --paper: #faf7ef;
-  --paper-deep: #f3efe4;
-  --panel: #fffdf6;
-  --ink: #33301f;
-  --ink-soft: #6e6852;
-  --line: #e6dfc9;
-  --accent: #b45309;
-  --accent-strong: #92400e;
-  --ok: #2f6b4f;
-  --danger: #a33a2a;
-  --radius: 14px;
-  --shadow: 0 1px 2px oklch(0.45 0.05 80 / 0.08), 0 8px 24px oklch(0.45 0.05 80 / 0.07);
+  --paper: #fbf7f9;
+  --paper-deep: #f5edf0;
+  --panel: #fefcfd;
+  --ink: #352736;
+  --ink-soft: #76616f;
+  --line: #eadfe4;
+  --accent: #c94f7c;
+  --accent-strong: #a83a65;
+  --accent-ink: #8f2f58;
+  --ok: #1d8a62;
+  --danger: #c94a3d;
+  --radius: 12px;
+  --shadow: 0 1px 2px oklch(0.42 0.05 350 / 0.07), 0 10px 26px oklch(0.42 0.05 350 / 0.09);
   font-family: "Atkinson Hyperlegible", sans-serif;
   color: var(--ink);
+}
+
+:root[data-farbwelt="petrol"] {
+  --paper: #f5f9f8;
+  --paper-deep: #e9f2f1;
+  --panel: #fcfefd;
+  --ink: #20333a;
+  --ink-soft: #586d74;
+  --line: #dce7e8;
+  --accent: #12839b;
+  --accent-strong: #0c6c82;
+  --accent-ink: #0a5a6e;
+  --shadow: 0 1px 2px oklch(0.42 0.05 210 / 0.07), 0 10px 26px oklch(0.42 0.05 210 / 0.09);
+}
+
+:root[data-farbwelt="koralle"] {
+  --paper: #fdf8f5;
+  --paper-deep: #f8efea;
+  --panel: #fffdfc;
+  --ink: #3a2721;
+  --ink-soft: #77615a;
+  --line: #efe1da;
+  --accent: #e05e3d;
+  --accent-strong: #c34a2c;
+  --accent-ink: #a63f24;
+  --shadow: 0 1px 2px oklch(0.42 0.06 45 / 0.07), 0 10px 26px oklch(0.42 0.06 45 / 0.09);
+}
+
+:root[data-farbwelt="smaragd"] {
+  --paper: #f6faf7;
+  --paper-deep: #eaf3ec;
+  --panel: #fcfefc;
+  --ink: #233427;
+  --ink-soft: #5b7160;
+  --line: #dde8df;
+  --accent: #27936c;
+  --accent-strong: #1c7a58;
+  --accent-ink: #16664a;
+  --shadow: 0 1px 2px oklch(0.42 0.05 160 / 0.07), 0 10px 26px oklch(0.42 0.05 160 / 0.09);
+}
+
+:root[data-farbwelt="himmel"] {
+  --paper: #f6f9fc;
+  --paper-deep: #eaf1f8;
+  --panel: #fcfdfe;
+  --ink: #233146;
+  --ink-soft: #5a6b82;
+  --line: #dde6ef;
+  --accent: #3b82d4;
+  --accent-strong: #2d6ab3;
+  --accent-ink: #255a99;
+  --shadow: 0 1px 2px oklch(0.42 0.05 250 / 0.07), 0 10px 26px oklch(0.42 0.05 250 / 0.09);
+}
+
+:root[data-farbwelt="pflaume"] {
+  --paper: #faf7fb;
+  --paper-deep: #f3edf4;
+  --panel: #fdfcfe;
+  --ink: #352640;
+  --ink-soft: #6e5f7b;
+  --line: #e9dfea;
+  --accent: #8e4ec6;
+  --accent-strong: #7738ab;
+  --accent-ink: #662f94;
+  --shadow: 0 1px 2px oklch(0.42 0.06 310 / 0.07), 0 10px 26px oklch(0.42 0.06 310 / 0.09);
+}
+
+:root[data-farbwelt="honig"] {
+  --paper: #fdfaf3;
+  --paper-deep: #f7f1e3;
+  --panel: #fffefa;
+  --ink: #3a3120;
+  --ink-soft: #73684d;
+  --line: #ece3cd;
+  --accent: #d99413;
+  --accent-strong: #b87908;
+  --accent-ink: #9c6706;
+  --shadow: 0 1px 2px oklch(0.42 0.06 85 / 0.07), 0 10px 26px oklch(0.42 0.06 85 / 0.09);
 }
 
 * {
@@ -109,10 +192,10 @@ body {
   justify-content: center;
   width: 2.3rem;
   height: 2.3rem;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--line));
   border-radius: 10px;
-  background: var(--panel);
-  color: var(--ink-soft);
+  background: color-mix(in oklab, var(--accent) 7%, var(--panel));
+  color: var(--accent-ink);
   cursor: pointer;
 }
 
@@ -122,20 +205,22 @@ body {
 }
 
 .icon-btn:hover {
-  color: var(--ink);
-  background: var(--paper-deep);
+  color: var(--accent-strong);
+  background: color-mix(in oklab, var(--accent) 14%, var(--panel));
+  border-color: color-mix(in oklab, var(--accent) 34%, var(--line));
 }
 
 .btn-primary {
   font: inherit;
   font-weight: 700;
-  color: #fffaf0;
+  color: #fff;
   background: var(--accent);
   border: none;
   border-radius: 10px;
   padding: 0.6rem 1.1rem;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--accent-strong) 45%, transparent),
+    0 6px 16px color-mix(in oklab, var(--accent) 26%, transparent);
   /* Ohne das bricht „Als .hex laden“ zweizeilig um, sobald die Kopfleiste
      enger wird — zuletzt passiert, als der Projekte-Knopf dazukam. */
   white-space: nowrap;
@@ -155,6 +240,11 @@ body {
   flex: 1;
   display: flex;
   min-height: 0;
+}
+
+.main.ist-am-resizen {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .workspace-pane {
@@ -178,7 +268,8 @@ body {
 .blocklyToolboxDiv {
   width: 16.5rem !important;
   padding: 0.45rem 0.45rem 0.75rem 0 !important;
-  background: #f3efe4 !important;
+  background: var(--paper-deep) !important;
+  border-right: 1px solid var(--line);
 }
 
 .blocklyTreeRow {
@@ -240,43 +331,102 @@ body {
 /* ---------- Seitenleiste ---------- */
 
 .side {
-  width: clamp(18rem, 26vw, 26rem);
+  width: min(var(--seitenleisten-breite, 25rem), calc(100% - 26rem));
+  min-width: 18rem;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
-  background: var(--paper-deep);
+  /* Kein Abstand zwischen den Abschnitten: Die Panels sind keine Karten
+     mehr, sondern fließende Bereiche, die sich eine Fläche teilen. */
+  gap: 0;
+  padding: 0;
+  background: color-mix(in oklab, var(--panel) 45%, var(--paper));
   border-left: 1px solid var(--line);
   overflow-y: auto;
 }
 
+/* Die Flex-Deklaration oben würde das HTML-Attribut `hidden` sonst wieder
+   überschreiben. Ausgeblendet bedeutet hier wirklich: kein Platzverbrauch. */
+.side[hidden] {
+  display: none;
+}
+
+/* Ein großzügiger Trefferbereich, dessen sichtbare Linie exakt zwischen
+   Arbeitsfläche und Leiste sitzt. Damit bleibt der Griff auf Touch-Geräten
+   ebenso gut greifbar wie mit der Maus. */
+.seitenleisten-griff {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 0.7rem;
+  margin-left: -0.35rem;
+  margin-right: -0.35rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.seitenleisten-griff::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.seitenleisten-griff:hover::after,
+.seitenleisten-griff:focus-visible::after,
+.ist-am-resizen .seitenleisten-griff::after {
+  background: var(--accent);
+}
+
+.seitenleisten-griff:focus-visible {
+  outline: none;
+}
+
+/* Bewusst keine Karten: Die Abschnitte der Seitenleiste sind offene Bereiche
+   mit einem dünnen Trennstrich statt Rahmen, Radius und Schatten. Das wirkt
+   ruhiger und erwachsener, ohne die Fröhlichkeit der bunten Blöcke zu
+   verlieren. */
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0.9rem 1rem 1rem;
-  box-shadow: var(--shadow);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 1.05rem 1.15rem 1.2rem;
+  box-shadow: none;
+}
+
+.panel:last-child {
+  border-bottom: none;
 }
 
 .panel h2 {
   margin: 0;
   font-family: "Baloo 2", sans-serif;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
+  /* Kleine, weit gestellte Kapitälchen statt schwerer Karten-Überschriften. */
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
 }
 
 .panel-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
 }
 
 .text-btn {
   font: inherit;
   font-size: 0.85rem;
-  color: var(--accent);
+  font-weight: 600;
+  color: var(--accent-ink);
   background: none;
   border: none;
   cursor: pointer;
@@ -291,9 +441,9 @@ body {
 
 .python-code {
   margin: 0;
-  padding: 0.8rem;
-  background: #2e2b1f;
-  color: #efe9d6;
+  padding: 0.8rem 0.9rem;
+  background: #232038;
+  color: #e9e6f6;
   border-radius: 10px;
   font-family: "JetBrains Mono", monospace;
   font-size: 0.78rem;
@@ -304,15 +454,15 @@ body {
 }
 
 .tok-keyword {
-  color: #f0b429;
+  color: #e3a8ff;
 }
 
 .tok-string {
-  color: #9ecb7a;
+  color: #8fd6a4;
 }
 
 .tok-comment {
-  color: #8f886e;
+  color: #8b87a8;
   font-style: italic;
 }
 
@@ -343,15 +493,61 @@ body {
   left: 50%;
   bottom: 1.25rem;
   transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
   max-width: min(34rem, calc(100vw - 2rem));
   padding: 0.75rem 1.1rem;
   border-radius: 12px;
   font-size: 0.95rem;
   line-height: 1.4;
-  color: #fffdf6;
+  color: #fff;
   background: var(--ok);
   box-shadow: var(--shadow);
   animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* ---------- Farbwahl in der Kopfleiste ---------- */
+
+.farbwahl {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  margin-left: 0.35rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--line);
+}
+
+.farb-punkt {
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--punkt);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.08);
+}
+
+.farb-punkt:hover {
+  transform: scale(1.12);
+}
+
+.farb-punkt.ist-aktiv {
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.08),
+    0 0 0 2px var(--panel), 0 0 0 4px var(--punkt);
+}
+
+.farb-punkt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toast-icon {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.05rem;
 }
 
 .toast-error {
@@ -384,11 +580,21 @@ body {
 
   .side {
     width: auto;
+    min-width: 0;
     border-left: none;
+  }
+
+  .seitenleisten-griff {
+    display: none;
   }
 
   .brand-name {
     display: none;
+  }
+
+  .farbwahl {
+    padding-left: 0.5rem;
+    margin-left: 0.1rem;
   }
 }
 
@@ -423,9 +629,9 @@ body {
 .btn-secondary {
   font: inherit;
   font-weight: 600;
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
+  color: var(--accent-ink);
+  background: color-mix(in oklab, var(--accent) 12%, var(--panel));
+  border: 1px solid color-mix(in oklab, var(--accent) 24%, transparent);
   border-radius: 10px;
   padding: 0.6rem 1rem;
   cursor: pointer;
@@ -433,8 +639,8 @@ body {
 }
 
 .btn-secondary:hover {
-  background: var(--paper-deep);
-  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+  background: color-mix(in oklab, var(--accent) 16%, var(--panel));
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
 }
 
 .btn-secondary:active {
@@ -456,9 +662,9 @@ body {
 
 .serial-out {
   margin: 0;
-  padding: 0.8rem;
-  background: #24221a;
-  color: #d8e8cf;
+  padding: 0.8rem 0.9rem;
+  background: #232038;
+  color: #cfe3d6;
   border-radius: 10px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.75rem;
@@ -484,7 +690,7 @@ body {
 .dialog-hintergrund {
   position: fixed;
   inset: 0;
-  background: oklch(0.3 0.03 80 / 0.35);
+  background: oklch(0.28 0.05 300 / 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -496,7 +702,7 @@ body {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 12px 40px oklch(0.3 0.05 80 / 0.22);
+  box-shadow: 0 14px 44px oklch(0.3 0.06 300 / 0.24);
   width: min(34rem, 100%);
   max-height: min(40rem, calc(100vh - 2rem));
   overflow-y: auto;
@@ -769,6 +975,19 @@ body {
   line-height: 1;
 }
 
+.icon-btn-klein svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Symbol in einem Textknopf, z. B. „Start“ und „Stopp“ im Simulator. */
+.btn-icon {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.38em;
+  vertical-align: -0.14em;
+}
+
 .board {
   display: block;
   width: 100%;
@@ -790,7 +1009,7 @@ body {
 }
 
 .board-pad-text {
-  fill: #cfcabb;
+  fill: #cbc5d8;
   font-family: "Atkinson Hyperlegible", sans-serif;
   font-size: 13px;
   font-weight: 700;
@@ -805,7 +1024,7 @@ body {
 }
 
 .board-mini-text {
-  fill: #8d8879;
+  fill: #8b87a0;
   font-family: "Atkinson Hyperlegible", sans-serif;
   font-size: 9px;
 }
@@ -836,7 +1055,7 @@ body {
 }
 
 .board-logo-klein {
-  fill: #d9d3c2;
+  fill: #d5d0e2;
   font-family: "Atkinson Hyperlegible", sans-serif;
   font-size: 5px;
   font-weight: 700;
@@ -845,7 +1064,7 @@ body {
 }
 
 .board-logo-text {
-  fill: #efe9d6;
+  fill: #ece8f5;
   font-family: "Baloo 2", sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -890,6 +1109,13 @@ body {
   color: var(--ink-soft);
 }
 
+.sim-klang-icon {
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.14em;
+  color: var(--accent);
+}
+
 .sim-status-fehler {
   color: var(--danger);
   font-weight: 700;
@@ -908,6 +1134,14 @@ body {
   gap: 0.45rem;
   padding-top: 0.6rem;
   border-top: 1px solid var(--line);
+}
+
+.sim-regler-ueberschrift {
+  margin: 0 0 0.1rem;
+  font-family: "Baloo 2", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .sim-regler-zeile {

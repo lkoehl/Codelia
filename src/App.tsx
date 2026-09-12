@@ -1,8 +1,10 @@
 import {
+  type CSSProperties,
   type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,7 +17,8 @@ import {
   ERWEITERUNGEN,
   type ErweiterungId,
 } from "./blocks/toolbox";
-import { codeliaTheme } from "./blocks/theme";
+import { codeliaTheme, gitterFarbe } from "./blocks/theme";
+import { FARBWELTEN, STANDARD_FARBWELT, type FarbweltId } from "./blocks/farbwelten";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
@@ -37,9 +40,8 @@ import { exportiereProjekt, importiereProjekt } from "./project/file";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import type { Beispielprogramm } from "./project/examples";
-import { highlightPython } from "./python/highlight";
 import { useCalliope } from "./device/useCalliope";
-import { SerialMonitor } from "./device/SerialMonitor";
+import { HakenIcon, WarnIcon } from "./icons";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
@@ -62,6 +64,12 @@ const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
 const ERWEITERUNGEN_SPEICHER = "codelia-erweiterungen-v1";
 const FORTGESCHRITTEN_SPEICHER = "codelia-fortgeschritten-geoeffnet-v1";
+const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
+const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
+const FARBWELT_SPEICHER = "codelia-farbwelt-v1";
+const SEITENLEISTE_MIN_BREITE = 288;
+const SEITENLEISTE_MAX_BREITE = 640;
+const ARBEITSFLAECHE_MIN_BREITE = 416;
 
 function ladeErweiterungen(): ErweiterungId[] {
   try {
@@ -75,6 +83,26 @@ function ladeErweiterungen(): ErweiterungId[] {
 
 function ladeFortgeschritten(): boolean {
   return localStorage.getItem(FORTGESCHRITTEN_SPEICHER) === "true";
+}
+
+function ladeSeitenleistenBreite(): number {
+  const gespeichert = Number(localStorage.getItem(SEITENLEISTE_BREITE_SPEICHER));
+  return Number.isFinite(gespeichert) &&
+    gespeichert >= SEITENLEISTE_MIN_BREITE &&
+    gespeichert <= SEITENLEISTE_MAX_BREITE
+    ? gespeichert
+    : 400;
+}
+
+function ladeSeitenleisteOffen(): boolean {
+  return localStorage.getItem(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
+}
+
+function ladeFarbwelt(): FarbweltId {
+  const gespeichert = localStorage.getItem(FARBWELT_SPEICHER);
+  return FARBWELTEN.some((welt) => welt.id === gespeichert)
+    ? (gespeichert as FarbweltId)
+    : STANDARD_FARBWELT;
 }
 
 // Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
@@ -140,6 +168,7 @@ interface Toast {
 }
 
 export default function App() {
+  const mainRef = useRef<HTMLElement>(null);
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
   const refreshTimerRef = useRef<number | undefined>(undefined);
@@ -163,6 +192,10 @@ export default function App() {
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>(ladeErweiterungen);
   const [fortgeschrittenGeoeffnet, setFortgeschrittenGeoeffnet] = useState(ladeFortgeschritten);
+  const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
+  const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
+  const [farbwelt, setFarbwelt] = useState<FarbweltId>(ladeFarbwelt);
+  const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
   const erweiterungenRef = useRef(erweiterungen);
   const fortgeschritteneRef = useRef(fortgeschrittenGeoeffnet);
 
@@ -171,33 +204,17 @@ export default function App() {
   aktuellRef.current = { id: projektId, name };
   erweiterungenRef.current = erweiterungen;
   fortgeschritteneRef.current = fortgeschrittenGeoeffnet;
-  const [pythonCode, setPythonCode] = useState("");
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
-  const [codeError, setCodeError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const mini = useCalliope();
-  const hervorgehobenerPythonCode = useMemo(
-    () => highlightPython(pythonCode),
-    [pythonCode],
-  );
 
   const refresh = useCallback(() => {
     const ws = workspaceRef.current;
     if (!ws) return;
-    // Ein Fehler im Generator darf nicht das ganze Feld einfrieren: sonst
-    // zeigt die Python-Spalte stillschweigend weiter das vorige Programm an,
-    // und niemand merkt, dass die Anzeige nicht mehr zum Bauklotz-Raum passt.
-    try {
-      setPythonCode(generatePython(ws));
-      setCodeError(null);
-    } catch (error) {
-      setCodeError(error instanceof Error ? error.message : String(error));
-    }
-    // Eigener Versuch: Ein Stolperstein im Python-Generator (etwa ein
-    // fehlendes Modul auf dem Board) muss den Simulator nicht betreffen —
-    // und umgekehrt genauso.
+    // Der Simulator erhält seinen eigenen, vom unsichtbaren Python-Export
+    // unabhängigen Programmstand.
     try {
       setSimCode(generateSimJs(ws));
     } catch {
@@ -296,7 +313,7 @@ export default function App() {
     const workspace = Blockly.inject(div, {
       toolbox: baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
       renderer: "zelos",
-      theme: codeliaTheme,
+      theme: codeliaTheme(ladeFarbwelt()),
       zoom: {
         controls: true,
         wheel: true,
@@ -307,7 +324,7 @@ export default function App() {
       },
       trashcan: true,
       sounds: false,
-      grid: { spacing: 28, length: 3, colour: "#e6dfc9", snap: true },
+      grid: { spacing: 28, length: 3, colour: gitterFarbe(ladeFarbwelt()), snap: true },
     });
     workspaceRef.current = workspace;
 
@@ -520,6 +537,30 @@ export default function App() {
       workspace.refreshToolboxSelection();
     }
   }, [erweiterungen, fortgeschrittenGeoeffnet]);
+
+  // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
+  // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
+  useEffect(() => {
+    localStorage.setItem(SEITENLEISTE_BREITE_SPEICHER, String(seitenleistenBreite));
+    localStorage.setItem(SEITENLEISTE_OFFEN_SPEICHER, String(seitenleisteOffen));
+  }, [seitenleistenBreite, seitenleisteOffen]);
+
+  // Die Farbwelt gilt für die ganze Seite (HTML-Attribut steuert die
+  // CSS-Token) und für die Arbeitsfläche (eigenes Blockly-Thema je Welt).
+  // Ohne svgResize bliebe das alte Punktmuster der Gitter-Fläche stehen.
+  useEffect(() => {
+    document.documentElement.dataset.farbwelt = farbwelt;
+    localStorage.setItem(FARBWELT_SPEICHER, farbwelt);
+    const workspace = workspaceRef.current;
+    if (workspace) {
+      workspace.setTheme(codeliaTheme(farbwelt));
+      const options = workspace.options as unknown as {
+        gridPattern?: SVGPatternElement;
+      };
+      options.gridPattern?.setAttribute("fill", gitterFarbe(farbwelt));
+      Blockly.svgResize(workspace);
+    }
+  }, [farbwelt]);
 
   // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
   // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
@@ -787,11 +828,47 @@ export default function App() {
     }
   }
 
-  function handleCopy() {
-    navigator.clipboard
-      .writeText(pythonCode)
-      .then(() => setToast({ kind: "ok", text: "Python-Code kopiert." }))
-      .catch(() => setToast({ kind: "error", text: "Kopieren nicht möglich." }));
+  function begrenzeSeitenleistenBreite(breite: number) {
+    const verfuegbar = mainRef.current?.clientWidth;
+    const obereGrenze = verfuegbar
+      ? Math.min(SEITENLEISTE_MAX_BREITE, verfuegbar - ARBEITSFLAECHE_MIN_BREITE)
+      : SEITENLEISTE_MAX_BREITE;
+    return Math.round(Math.min(Math.max(breite, SEITENLEISTE_MIN_BREITE), obereGrenze));
+  }
+
+  function starteSeitenleistenResize(event: PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startBreite = seitenleistenBreite;
+    setSeitenleistenResizeAktiv(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const beimBewegen = (bewegung: globalThis.PointerEvent) => {
+      // Die Leiste liegt rechts: Ziehen nach links vergrößert sie.
+      setSeitenleistenBreite(
+        begrenzeSeitenleistenBreite(startBreite + startX - bewegung.clientX),
+      );
+    };
+    const beimLoslassen = () => {
+      setSeitenleistenResizeAktiv(false);
+      window.removeEventListener("pointermove", beimBewegen);
+      window.removeEventListener("pointerup", beimLoslassen);
+    };
+
+    window.addEventListener("pointermove", beimBewegen);
+    window.addEventListener("pointerup", beimLoslassen, { once: true });
+  }
+
+  function passeSeitenleistenBreitePerTastaturAn(event: KeyboardEvent<HTMLDivElement>) {
+    const schritt = event.shiftKey ? 64 : 24;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setSeitenleistenBreite((breite) => begrenzeSeitenleistenBreite(breite + schritt));
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setSeitenleistenBreite((breite) => begrenzeSeitenleistenBreite(breite - schritt));
+    }
   }
 
   return (
@@ -819,6 +896,19 @@ export default function App() {
         >
           Projekte
         </button>
+        <div className="farbwahl" role="group" aria-label="Farbwelt wählen">
+          {FARBWELTEN.map((welt) => (
+            <button
+              key={welt.id}
+              className={`farb-punkt${farbwelt === welt.id ? " ist-aktiv" : ""}`}
+              style={{ "--punkt": welt.punkt } as CSSProperties}
+              title={`Farbwelt ${welt.name}`}
+              aria-label={`Farbwelt ${welt.name}`}
+              aria-pressed={farbwelt === welt.id}
+              onClick={() => setFarbwelt(welt.id)}
+            />
+          ))}
+        </div>
         <div className="topbar-actions">
           <button
             className="icon-btn"
@@ -835,6 +925,25 @@ export default function App() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 transform="translate(0 -2)"
+              />
+            </svg>
+          </button>
+          <button
+            className="icon-btn sidebar-toggle"
+            title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+            aria-label={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+            aria-controls="arbeits-seitenleiste"
+            aria-expanded={seitenleisteOffen}
+            onClick={() => setSeitenleisteOffen((offen) => !offen)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 5.5h16v13H4zM14 5.5v13M16.5 10l2 2-2 2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             </svg>
           </button>
@@ -899,7 +1008,11 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main">
+      <main
+        ref={mainRef}
+        className={`main${seitenleistenResizeAktiv ? " ist-am-resizen" : ""}`}
+        style={{ "--seitenleisten-breite": `${seitenleistenBreite}px` } as CSSProperties}
+      >
         <div className="workspace-pane">
           <div ref={blocklyDivRef} className="blockly-div" />
           {isEmpty && (
@@ -909,56 +1022,34 @@ export default function App() {
                 bauen.
               </p>
               <p className="empty-hint-sub">
-                Alles, was du baust, siehst du rechts als Python-Code.
+                Baue dein Programm mit Blöcken und lade es anschließend auf den
+                Calliope mini.
               </p>
             </div>
           )}
         </div>
 
-        <aside className="side">
+        {seitenleisteOffen && (
+          <div
+            className="seitenleisten-griff"
+            role="separator"
+            aria-label="Breite der Seitenleiste ändern"
+            aria-orientation="vertical"
+            aria-valuemin={SEITENLEISTE_MIN_BREITE}
+            aria-valuemax={SEITENLEISTE_MAX_BREITE}
+            aria-valuenow={seitenleistenBreite}
+            tabIndex={0}
+            onPointerDown={starteSeitenleistenResize}
+            onKeyDown={passeSeitenleistenBreitePerTastaturAn}
+          />
+        )}
+
+        <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
           <Simulator
             code={simCode}
             leer={isEmpty}
             servoBoardAktiv={erweiterungen.includes("servoboard")}
           />
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Python</h2>
-              <button
-                className="text-btn"
-                onClick={handleCopy}
-                disabled={!!codeError}
-              >
-                Kopieren
-              </button>
-            </div>
-            {codeError ? (
-              <p className="code-error" role="alert">
-                Der Python-Code konnte gerade nicht erzeugt werden. Nimm den
-                zuletzt hinzugefügten Block noch einmal heraus — dein Programm
-                ist gespeichert.
-                <span className="code-error-detail">{codeError}</span>
-              </p>
-            ) : (
-              <pre className="python-code">
-                <code
-                  dangerouslySetInnerHTML={{
-                    __html: hervorgehobenerPythonCode,
-                  }}
-                />
-              </pre>
-            )}
-          </section>
-
-          {mini.unterstuetzt && (
-            <SerialMonitor
-              ausgabe={mini.ausgabe}
-              verbunden={mini.status === "verbunden"}
-              nichtVerfuegbar={mini.seriellNichtVerfuegbar}
-              onLeeren={mini.ausgabeLeeren}
-            />
-          )}
 
           <section className="panel help-panel">
             <h2>Auf den Calliope mini laden</h2>
@@ -1074,7 +1165,12 @@ export default function App() {
 
       {toast && (
         <div className={`toast toast-${toast.kind}`} role="status">
-          {toast.text}
+          {toast.kind === "ok" ? (
+            <HakenIcon className="toast-icon" />
+          ) : (
+            <WarnIcon className="toast-icon" />
+          )}
+          <span>{toast.text}</span>
         </div>
       )}
     </div>

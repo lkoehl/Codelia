@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { DATEIENDUNG } from "./file";
 import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
+import { SchliessenIcon } from "../icons";
 
 interface Props {
   eintraege: ProjektEintrag[];
@@ -76,7 +77,7 @@ export function ProjektDialog(props: Props) {
             aria-label="Schließen"
             title="Schließen"
           >
-            ✕
+            <SchliessenIcon />
           </button>
         </div>
 
