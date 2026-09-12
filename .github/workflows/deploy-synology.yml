@@ -93,18 +93,23 @@ jobs:
           #    entfernt nicht mehr benötigte, alte Hash-Dateien erst danach.
           rclone sync dist/assets NAS:web/codelia/current/assets --delete-after
 
-          # 2. Danach PWA-Dateien, Icons und Manifest aktualisieren. index.html
-          #    wird ausdrücklich ausgeschlossen und bleibt der letzte Schritt.
+          # 2. Danach PWA-Dateien, Icons und Manifest aktualisieren. Synologys
+          #    WebDAV liefert keine verlässliche Änderungszeit für alle Dateien.
+          #    Vites index.html kann trotz neuer Asset-Hashs dieselbe Größe
+          #    haben; ohne --ignore-times würde rclone sie dann überspringen.
+          #    index.html wird ausdrücklich ausgeschlossen und bleibt der letzte
+          #    Schritt.
           rclone copy dist NAS:web/codelia/current \
             --exclude 'assets/**' \
-            --exclude 'index.html'
+            --exclude 'index.html' \
+            --ignore-times
 
           # 3. Die Einstiegseite wird als allerletzte Datei ausgetauscht und
           #    schaltet den neuen Release erst frei, wenn alle referenzierten
           #    Dateien bereits vorhanden sind.
-          rclone copyto dist/index.html NAS:web/codelia/current/index.html
+          rclone copyto dist/index.html NAS:web/codelia/current/index.html --ignore-times
 
           # Der Workflow ist nur erfolgreich, wenn jede Datei des lokalen Builds
-          # am Ziel vorhanden ist. Alte, unreferenzierte Dateien sind harmlos und
-          # werden ausschließlich im Asset-Schritt oben bereinigt.
-          rclone check dist NAS:web/codelia/current --one-way --size-only
+          # am Ziel auch inhaltlich übereinstimmt. Alte, unreferenzierte Dateien
+          # sind harmlos und werden ausschließlich im Asset-Schritt oben bereinigt.
+          rclone check dist NAS:web/codelia/current --one-way --download
