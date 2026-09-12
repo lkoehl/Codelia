@@ -299,6 +299,41 @@ export const blockDefinitions: BlockDefinition[] = [
     colour: COLOR_SENSOREN,
     tooltip: "Wie laut es gerade ist (0–255), gemessen am Mikrofon des Boards.",
   },
+  {
+    type: "codelia_scd40",
+    message0: "SCD40 %1",
+    args0: [
+      {
+        type: "field_dropdown",
+        name: "WERT",
+        options: [
+          ["CO₂ (ppm)", "co2"],
+          ["Temperatur (°C)", "temperatur"],
+          ["Luftfeuchtigkeit (%)", "luftfeuchtigkeit"],
+        ],
+      },
+    ],
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Liest den SCD40. Er gehört fest an den linken Grove-Anschluss A0 (I²C, C19/C20). Eine neue CO₂-Messung steht ungefähr alle 5 Sekunden bereit.",
+  },
+  {
+    type: "codelia_soil_moisture",
+    message0: "Bodenfeuchtigkeit (A1)",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Liest den kapazitiven Bodenfeuchtesensor am rechten Grove-Anschluss A1 (analog, C16/RX). 0–1023: Der Wert wird bei feuchter Erde normalerweise kleiner.",
+  },
+  {
+    type: "codelia_ultrasonic",
+    message0: "Abstand Ultraschall (cm, A1)",
+    output: "Number",
+    colour: COLOR_SENSOREN,
+    tooltip:
+      "Misst 2–350 cm mit dem Ultraschallsensor am rechten Grove-Anschluss A1 (PWM über C16/RX). An A1 kann immer nur ein Sensor gleichzeitig stecken.",
+  },
 
   // ---------- Ton ----------
   {

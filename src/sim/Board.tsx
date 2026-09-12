@@ -74,9 +74,23 @@ interface Props {
 }
 
 /** Ein Steckverbinder am Rand — Grove links und rechts, Batterie unten rechts. */
-function Buchse({ x, y, drehung }: { x: number; y: number; drehung: number }) {
+function Buchse({
+  x,
+  y,
+  drehung,
+  beschriftung,
+  belegt = false,
+}: {
+  x: number;
+  y: number;
+  drehung: number;
+  beschriftung?: string;
+  belegt?: boolean;
+}) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${drehung})`}>
+      {beschriftung && <title>{beschriftung}</title>}
+      {belegt && <rect x="-13" y="-8" width="26" height="16" rx="4" fill="#78b98a" opacity="0.35" />}
       <rect x="-11" y="-6" width="22" height="12" rx="2" fill="#e6ddc5" />
       <rect x="-8" y="-3.5" width="16" height="7" rx="1" fill="#b3a883" />
     </g>
@@ -191,10 +205,28 @@ function BoardAnsicht({ m }: Props) {
       <rect x="-15.5" y="-93" width="31" height="11" rx="5" fill="#b9bec7" />
       <rect x="-12" y="-90.5" width="24" height="6" rx="3" fill="#70767f" />
 
-      {/* Grove-Buchsen und Batterieanschluss */}
-      <Buchse x={-66} y={-52} drehung={-58} />
-      <Buchse x={66} y={-52} drehung={58} />
+      {/* Grove A0 und A1 sind nicht austauschbar: links I²C, rechts analog/PWM. */}
+      <Buchse
+        x={-66}
+        y={-52}
+        drehung={-58}
+        beschriftung="Grove A0, links: I²C (SCD40)"
+        belegt={m.groveA0 !== null}
+      />
+      <Buchse
+        x={66}
+        y={-52}
+        drehung={58}
+        beschriftung="Grove A1, rechts: analog/PWM (Bodenfeuchte oder Ultraschall)"
+        belegt={m.groveA1 !== null}
+      />
       <Buchse x={72} y={30} drehung={-62} />
+      <text x="-76" y="-68" className="board-buchse-text" textAnchor="middle">
+        A0 · I²C
+      </text>
+      <text x="76" y="-68" className="board-buchse-text" textAnchor="middle">
+        A1 · analog/PWM
+      </text>
 
       {/* Die 5x5-Matrix */}
       {m.matrix.map((zeile, y) =>

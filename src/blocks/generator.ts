@@ -98,6 +98,26 @@ pythonGenerator.forBlock["codelia_sound_level"] = () => {
   return ["microphone.sound_level()", Order.ATOMIC];
 };
 
+pythonGenerator.forBlock["codelia_scd40"] = (block) => {
+  const funktionen: Record<string, string> = {
+    co2: "get_co2",
+    temperatur: "get_temperature",
+    luftfeuchtigkeit: "get_relative_humidity",
+  };
+  return [
+    `scd40.${funktionen[block.getFieldValue("WERT")] ?? "get_co2"}()`,
+    Order.ATOMIC,
+  ];
+};
+
+pythonGenerator.forBlock["codelia_soil_moisture"] = () => {
+  return ["pin_A1_RX.read_analog()", Order.ATOMIC];
+};
+
+pythonGenerator.forBlock["codelia_ultrasonic"] = () => {
+  return ["ultraschallsensor.measure_in_cm(pin_A1_RX)", Order.ATOMIC];
+};
+
 pythonGenerator.forBlock["codelia_play_melody"] = (block) => {
   return `music.play(music.${block.getFieldValue("MELODIE")})\n`;
 };
@@ -229,6 +249,8 @@ const MODUL_JE_BLOCK: Record<string, string[]> = {
   codelia_rgb_one: ["neopixel"],
   codelia_rgb_all: ["neopixel"],
   codelia_rgb_off: ["neopixel"],
+  codelia_scd40: ["scd40"],
+  codelia_ultrasonic: ["ultraschallsensor"],
 };
 
 // Erzeugt das komplette Python-Programm für einen Workspace.
@@ -317,6 +339,8 @@ const VERFUEGBARE_MODULE = new Set([
   "machine",
   "music",
   "neopixel",
+  "scd40",
+  "ultraschallsensor",
   "os",
   "power",
   "radio",

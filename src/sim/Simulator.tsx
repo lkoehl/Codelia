@@ -10,7 +10,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Board } from "./Board";
-import { Maschine, SimGestoppt } from "./machine";
+import {
+  Maschine,
+  SimGestoppt,
+  type GroveA0Sensor,
+  type GroveA1Sensor,
+} from "./machine";
 import { fehlertext, fuehreAus } from "./runner";
 
 interface Props {
@@ -227,6 +232,80 @@ export const Simulator = memo(function Simulator({ code, leer }: Props) {
             anzeige={`${Math.round(maschine.pinEingang)}`}
             onChange={(w) => maschine.reglerSetzen("pinEingang", w)}
           />
+          <fieldset className="sim-grove">
+            <legend>Angesteckte Grove-Sensoren</legend>
+            <SensorAnschluss
+              name="Links · A0 · I²C"
+              value={maschine.groveA0 ?? ""}
+              onChange={(wert) =>
+                maschine.anschlussSetzen("a0", (wert || null) as GroveA0Sensor)
+              }
+              optionen={[["SCD40 (CO₂, Temperatur, Luftfeuchte)", "scd40"]]}
+            />
+            <SensorAnschluss
+              name="Rechts · A1 · analog/PWM"
+              value={maschine.groveA1 ?? ""}
+              onChange={(wert) =>
+                maschine.anschlussSetzen("a1", (wert || null) as GroveA1Sensor)
+              }
+              optionen={[
+                ["Bodenfeuchtesensor", "bodenfeuchte"],
+                ["Ultraschallsensor", "ultraschall"],
+              ]}
+            />
+            <p className="sim-grove-hinweis">
+              A0 und A1 sind verschieden: Der SCD40 funktioniert nur links;
+              rechts kann Bodenfeuchte oder Ultraschall stecken.
+            </p>
+          </fieldset>
+          {maschine.groveA0 === "scd40" && (
+            <>
+              <Regler
+                name="SCD40 · CO₂"
+                wert={maschine.scd40Co2}
+                min={400}
+                max={3000}
+                anzeige={`${Math.round(maschine.scd40Co2)} ppm`}
+                onChange={(w) => maschine.reglerSetzen("scd40Co2", w)}
+              />
+              <Regler
+                name="SCD40 · Temperatur"
+                wert={maschine.scd40Temperatur}
+                min={-10}
+                max={60}
+                anzeige={`${maschine.scd40Temperatur.toFixed(1)} °C`}
+                onChange={(w) => maschine.reglerSetzen("scd40Temperatur", w)}
+              />
+              <Regler
+                name="SCD40 · Luftfeuchtigkeit"
+                wert={maschine.scd40Luftfeuchtigkeit}
+                min={0}
+                max={100}
+                anzeige={`${maschine.scd40Luftfeuchtigkeit.toFixed(1)} %`}
+                onChange={(w) => maschine.reglerSetzen("scd40Luftfeuchtigkeit", w)}
+              />
+            </>
+          )}
+          {maschine.groveA1 === "bodenfeuchte" && (
+            <Regler
+              name="Bodenfeuchte · analog"
+              wert={maschine.bodenfeuchteWert}
+              min={0}
+              max={1023}
+              anzeige={`${Math.round(maschine.bodenfeuchteWert)}`}
+              onChange={(w) => maschine.reglerSetzen("bodenfeuchteWert", w)}
+            />
+          )}
+          {maschine.groveA1 === "ultraschall" && (
+            <Regler
+              name="Ultraschall · Abstand"
+              wert={maschine.ultraschallAbstandWert}
+              min={2}
+              max={350}
+              anzeige={`${Math.round(maschine.ultraschallAbstandWert)} cm`}
+              onChange={(w) => maschine.reglerSetzen("ultraschallAbstandWert", w)}
+            />
+          )}
           <p className="sim-hinweis">
             Die Geste ergibt sich aus der Neigung: stark nach links gekippt
             heißt „nach links gekippt“.
@@ -242,6 +321,29 @@ export const Simulator = memo(function Simulator({ code, leer }: Props) {
     </section>
   );
 });
+
+interface SensorAnschlussProps {
+  name: string;
+  value: string;
+  optionen: [string, string][];
+  onChange: (wert: string) => void;
+}
+
+function SensorAnschluss({ name, value, optionen, onChange }: SensorAnschlussProps) {
+  return (
+    <label className="sim-anschluss-zeile">
+      <span>{name}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">nichts angeschlossen</option>
+        {optionen.map(([text, wert]) => (
+          <option key={wert} value={wert}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 interface ReglerProps {
   name: string;

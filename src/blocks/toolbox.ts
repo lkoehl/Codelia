@@ -48,6 +48,7 @@ export const toolbox = {
         block("codelia_button_pressed"), block("codelia_pin_touched"), block("codelia_logo_touched"),
         block("codelia_acceleration"), block("codelia_gesture"), block("codelia_compass"),
         block("codelia_temperature"), block("codelia_light"), block("codelia_sound_level"),
+        block("codelia_scd40"), block("codelia_soil_moisture"), block("codelia_ultrasonic"),
         block("codelia_pin_read_digital"), block("codelia_pin_read_analog"),
         block("codelia_pin_write_digital"),
         block("codelia_pin_write_analog", { inputs: { WERT: { shadow: { type: "math_number", fields: { NUM: 512 } } } } }),

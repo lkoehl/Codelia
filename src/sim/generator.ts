@@ -105,6 +105,21 @@ javascriptGenerator.forBlock["codelia_sound_level"] = () => [
   Order.FUNCTION_CALL,
 ];
 
+javascriptGenerator.forBlock["codelia_scd40"] = (block) => [
+  `${M}.scd40('${block.getFieldValue("WERT")}')`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_soil_moisture"] = () => [
+  `${M}.bodenfeuchte()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_ultrasonic"] = () => [
+  `${M}.ultraschallAbstand()`,
+  Order.FUNCTION_CALL,
+];
+
 javascriptGenerator.forBlock["codelia_play_melody"] = (block) => {
   return `await ${M}.melodie('${block.getFieldValue("MELODIE")}');\n`;
 };

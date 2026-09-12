@@ -59,6 +59,10 @@ export interface PinZustand {
   beruehrt: boolean;
 }
 
+/** Die beiden Grove-Anschlüsse des mini 3 sind absichtlich unterschiedlich. */
+export type GroveA0Sensor = "scd40" | null;
+export type GroveA1Sensor = "bodenfeuchte" | "ultraschall" | null;
+
 /** Millisekunden je Spalte beim Textlauf — wie display.scroll auf dem Board. */
 const SCROLL_MS = 150;
 
@@ -101,6 +105,17 @@ export class Maschine {
   /** Was „Lies Pin analog" liefert. */
   pinEingang = 0;
   beschleunigung = { x: 0, y: 0, z: 1020 };
+
+  // ---------- Angesteckte Grove-Sensoren ----------
+  // A0 ist I²C; A1 ist ein einzelner analoger/PWM-Anschluss. Daher kann
+  // rechts bewusst nur einer der beiden Sensoren zugleich gewählt werden.
+  groveA0: GroveA0Sensor = null;
+  groveA1: GroveA1Sensor = null;
+  scd40Co2 = 520;
+  scd40Temperatur = 22;
+  scd40Luftfeuchtigkeit = 48;
+  bodenfeuchteWert = 460;
+  ultraschallAbstandWert = 42;
 
   // ---------- Laufzustand ----------
   laeuft = false;
@@ -376,6 +391,30 @@ export class Maschine {
     return Math.round(this.lautstaerke);
   }
 
+  /**
+   * Der SCD40 braucht den linken I²C-Anschluss A0. Ist er im Simulator
+   * nicht eingesteckt, liefern die Blöcke wie ein nicht antwortender Sensor
+   * den Startwert 0 statt erfundener Messwerte.
+   */
+  scd40(wert: "co2" | "temperatur" | "luftfeuchtigkeit"): number {
+    if (this.groveA0 !== "scd40") return 0;
+    if (wert === "co2") return Math.round(this.scd40Co2);
+    if (wert === "temperatur") return Math.round(this.scd40Temperatur * 10) / 10;
+    return Math.round(this.scd40Luftfeuchtigkeit * 10) / 10;
+  }
+
+  bodenfeuchte(): number {
+    return this.groveA1 === "bodenfeuchte"
+      ? Math.round(this.bodenfeuchteWert)
+      : 0;
+  }
+
+  ultraschallAbstand(): number {
+    return this.groveA1 === "ultraschall"
+      ? Math.round(this.ultraschallAbstandWert)
+      : 0;
+  }
+
   // ---------- Ton ----------
 
   async melodie(name: string): Promise<void> {
@@ -564,8 +603,32 @@ export class Maschine {
     this.sofortGeaendert();
   }
 
-  reglerSetzen(feld: "licht" | "temperaturWert" | "lautstaerke" | "kompassWert" | "pinEingang", wert: number): void {
+  reglerSetzen(
+    feld:
+      | "licht"
+      | "temperaturWert"
+      | "lautstaerke"
+      | "kompassWert"
+      | "pinEingang"
+      | "scd40Co2"
+      | "scd40Temperatur"
+      | "scd40Luftfeuchtigkeit"
+      | "bodenfeuchteWert"
+      | "ultraschallAbstandWert",
+    wert: number,
+  ): void {
     this[feld] = wert;
+    this.sofortGeaendert();
+  }
+
+  anschlussSetzen(anschluss: "a0", sensor: GroveA0Sensor): void;
+  anschlussSetzen(anschluss: "a1", sensor: GroveA1Sensor): void;
+  anschlussSetzen(
+    anschluss: "a0" | "a1",
+    sensor: GroveA0Sensor | GroveA1Sensor,
+  ): void {
+    if (anschluss === "a0") this.groveA0 = sensor as GroveA0Sensor;
+    else this.groveA1 = sensor as GroveA1Sensor;
     this.sofortGeaendert();
   }
 }
