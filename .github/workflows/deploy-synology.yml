@@ -10,11 +10,13 @@ on:
 permissions:
   contents: read
 
-# Ein neuer Commit ersetzt einen noch laufenden, älteren Deploy. So kann kein
-# alter Stand den gerade gebauten Stand wieder überschreiben.
+# Deploys werden bewusst nicht abgebrochen. Ein Abbruch während eines WebDAV-
+# Transfers könnte HTML aus einem neuen Build neben unvollständigen Asset-Dateien
+# zurücklassen. Die Läufe werden stattdessen nacheinander ausgeführt; der neueste
+# Stand folgt dann als konsistenter, vollständiger Deploy.
 concurrency:
   group: codelia-production-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -58,9 +60,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes rclone
 
-      - name: Deploy through private WebDAV
+      - name: Publish verified release through private WebDAV
         run: |
-          set -eu
+          set -euo pipefail
           : "${NAS_HOST:?Repository secret NAS_HOST is missing}"
           : "${NAS_WEBDAV_USER:?Repository secret NAS_WEBDAV_USER is missing}"
           : "${NAS_WEBDAV_PASSWORD:?Repository secret NAS_WEBDAV_PASSWORD is missing}"
@@ -75,7 +77,27 @@ jobs:
           export RCLONE_CONFIG_NAS_PASS
           RCLONE_CONFIG_NAS_PASS="$(rclone obscure "$NAS_WEBDAV_PASSWORD")"
 
-          # Der Benutzer kann nur auf die Freigabe web zugreifen. --delete-
-          # during entfernt Dateien, die nicht mehr zum aktuellen Vite-Build
-          # gehören (etwa alte, gehashte JavaScript-Dateien).
-          rclone sync dist NAS:web/codelia/current --delete-during
+          # Ein Vite-Build enthält Dateinamen mit Inhaltshash. Deshalb darf
+          # index.html niemals auf dem NAS liegen, bevor seine neuen Dateien in
+          # assets/ verfügbar sind: Sonst führt schon ein sehr kurzer, oder ein
+          # abgebrochener, Transfer zu einer weißen Seite mit 404-Antworten.
+          #
+          # 1. Zuerst den gesamten Asset-Ordner bereitstellen. --delete-after
+          #    entfernt nicht mehr benötigte, alte Hash-Dateien erst danach.
+          rclone sync dist/assets NAS:web/codelia/current/assets --delete-after
+
+          # 2. Danach PWA-Dateien, Icons und Manifest aktualisieren. index.html
+          #    wird ausdrücklich ausgeschlossen und bleibt der letzte Schritt.
+          rclone copy dist NAS:web/codelia/current \
+            --exclude 'assets/**' \
+            --exclude 'index.html'
+
+          # 3. Die Einstiegseite wird als allerletzte Datei ausgetauscht und
+          #    schaltet den neuen Release erst frei, wenn alle referenzierten
+          #    Dateien bereits vorhanden sind.
+          rclone copyto dist/index.html NAS:web/codelia/current/index.html
+
+          # Der Workflow ist nur erfolgreich, wenn jede Datei des lokalen Builds
+          # am Ziel vorhanden ist. Alte, unreferenzierte Dateien sind harmlos und
+          # werden ausschließlich im Asset-Schritt oben bereinigt.
+          rclone check dist NAS:web/codelia/current --one-way --size-only
