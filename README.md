@@ -28,6 +28,13 @@ Projekte lassen sich anlegen, umbenennen, kopieren und löschen; alles liegt im
 und Öffnen als `.codelia.json`-Datei. Der Produktionsbuild ist eine PWA und läuft
 nach dem ersten Aufruf offline — die Firmware steckt im vorgehaltenen Bundle.
 
+Für einen Gerätewechsel oder als Vorsorge lässt sich außerdem eine vollständige
+Projektsammlung als `.codelia-sammlung.json` sichern und wiederherstellen. Codelia
+hat keine Konten, keine Cloud und kein Tracking; Details zu Datenschutz, Lizenzen,
+Versionen und dem Veröffentlichungsablauf stehen in
+[docs/datenschutz-lizenzen.md](docs/datenschutz-lizenzen.md),
+[CHANGELOG.md](CHANGELOG.md) und [docs/release.md](docs/release.md).
+
 Ausprobieren ohne Board: Der Simulator zeigt einen nachgebauten Calliope mini 3.
 Ein Klick auf **Start** lässt das Programm dort laufen — LED-Matrix, bunte LEDs,
 Tasten, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
@@ -37,6 +44,10 @@ startet der Simulator von allein neu.
 Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB und
 zeigt die serielle Ausgabe des Boards an. Wo es kein WebUSB gibt — Safari, iPad —
 bleibt der Download, und die Datei wandert von Hand auf das Laufwerk `MINI`.
+
+Unter den fortgeschrittenen Blöcken gibt es außerdem Funk: Calliope in derselben
+Gruppe können kurze Textnachrichten senden und empfangen. Im Simulator steht dafür
+ein zweiter, lokaler Test-Calliope bereit.
 
 ```bash
 cd spike && npm install && node build-hex.mjs

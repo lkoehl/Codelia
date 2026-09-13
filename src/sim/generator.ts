@@ -15,6 +15,7 @@
 
 import type * as Blockly from "blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
+import { matrixAusBlock } from "../blocks/matrix";
 
 /** Name des Maschinenobjekts im erzeugten Code. */
 const M = "m";
@@ -33,6 +34,10 @@ javascriptGenerator.forBlock["codelia_wait"] = (block) => {
 
 javascriptGenerator.forBlock["codelia_display_image"] = (block) => {
   return `${M}.zeigeBild('${block.getFieldValue("IMAGE")}');\n`;
+};
+
+javascriptGenerator.forBlock["codelia_display_pattern"] = (block) => {
+  return `${M}.zeigeMuster(${JSON.stringify(matrixAusBlock(block))});\n`;
 };
 
 javascriptGenerator.forBlock["codelia_display_text"] = (block) => {
@@ -117,6 +122,26 @@ javascriptGenerator.forBlock["codelia_soil_moisture"] = () => [
 
 javascriptGenerator.forBlock["codelia_ultrasonic"] = () => [
   `${M}.ultraschallAbstand()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_radio_group"] = (block) => {
+  const gruppe = javascriptGenerator.valueToCode(block, "GRUPPE", Order.NONE) || "0";
+  return `${M}.funkGruppe(${gruppe});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_radio_send"] = (block) => {
+  const nachricht = javascriptGenerator.valueToCode(block, "NACHRICHT", Order.NONE) || "''";
+  return `${M}.funkSenden(${nachricht});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_radio_available"] = () => [
+  `${M}.funkNachrichtVorhanden()`,
+  Order.FUNCTION_CALL,
+];
+
+javascriptGenerator.forBlock["codelia_radio_receive"] = () => [
+  `${M}.funkNachrichtLesen()`,
   Order.FUNCTION_CALL,
 ];
 

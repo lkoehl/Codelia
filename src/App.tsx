@@ -18,7 +18,6 @@ import {
   type ErweiterungId,
 } from "./blocks/toolbox";
 import { codeliaTheme, gitterFarbe } from "./blocks/theme";
-import { FARBWELTEN, STANDARD_FARBWELT, type FarbweltId } from "./blocks/farbwelten";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
@@ -36,8 +35,14 @@ import {
   type Projekt,
   type ProjektEintrag,
 } from "./project/storage";
-import { exportiereProjekt, importiereProjekt } from "./project/file";
+import {
+  exportiereProjekt,
+  exportiereProjektsammlung,
+  importiereProjekt,
+  importiereProjektsammlung,
+} from "./project/file";
 import { ProjektDialog } from "./project/ProjektDialog";
+import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import type { Beispielprogramm } from "./project/examples";
 import { useCalliope } from "./device/useCalliope";
@@ -66,7 +71,8 @@ const ERWEITERUNGEN_SPEICHER = "codelia-erweiterungen-v1";
 const FORTGESCHRITTEN_SPEICHER = "codelia-fortgeschritten-geoeffnet-v1";
 const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
 const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
-const FARBWELT_SPEICHER = "codelia-farbwelt-v1";
+const LETZTE_SICHERUNG_SPEICHER = "codelia-letzte-sicherung-v1";
+const SICHERUNG_ERINNERUNG_MS = 7 * 24 * 60 * 60 * 1000;
 const SEITENLEISTE_MIN_BREITE = 288;
 const SEITENLEISTE_MAX_BREITE = 960;
 const ARBEITSFLAECHE_MIN_BREITE = 416;
@@ -98,11 +104,13 @@ function ladeSeitenleisteOffen(): boolean {
   return localStorage.getItem(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
 }
 
-function ladeFarbwelt(): FarbweltId {
-  const gespeichert = localStorage.getItem(FARBWELT_SPEICHER);
-  return FARBWELTEN.some((welt) => welt.id === gespeichert)
-    ? (gespeichert as FarbweltId)
-    : STANDARD_FARBWELT;
+function sicherungIstFaellig(): boolean {
+  try {
+    const zeitpunkt = Date.parse(localStorage.getItem(LETZTE_SICHERUNG_SPEICHER) ?? "");
+    return !Number.isFinite(zeitpunkt) || Date.now() - zeitpunkt >= SICHERUNG_ERINNERUNG_MS;
+  } catch {
+    return false;
+  }
 }
 
 // Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
@@ -187,6 +195,8 @@ export default function App() {
   const [name, setName] = useState("Mein Programm");
   const [eintraege, setEintraege] = useState<ProjektEintrag[]>([]);
   const [dialogOffen, setDialogOffen] = useState(false);
+  const [infoDialogOffen, setInfoDialogOffen] = useState(false);
+  const [sicherungFaellig, setSicherungFaellig] = useState(sicherungIstFaellig);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
@@ -194,7 +204,6 @@ export default function App() {
   const [fortgeschrittenGeoeffnet, setFortgeschrittenGeoeffnet] = useState(ladeFortgeschritten);
   const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
   const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
-  const [farbwelt, setFarbwelt] = useState<FarbweltId>(ladeFarbwelt);
   const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
   const erweiterungenRef = useRef(erweiterungen);
   const fortgeschritteneRef = useRef(fortgeschrittenGeoeffnet);
@@ -313,7 +322,7 @@ export default function App() {
     const workspace = Blockly.inject(div, {
       toolbox: baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
       renderer: "zelos",
-      theme: codeliaTheme(ladeFarbwelt()),
+      theme: codeliaTheme(),
       zoom: {
         controls: true,
         wheel: true,
@@ -324,7 +333,7 @@ export default function App() {
       },
       trashcan: true,
       sounds: false,
-      grid: { spacing: 28, length: 3, colour: gitterFarbe(ladeFarbwelt()), snap: true },
+      grid: { spacing: 28, length: 3, colour: gitterFarbe(), snap: true },
     });
     workspaceRef.current = workspace;
 
@@ -545,23 +554,6 @@ export default function App() {
     localStorage.setItem(SEITENLEISTE_OFFEN_SPEICHER, String(seitenleisteOffen));
   }, [seitenleistenBreite, seitenleisteOffen]);
 
-  // Die Farbwelt gilt für die ganze Seite (HTML-Attribut steuert die
-  // CSS-Token) und für die Arbeitsfläche (eigenes Blockly-Thema je Welt).
-  // Ohne svgResize bliebe das alte Punktmuster der Gitter-Fläche stehen.
-  useEffect(() => {
-    document.documentElement.dataset.farbwelt = farbwelt;
-    localStorage.setItem(FARBWELT_SPEICHER, farbwelt);
-    const workspace = workspaceRef.current;
-    if (workspace) {
-      workspace.setTheme(codeliaTheme(farbwelt));
-      const options = workspace.options as unknown as {
-        gridPattern?: SVGPatternElement;
-      };
-      options.gridPattern?.setAttribute("fill", gitterFarbe(farbwelt));
-      Blockly.svgResize(workspace);
-    }
-  }, [farbwelt]);
-
   // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
   // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
   // interaktiv, ohne dass der spätere Download warten muss.
@@ -706,6 +698,28 @@ export default function App() {
     });
   }
 
+  function handleAlleSichern() {
+    speichereAktuell();
+    const projekte = listeProjekte()
+      .map((eintrag) => ladeProjekt(eintrag.id))
+      .filter((projekt): projekt is Projekt => projekt !== null);
+    if (projekte.length === 0) {
+      setToast({ kind: "error", text: "Es gibt noch kein Projekt zum Sichern." });
+      return;
+    }
+    exportiereProjektsammlung(projekte);
+    try {
+      localStorage.setItem(LETZTE_SICHERUNG_SPEICHER, new Date().toISOString());
+    } catch {
+      // Das Herunterladen hat funktioniert; nur die Erinnerung bleibt ggf. sichtbar.
+    }
+    setSicherungFaellig(false);
+    setToast({
+      kind: "ok",
+      text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Sicherung geladen.`,
+    });
+  }
+
   async function handleImportieren(datei: File) {
     try {
       const projekt = await importiereProjekt(datei);
@@ -717,6 +731,27 @@ export default function App() {
       setToast({
         kind: "error",
         text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar.",
+      });
+    }
+  }
+
+  async function handleSammlungImportieren(datei: File) {
+    try {
+      const projekte = await importiereProjektsammlung(datei);
+      for (const projekt of projekte) {
+        projekt.name = freierName(projekt.name);
+        speichereProjekt(projekt);
+      }
+      setEintraege(listeProjekte());
+      setDialogOffen(false);
+      setToast({
+        kind: "ok",
+        text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt.`,
+      });
+    } catch (fehler) {
+      setToast({
+        kind: "error",
+        text: fehler instanceof Error ? fehler.message : "Sicherung nicht lesbar.",
       });
     }
   }
@@ -896,19 +931,11 @@ export default function App() {
         >
           Projekte
         </button>
-        <div className="farbwahl" role="group" aria-label="Farbwelt wählen">
-          {FARBWELTEN.map((welt) => (
-            <button
-              key={welt.id}
-              className={`farb-punkt${farbwelt === welt.id ? " ist-aktiv" : ""}`}
-              style={{ "--punkt": welt.punkt } as CSSProperties}
-              title={`Farbwelt ${welt.name}`}
-              aria-label={`Farbwelt ${welt.name}`}
-              aria-pressed={farbwelt === welt.id}
-              onClick={() => setFarbwelt(welt.id)}
-            />
-          ))}
-        </div>
+        {sicherungFaellig && (
+          <button className="backup-erinnerung" onClick={handleAlleSichern}>
+            Projekte sichern
+          </button>
+        )}
         <div className="topbar-actions">
           <button
             className="icon-btn"
@@ -1004,6 +1031,14 @@ export default function App() {
             onClick={handleDownload}
           >
             Als .hex laden
+          </button>
+          <button
+            className="icon-btn"
+            title="Datenschutz, Lizenzen und Versionsstand"
+            aria-label="Datenschutz, Lizenzen und Versionsstand"
+            onClick={() => setInfoDialogOffen(true)}
+          >
+            i
           </button>
         </div>
       </header>
@@ -1112,10 +1147,14 @@ export default function App() {
           onLoeschen={handleLoeschen}
           onExportieren={handleExportieren}
           onImportieren={handleImportieren}
+          onAlleSichern={handleAlleSichern}
+          onSammlungImportieren={handleSammlungImportieren}
           onBeispielOeffnen={handleBeispielOeffnen}
           onSchliessen={() => setDialogOffen(false)}
         />
       )}
+
+      {infoDialogOffen && <InfoDialog onSchliessen={() => setInfoDialogOffen(false)} />}
 
       {variablenDialogOffen && (
         <div className="dialog-hintergrund" role="presentation">

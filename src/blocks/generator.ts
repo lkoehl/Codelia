@@ -3,6 +3,7 @@
 // Standardkatalogs (Logik, Schleifen, Mathematik, Text, Variablen).
 import type * as Blockly from "blockly";
 import { pythonGenerator, Order } from "blockly/python";
+import { matrixAusBlock } from "./matrix";
 
 // ---------- Registrierung der Generatorfunktionen ----------
 
@@ -27,6 +28,11 @@ pythonGenerator.forBlock["codelia_wait"] = (block) => {
 pythonGenerator.forBlock["codelia_display_image"] = (block) => {
   const image = block.getFieldValue("IMAGE");
   return `display.show(Image.${image})\n`;
+};
+
+pythonGenerator.forBlock["codelia_display_pattern"] = (block) => {
+  const bild = matrixAusBlock(block).map((zeile) => zeile.join("")).join(":");
+  return `display.show(Image('${bild}'))\n`;
 };
 
 pythonGenerator.forBlock["codelia_display_text"] = (block) => {
@@ -119,6 +125,26 @@ pythonGenerator.forBlock["codelia_soil_moisture"] = () => {
 pythonGenerator.forBlock["codelia_ultrasonic"] = () => {
   return ["ultraschallsensor.measure_in_cm(pin_A1_RX)", Order.ATOMIC];
 };
+
+pythonGenerator.forBlock["codelia_radio_group"] = (block) => {
+  const gruppe = pythonGenerator.valueToCode(block, "GRUPPE", Order.NONE) || "0";
+  return `radio.config(group=max(0, min(255, ${gruppe})))\n`;
+};
+
+pythonGenerator.forBlock["codelia_radio_send"] = (block) => {
+  const nachricht = pythonGenerator.valueToCode(block, "NACHRICHT", Order.NONE) || "''";
+  return `radio.send(str(${nachricht}))\n`;
+};
+
+pythonGenerator.forBlock["codelia_radio_available"] = () => [
+  "funk_nachricht_aktualisieren()",
+  Order.FUNCTION_CALL,
+];
+
+pythonGenerator.forBlock["codelia_radio_receive"] = () => [
+  "funk_nachricht_lesen()",
+  Order.FUNCTION_CALL,
+];
 
 pythonGenerator.forBlock["codelia_play_melody"] = (block) => {
   return `music.play(music.${block.getFieldValue("MELODIE")})\n`;
@@ -278,7 +304,18 @@ const MODUL_JE_BLOCK: Record<string, string[]> = {
   codelia_servoboard_winkel: ["servoboard"],
   codelia_servoboard_drehen: ["servoboard"],
   codelia_servoboard_stopp: ["servoboard"],
+  codelia_radio_group: ["radio"],
+  codelia_radio_send: ["radio"],
+  codelia_radio_available: ["radio"],
+  codelia_radio_receive: ["radio"],
 };
+
+const FUNKBLOECKE = new Set([
+  "codelia_radio_group",
+  "codelia_radio_send",
+  "codelia_radio_available",
+  "codelia_radio_receive",
+]);
 
 // Erzeugt das komplette Python-Programm für einen Workspace.
 //
@@ -327,6 +364,27 @@ export function generatePython(workspace: Blockly.Workspace): string {
       "\n" +
       "def motor_tempo(pin, prozent):\n" +
       "    pin.write_analog(max(0, min(100, prozent)) * 1023 // 100)\n";
+  }
+  if (alleBloecke.some((block) => FUNKBLOECKE.has(block.type))) {
+    // radio.receive() nimmt eine Nachricht aus der Firmware-Warteschlange.
+    // Der kleine Zwischenspeicher lässt eine Bedingung und den Leseblock im
+    // selben Schleifendurchlauf sicher dieselbe Nachricht verwenden.
+    prelude +=
+      "radio.on()\n" +
+      "funk_nachricht = None\n" +
+      "\n" +
+      "def funk_nachricht_aktualisieren():\n" +
+      "    global funk_nachricht\n" +
+      "    if funk_nachricht is None:\n" +
+      "        funk_nachricht = radio.receive()\n" +
+      "    return funk_nachricht is not None\n" +
+      "\n" +
+      "def funk_nachricht_lesen():\n" +
+      "    global funk_nachricht\n" +
+      "    funk_nachricht_aktualisieren()\n" +
+      "    ergebnis = funk_nachricht\n" +
+      "    funk_nachricht = None\n" +
+      "    return ergebnis if ergebnis is not None else ''\n";
   }
 
   let startCode = "";

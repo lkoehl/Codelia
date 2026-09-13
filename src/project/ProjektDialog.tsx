@@ -4,7 +4,7 @@
 // Bewusst ein Fenster und kein Aufklappmenü: Auf dem iPad sind Menüs mit
 // vielen kleinen Einträgen mühsam zu treffen.
 import { useEffect, useRef, useState } from "react";
-import { DATEIENDUNG } from "./file";
+import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
 import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
 import { SchliessenIcon } from "../icons";
@@ -18,6 +18,8 @@ interface Props {
   onLoeschen: (id: string) => void;
   onExportieren: () => void;
   onImportieren: (datei: File) => void;
+  onAlleSichern: () => void;
+  onSammlungImportieren: (datei: File) => void;
   onBeispielOeffnen: (beispiel: Beispielprogramm) => void;
   onSchliessen: () => void;
 }
@@ -44,11 +46,14 @@ export function ProjektDialog(props: Props) {
     onLoeschen,
     onExportieren,
     onImportieren,
+    onAlleSichern,
+    onSammlungImportieren,
     onBeispielOeffnen,
     onSchliessen,
   } = props;
 
   const dateiRef = useRef<HTMLInputElement>(null);
+  const sammlungRef = useRef<HTMLInputElement>(null);
   const [loeschKandidat, setLoeschKandidat] = useState<string | null>(null);
 
   // Escape schließt — erwartetes Verhalten für ein Fenster dieser Art.
@@ -91,6 +96,9 @@ export function ProjektDialog(props: Props) {
           <button className="btn-secondary" onClick={onExportieren}>
             Als Datei sichern
           </button>
+          <button className="btn-primary" onClick={onAlleSichern}>
+            Alle Projekte sichern
+          </button>
           <button
             className="btn-secondary"
             onClick={() => dateiRef.current?.click()}
@@ -107,6 +115,23 @@ export function ProjektDialog(props: Props) {
               // Zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
               e.target.value = "";
               if (datei) onImportieren(datei);
+            }}
+          />
+          <button
+            className="btn-secondary"
+            onClick={() => sammlungRef.current?.click()}
+          >
+            Sicherung wiederherstellen
+          </button>
+          <input
+            ref={sammlungRef}
+            type="file"
+            accept={`${SAMMLUNG_DATEIENDUNG},application/json`}
+            hidden
+            onChange={(e) => {
+              const datei = e.target.files?.[0];
+              e.target.value = "";
+              if (datei) onSammlungImportieren(datei);
             }}
           />
         </div>
@@ -192,7 +217,7 @@ export function ProjektDialog(props: Props) {
 
         <p className="dialog-fussnote">
           Alle Projekte liegen nur in diesem Browser — kein Konto, keine Cloud.
-          Zum Mitnehmen auf ein anderes Gerät „Als Datei sichern“ benutzen.
+          „Alle Projekte sichern“ erzeugt eine Datei für Umzug oder Notfall.
         </p>
       </div>
     </div>

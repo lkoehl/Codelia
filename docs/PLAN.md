@@ -283,9 +283,12 @@ Proportionen sind aber am offiziellen Bild von calliope.cc ausgemessen: Umriss
 als Kurve über den Winkel, Lage von Matrix, Tasten, Ringpads, Stiftleiste und
 Motorklemmen. **Kein fremdes Asset ist übernommen.**
 
-**Noch offen:** Funk, Radio-Blöcke und `speech` gibt es im Simulator nur als
-Anzeige. Der Lichtsensor liefert den Reglerwert, nicht das, was die Matrix
-sähe.
+**Funk und Licht — umgesetzt in 0.2.0.** Die Funkblöcke konfigurieren Gruppen,
+senden und empfangen Text. Der Simulator hat dazu einen zweiten, lokalen
+Test-Calliope auf demselben Funknetz. Die Lichtmessung startet beim
+Umgebungslicht-Regler und wird durch leuchtende Matrixpunkte gedämpft, weil die
+Matrix am echten Board zugleich als Lichtsensor arbeitet. Die Browserstimme für
+`speech` bleibt eine Annäherung, nicht die Firmware-Stimme.
 
 ### M7 — Produktreife und Veröffentlichung
 
@@ -330,6 +333,12 @@ vertrauenswürdig und einfach auslieferbar.
   lokale Projektdaten sowie Lizenzen der verwendeten Bibliotheken und Firmware.
 - Versionsnummer, Changelog und einen reproduzierbaren Release-Ablauf definieren;
   besonders Firmware-Version und unterstützte mini-Generation sichtbar festhalten.
+
+🔸 **Dokumentationsgrundlage umgesetzt in 0.2.0.** Datenschutz und Lizenzen sind
+offline im Info-Dialog sowie in `docs/datenschutz-lizenzen.md` erklärt;
+`CHANGELOG.md` und `docs/release.md` definieren Versionierung und den
+Veröffentlichungsablauf. Die praktische Browser- und Hardware-Abnahme bleibt
+vor jedem Release Pflicht.
 
 ## Blockkatalog v1
 

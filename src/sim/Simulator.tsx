@@ -23,6 +23,7 @@ import {
   type GroveA0Sensor,
   type GroveA1Sensor,
 } from "./machine";
+import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { fehlertext, fuehreAus } from "./runner";
 
 interface Props {
@@ -37,7 +38,8 @@ interface Props {
 type Lage = { x: number; y: number };
 
 export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }: Props) {
-  const maschine = useMemo(() => new Maschine(), []);
+  const funknetz = useMemo(() => new Funknetz(), []);
+  const maschine = useMemo(() => new Maschine(funknetz), [funknetz]);
   const maschinenVersion = useSyncExternalStore(
     maschine.abonniere,
     maschine.standAbfragen,
@@ -87,7 +89,10 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
   }, [lauf, code, maschine]);
 
   // Beim Verlassen der Seite nichts weiterlaufen lassen.
-  useEffect(() => () => maschine.anhalten(), [maschine]);
+  useEffect(() => () => {
+    maschine.anhalten();
+    maschine.ausFunknetzEntfernen();
+  }, [maschine]);
 
   // Debug-Zugriff wie beim Generator: So lässt sich der Simulator aus der
   // Browser-Konsole beobachten und automatisiert prüfen.
@@ -196,13 +201,16 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
           onChange={(w) => lageAendern("y", w)}
         />
         <Regler
-          name="Lichtstärke (%)"
+          name="Umgebungslicht (%)"
           wert={maschine.licht}
           min={0}
           max={100}
           anzeige={`${Math.round(maschine.licht)} %`}
           onChange={(w) => maschine.reglerSetzen("licht", w)}
         />
+        <p className="sim-licht-hinweis">
+          Leuchtende Matrixpunkte dämpfen die gemessene Lichtstärke – wie beim echten Board.
+        </p>
         <Regler
           name="Temperatur am Chip"
           wert={maschine.temperaturWert}
@@ -261,6 +269,7 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
             rechts kann Bodenfeuchte oder Ultraschall stecken.
           </p>
         </fieldset>
+        <FunkTestpartner funknetz={funknetz} />
         {maschine.groveA0 === "scd40" && (
           <>
             <Regler
@@ -329,6 +338,59 @@ interface SensorAnschlussProps {
   value: string;
   optionen: [string, string][];
   onChange: (wert: string) => void;
+}
+
+function FunkTestpartner({ funknetz }: { funknetz: Funknetz }) {
+  const [gruppe, setGruppe] = useState(0);
+  const [nachricht, setNachricht] = useState("Hallo vom zweiten Calliope!");
+  const [letzteAntwort, setLetzteAntwort] = useState<string | null>(null);
+  const gruppeRef = useRef(0);
+  const partnerRef = useRef<FunkEmpfaenger | null>(null);
+  if (!partnerRef.current) {
+    partnerRef.current = {
+      funkEmpfangen: (empfangeneGruppe, empfangeneNachricht) => {
+        if (empfangeneGruppe === gruppeRef.current) {
+          setLetzteAntwort(`Gruppe ${empfangeneGruppe}: ${empfangeneNachricht}`);
+        }
+      },
+    };
+  }
+  useEffect(() => funknetz.anmelden(partnerRef.current!), [funknetz]);
+  const gruppeGueltig = Math.max(0, Math.min(255, Math.round(gruppe) || 0));
+  gruppeRef.current = gruppeGueltig;
+
+  return (
+    <fieldset className="sim-funk">
+      <legend>Funk-Testpartner</legend>
+      <p>Dieser zweite, simulierte Calliope sendet an dein Programm. Stelle in beiden Programmen dieselbe Gruppe ein.</p>
+      <label>
+        Gruppe
+        <input
+          type="number"
+          min="0"
+          max="255"
+          value={gruppe}
+          onChange={(event) => setGruppe(Number(event.target.value))}
+        />
+      </label>
+      <label>
+        Nachricht
+        <input
+          value={nachricht}
+          onChange={(event) => setNachricht(event.target.value)}
+          maxLength={120}
+        />
+      </label>
+      <button
+        type="button"
+        className="btn-secondary btn-klein"
+        onClick={() => funknetz.senden(partnerRef.current!, gruppeGueltig, nachricht)}
+      >
+        Nachricht senden
+      </button>
+      {letzteAntwort && <output className="sim-funk-antwort">Empfangen: {letzteAntwort}</output>}
+    </fieldset>
+  );
 }
 
 function SensorAnschluss({ name, value, optionen, onChange }: SensorAnschlussProps) {

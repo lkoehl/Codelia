@@ -2,6 +2,8 @@
 // einfach erweitert werden können (Blockkatalog v1, siehe docs/PLAN.md).
 //
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
+import { STANDARD_MUSTER } from "./matrix";
+
 const COLOR_AKTION = "#E9AE00";
 const COLOR_SENSOREN = "#8EA600";
 const COLOR_KONTROLLE = "#D94645";
@@ -113,6 +115,17 @@ export const blockDefinitions: BlockDefinition[] = [
     nextStatement: null,
     colour: COLOR_BILDER,
     tooltip: "Zeigt ein festes Bild auf der LED-Matrix.",
+  },
+  {
+    type: "codelia_display_pattern",
+    message0: "Zeige eigenes Bild",
+    message1: "%1",
+    args1: [{ type: "field_matrix", name: "MUSTER", muster: STANDARD_MUSTER }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_BILDER,
+    tooltip:
+      "Klicke auf die Punkte, die auf der 5×5-LED-Matrix leuchten sollen.",
   },
   {
     type: "codelia_display_text",
@@ -358,6 +371,42 @@ export const blockDefinitions: BlockDefinition[] = [
     colour: COLOR_SENSOREN,
     tooltip:
       "Misst 2–350 cm mit dem Ultraschallsensor am rechten Grove-Anschluss A1 (PWM über C16/RX). An A1 kann immer nur ein Sensor gleichzeitig stecken.",
+  },
+
+  // ---------- Funk ----------
+  {
+    type: "codelia_radio_group",
+    message0: "Funkgruppe %1 einstellen",
+    args0: [{ type: "input_value", name: "GRUPPE", check: "Number" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_SENSOREN,
+    inputsInline: true,
+    tooltip: "Nur Calliope in derselben Funkgruppe können einander hören. Gruppen gehen von 0 bis 255.",
+  },
+  {
+    type: "codelia_radio_send",
+    message0: "Sende per Funk %1",
+    args0: [{ type: "input_value", name: "NACHRICHT", check: "String" }],
+    previousStatement: null,
+    nextStatement: null,
+    colour: COLOR_SENSOREN,
+    inputsInline: true,
+    tooltip: "Sendet eine kurze Textnachricht an alle Calliope in derselben Funkgruppe.",
+  },
+  {
+    type: "codelia_radio_available",
+    message0: "Funknachricht angekommen",
+    output: "Boolean",
+    colour: COLOR_SENSOREN,
+    tooltip: "Ist wahr, wenn eine neue Nachricht für diese Funkgruppe da ist. Lies sie danach mit „Empfangene Funknachricht“ aus.",
+  },
+  {
+    type: "codelia_radio_receive",
+    message0: "Empfangene Funknachricht",
+    output: "String",
+    colour: COLOR_SENSOREN,
+    tooltip: "Liest die älteste angekommene Funknachricht. Danach kann die nächste Nachricht empfangen werden.",
   },
 
   // ---------- Ton ----------

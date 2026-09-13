@@ -7,6 +7,8 @@ import {
 } from "./storage";
 
 export const DATEIENDUNG = ".codelia.json";
+export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
+const SAMMLUNG_FORMAT = "codelia-projektsammlung";
 
 /** Macht aus einem Projektnamen einen brauchbaren Dateinamen. */
 export function dateinameFuer(name: string): string {
@@ -18,15 +20,29 @@ export function dateinameFuer(name: string): string {
 }
 
 export function exportiereProjekt(projekt: Projekt): void {
-  const inhalt = JSON.stringify(projekt, null, 2);
+  ladeDatei(JSON.stringify(projekt, null, 2), dateinameFuer(projekt.name));
+}
+
+function ladeDatei(inhalt: string, dateiname: string): void {
   const url = URL.createObjectURL(
     new Blob([inhalt], { type: "application/json" }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = dateinameFuer(projekt.name);
+  link.download = dateiname;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Sichert alle lokalen Projekte in einer einzigen, portablen Datei. */
+export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
+  const inhalt = {
+    typ: SAMMLUNG_FORMAT,
+    formatVersion: FORMAT_VERSION,
+    erstelltAm: new Date().toISOString(),
+    projekte,
+  };
+  ladeDatei(JSON.stringify(inhalt, null, 2), `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`);
 }
 
 /**
@@ -39,20 +55,46 @@ export function exportiereProjekt(projekt: Projekt): void {
  * Wirft mit erklärendem Text, wenn die Datei nicht passt.
  */
 export async function importiereProjekt(datei: File): Promise<Projekt> {
-  let wert: unknown;
-  try {
-    wert = JSON.parse(await datei.text());
-  } catch {
-    throw new Error(
-      "Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?",
-    );
-  }
+  return projektAusWert(await liesJson(datei));
+}
 
+/**
+ * Liest eine vollständige Sicherung. Erst wenn jedes Projekt geprüft wurde,
+ * gibt die Funktion etwas zurück; damit entsteht nie eine halbe Wiederherstellung.
+ */
+export async function importiereProjektsammlung(datei: File): Promise<Projekt[]> {
+  const wert = await liesJson(datei);
+  const sammlung = wert as {
+    typ?: unknown;
+    formatVersion?: unknown;
+    projekte?: unknown;
+  } | null;
+  if (
+    !sammlung ||
+    sammlung.typ !== SAMMLUNG_FORMAT ||
+    sammlung.formatVersion !== FORMAT_VERSION ||
+    !Array.isArray(sammlung.projekte)
+  ) {
+    throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
+  }
+  if (sammlung.projekte.length === 0) {
+    throw new Error("In dieser Projektsicherung sind keine Projekte enthalten.");
+  }
+  return sammlung.projekte.map(projektAusWert);
+}
+
+async function liesJson(datei: File): Promise<unknown> {
+  try {
+    return JSON.parse(await datei.text());
+  } catch {
+    throw new Error("Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?");
+  }
+}
+
+function projektAusWert(wert: unknown): Projekt {
   const p = wert as Partial<Projekt> | null;
   if (!p || !p.workspace || typeof p.name !== "string") {
-    throw new Error(
-      "In dieser Datei steckt kein Codelia-Projekt.",
-    );
+    throw new Error("In dieser Datei steckt kein Codelia-Projekt.");
   }
   if (p.formatVersion !== FORMAT_VERSION) {
     throw new Error(
@@ -61,7 +103,6 @@ export async function importiereProjekt(datei: File): Promise<Projekt> {
       }, erwartet ${FORMAT_VERSION}) und lässt sich nicht öffnen.`,
     );
   }
-
   return {
     id: neueId(),
     formatVersion: FORMAT_VERSION,

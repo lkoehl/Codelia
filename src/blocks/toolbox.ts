@@ -11,6 +11,7 @@ const COLOR_MATHEMATIK = "#0876AD";
 const COLOR_TEXT = "#B8C91B";
 const COLOR_LEDS = "#D600D7";
 const COLOR_VARIABLEN = "#9186B9";
+const COLOR_LISTEN = "#745AC6";
 
 export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2" | "servoboard";
 
@@ -50,6 +51,31 @@ function block(type: string, extras?: Record<string, unknown>): object {
   return { kind: "block", type, ...extras };
 }
 
+/**
+ * Zahlenfelder bekommen im Flyout einen direkt editierbaren Schattenblock.
+ * So ist ein gezogener Aktionsblock sofort lauffähig: Für den ersten Versuch
+ * muss niemand extra zur Mathematik-Kategorie wechseln und eine Zahl suchen.
+ */
+function mitZahlvorgaben(vorgaben: Record<string, number>): Record<string, unknown> {
+  return {
+    inputs: Object.fromEntries(
+      Object.entries(vorgaben).map(([name, wert]) => [
+        name,
+        { shadow: { type: "math_number", fields: { NUM: wert } } },
+      ]),
+    ),
+  };
+}
+
+/** Eine sofort sichtbare, per Farbwähler änderbare Startfarbe für LED-Blöcke. */
+function mitFarbvorgabe(farbe = "#ff0000"): Record<string, unknown> {
+  return {
+    inputs: {
+      FARBE: { shadow: { type: "colour_picker", fields: { COLOUR: farbe } } },
+    },
+  };
+}
+
 // Bewusst als schlichtes Objekt aufgebaut und einmal gecastet — der
 // Blockly-Typbaum dafür ist viel ausführlicher, als wir brauchen.
 const basisWerkzeugkasten = {
@@ -61,9 +87,10 @@ const basisWerkzeugkasten = {
       colour: COLOR_AKTION,
       contents: [
         block("codelia_display_text", { inputs: { TEXT: { shadow: { type: "text", fields: { TEXT: "Hallo!" } } } } }),
-        block("codelia_display_number", { inputs: { NUM: { shadow: { type: "math_number", fields: { NUM: 0 } } } } }),
+        block("codelia_display_number", mitZahlvorgaben({ NUM: 0 })),
         block("codelia_display_image"),
-        block("codelia_set_pixel"),
+        block("codelia_display_pattern"),
+        block("codelia_set_pixel", mitZahlvorgaben({ X: 0, Y: 0 })),
         block("codelia_display_clear"),
         block("codelia_display_on_off"),
       ],
@@ -95,8 +122,8 @@ const basisWerkzeugkasten = {
       colour: COLOR_KONTROLLE,
       contents: [
         block("codelia_forever"),
-        block("codelia_wait", { inputs: { TIME: { shadow: { type: "math_number", fields: { NUM: 500 } } } } }),
-        block("controls_repeat_ext", { inputs: { TIMES: { shadow: { type: "math_number", fields: { NUM: 10 } } } } }),
+        block("codelia_wait", mitZahlvorgaben({ TIME: 500 })),
+        block("controls_repeat_ext", mitZahlvorgaben({ TIMES: 10 })),
         block("controls_if"), block("controls_ifelse"),
       ],
     },
@@ -106,7 +133,11 @@ const basisWerkzeugkasten = {
     },
     {
       kind: "category", name: "Mathematik", colour: COLOR_MATHEMATIK,
-      contents: [block("math_number"), block("math_arithmetic"), block("math_random_int")],
+      contents: [
+        block("math_number", { fields: { NUM: 0 } }),
+        block("math_arithmetic", mitZahlvorgaben({ A: 1, B: 1 })),
+        block("math_random_int", mitZahlvorgaben({ FROM: 1, TO: 10 })),
+      ],
     },
     {
       kind: "category", name: "Text", colour: COLOR_TEXT,
@@ -114,7 +145,13 @@ const basisWerkzeugkasten = {
     },
     {
       kind: "category", name: "LEDs", colour: COLOR_LEDS,
-      contents: [block("codelia_rgb_one"), block("codelia_rgb_all"), block("codelia_rgb_off"), block("colour_picker"), block("codelia_colour_rgb")],
+      contents: [
+        block("codelia_rgb_one", mitFarbvorgabe()),
+        block("codelia_rgb_all", mitFarbvorgabe()),
+        block("codelia_rgb_off"),
+        block("colour_picker"),
+        block("codelia_colour_rgb"),
+      ],
     },
     {
       kind: "category",
@@ -149,8 +186,60 @@ export function baueWerkzeugkasten(
   if (fortgeschrittenGeoeffnet) {
     weitereKategorien.push(
       { kind: "category", name: "Bewegung", colour: "#4C93A8", contents: [block("codelia_acceleration"), block("codelia_gesture"), block("codelia_compass")] },
-      { kind: "category", name: "Pins", colour: "#6B7E9F", contents: [block("codelia_pin_read_digital"), block("codelia_pin_read_analog"), block("codelia_pin_write_digital"), block("codelia_pin_write_analog")] },
-      { kind: "category", name: "Ton", colour: "#9B6AA8", contents: [block("codelia_play_melody"), block("codelia_tone"), block("codelia_sound"), block("codelia_say")] },
+      {
+        kind: "category",
+        name: "Pins",
+        colour: "#6B7E9F",
+        contents: [
+          block("codelia_pin_read_digital"),
+          block("codelia_pin_read_analog"),
+          block("codelia_pin_write_digital"),
+          block("codelia_pin_write_analog", mitZahlvorgaben({ WERT: 512 })),
+        ],
+      },
+      {
+        kind: "category",
+        name: "Ton",
+        colour: "#9B6AA8",
+        contents: [
+          block("codelia_play_melody"),
+          block("codelia_tone", mitZahlvorgaben({ FREQUENZ: 440, DAUER: 250 })),
+          block("codelia_sound"),
+          block("codelia_say"),
+        ],
+      },
+      {
+        kind: "category",
+        name: "Funk",
+        colour: COLOR_SENSOREN,
+        contents: [
+          block("codelia_radio_group", mitZahlvorgaben({ GRUPPE: 1 })),
+          block("codelia_radio_send", {
+            inputs: { NACHRICHT: { shadow: { type: "text", fields: { TEXT: "Hallo!" } } } },
+          }),
+          block("codelia_radio_available"),
+          block("codelia_radio_receive"),
+        ],
+      },
+      // Die Blockly-Listen werden direkt als MicroPython-Listen übersetzt.
+      // Der Modus „füge als letztes“ entspricht dem vertrauten „zur Liste
+      // hinzufügen“ aus MakeCode.
+      {
+        kind: "category",
+        name: "Listen",
+        colour: COLOR_LISTEN,
+        contents: [
+          block("lists_create_empty"),
+          block("lists_create_with"),
+          block("lists_repeat"),
+          block("lists_length"),
+          block("lists_isEmpty"),
+          block("lists_getIndex"),
+          block("lists_setIndex"),
+          block("lists_indexOf"),
+          block("lists_getSublist"),
+        ],
+      },
     );
   }
 
@@ -168,16 +257,10 @@ export function baueWerkzeugkasten(
     name: "ServoBoard",
     colour: ERWEITERUNGEN.servoboard.farbe,
     contents: [
-      block("codelia_servoboard_winkel", {
-        inputs: { WINKEL: { shadow: { type: "math_number", fields: { NUM: 90 } } } },
-      }),
-      block("codelia_servoboard_drehen", {
-        inputs: { TEMPO: { shadow: { type: "math_number", fields: { NUM: 50 } } } },
-      }),
+      block("codelia_servoboard_winkel", mitZahlvorgaben({ WINKEL: 90 })),
+      block("codelia_servoboard_drehen", mitZahlvorgaben({ TEMPO: 50 })),
       block("codelia_servoboard_stopp"),
-      block("codelia_motor_fahren", {
-        inputs: { TEMPO: { shadow: { type: "math_number", fields: { NUM: 50 } } } },
-      }),
+      block("codelia_motor_fahren", mitZahlvorgaben({ TEMPO: 50 })),
       block("codelia_motor_stopp"),
     ],
   });

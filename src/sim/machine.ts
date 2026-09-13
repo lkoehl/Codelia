@@ -18,6 +18,7 @@ import {
   noten,
   TAKT_MS,
 } from "./audio";
+import { Funknetz, type FunkEmpfaenger } from "./radio";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
 export class SimGestoppt extends Error {
@@ -89,7 +90,7 @@ const MAX_ARBEIT_AM_STUECK_MS = 4;
 
 const LEERSPALTE = [0, 0, 0, 0, 0];
 
-export class Maschine {
+export class Maschine implements FunkEmpfaenger {
   // ---------- Anzeige ----------
   matrix: number[][] = LEER.map((zeile) => [...zeile]);
   anzeigeAn = true;
@@ -121,6 +122,13 @@ export class Maschine {
   /** Was „Lies Pin analog" liefert. */
   pinEingang = 0;
   beschleunigung = { x: 0, y: 0, z: 1020 };
+
+  // ---------- Funk ----------
+  /** Funkgruppen entsprechen der MicroPython-Skala 0 bis 255. */
+  funkGruppeWert = 0;
+  private funkWarteschlange: string[] = [];
+  private funkZwischenspeicher: string | null = null;
+  private vomFunknetzAbmelden: (() => void) | null = null;
 
   // ---------- Angesteckte Grove-Sensoren ----------
   // A0 ist I²C; A1 ist ein einzelner analoger/PWM-Anschluss. Daher kann
@@ -157,9 +165,15 @@ export class Maschine {
   private version = 0;
   private angemeldeteBildrate = 0;
 
-  constructor() {
+  constructor(private readonly funknetz = new Funknetz()) {
     this.abonniere = this.abonniere.bind(this);
     this.standAbfragen = this.standAbfragen.bind(this);
+    this.vomFunknetzAbmelden = this.funknetz.anmelden(this);
+  }
+
+  ausFunknetzEntfernen(): void {
+    this.vomFunknetzAbmelden?.();
+    this.vomFunknetzAbmelden = null;
   }
 
   abonniere(fn: () => void): () => void {
@@ -211,6 +225,8 @@ export class Maschine {
     this.klang = null;
     this.protokoll = [];
     this.gestenSpeicher.clear();
+    this.funkWarteschlange = [];
+    this.funkZwischenspeicher = null;
     this.gedruecktSeit = { a: this.taster.a, b: this.taster.b };
     this.gestoppt = false;
     this.laeuft = true;
@@ -298,6 +314,11 @@ export class Maschine {
 
   zeigeBild(name: string): void {
     this.zeichne(BILDER[name] ?? LEER);
+  }
+
+  /** Zeigt ein selbst im 5×5-Block gezeichnetes Muster. */
+  zeigeMuster(bild: Bild): void {
+    this.zeichne(bild);
   }
 
   loeschen(): void {
@@ -406,7 +427,12 @@ export class Maschine {
   }
 
   lichtstaerke(): number {
-    return Math.round(this.licht);
+    // Die Matrix ist beim echten Calliope zugleich Lichtsensor. Leuchtende
+    // Punkte stören die Messung; ausgeschaltet liefert sie den Umgebungswert.
+    const leuchtlast = this.anzeigeAn
+      ? this.matrix.flat().reduce((summe, punkt) => summe + punkt, 0) / (25 * 9)
+      : 0;
+    return Math.round(Math.max(0, this.licht * (1 - leuchtlast * 0.42)));
   }
 
   schallpegel(): number {
@@ -435,6 +461,42 @@ export class Maschine {
     return this.groveA1 === "ultraschall"
       ? Math.round(this.ultraschallAbstandWert)
       : 0;
+  }
+
+  // ---------- Funk ----------
+
+  funkGruppe(gruppe: number): void {
+    const neu = Math.max(0, Math.min(255, Math.round(Number(gruppe)) || 0));
+    this.funkGruppeWert = neu;
+    this.melde(`⌁ Funkgruppe ${neu}`);
+    this.geaendert();
+  }
+
+  funkSenden(nachricht: unknown): void {
+    const text = this.text(nachricht);
+    const partner = this.funknetz.senden(this, this.funkGruppeWert, text);
+    this.melde(`↗ Funk · Gruppe ${this.funkGruppeWert}: ${text}${partner ? "" : " (kein Partner)"}`);
+  }
+
+  /** Wird vom Funknetz oder dem sichtbaren Testpartner aufgerufen. */
+  funkEmpfangen(gruppe: number, nachricht: string): void {
+    if (gruppe !== this.funkGruppeWert) return;
+    this.funkWarteschlange = [...this.funkWarteschlange.slice(-19), nachricht];
+    this.melde(`↙ Funk · Gruppe ${gruppe}: ${nachricht}`);
+  }
+
+  funkNachrichtVorhanden(): boolean {
+    if (this.funkZwischenspeicher === null) {
+      this.funkZwischenspeicher = this.funkWarteschlange.shift() ?? null;
+    }
+    return this.funkZwischenspeicher !== null;
+  }
+
+  funkNachrichtLesen(): string {
+    this.funkNachrichtVorhanden();
+    const nachricht = this.funkZwischenspeicher ?? "";
+    this.funkZwischenspeicher = null;
+    return nachricht;
   }
 
   // ---------- Ton ----------

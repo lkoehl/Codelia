@@ -61,8 +61,12 @@ const bild = (id: string, image: string) => block("codelia_display_image", id, {
   fields: { IMAGE: image },
 });
 
-const zeigeText = (id: string, wert: string) => block("codelia_display_text", id, {
-  inputs: { TEXT: schatten(text(`${id}-text`, wert)) },
+const zeigeText = (id: string, wert: string | ProgrammBlock) => block("codelia_display_text", id, {
+  inputs: {
+    TEXT: typeof wert === "string"
+      ? schatten(text(`${id}-text`, wert))
+      : eingabe(wert),
+  },
 });
 
 const zeigeZahl = (id: string, wert: ProgrammBlock) => block("codelia_display_number", id, {
@@ -81,6 +85,14 @@ const farbe = (id: string, wert: string) => block("colour_picker", id, {
   fields: { COLOUR: wert },
 });
 
+const funkGruppe = (id: string, gruppe: number) => block("codelia_radio_group", id, {
+  inputs: { GRUPPE: schatten(zahl(`${id}-gruppe`, gruppe)) },
+});
+
+const funkSenden = (id: string, nachricht: string) => block("codelia_radio_send", id, {
+  inputs: { NACHRICHT: schatten(text(`${id}-nachricht`, nachricht)) },
+});
+
 export interface Beispielprogramm {
   id: string;
   name: string;
@@ -92,6 +104,55 @@ export interface Beispielprogramm {
 }
 
 export const beispielprogramme: readonly Beispielprogramm[] = [
+  {
+    id: "funk-sender",
+    name: "Funk: Sender",
+    beschreibung: "Taste A sendet „Hallo!“ an alle Calliope in Funkgruppe 1.",
+    hinweis: "Öffne zusätzlich „Funk: Empfänger“ auf einem zweiten Calliope oder sende im Simulator über den Funk-Testpartner.",
+    workspace: arbeitsraum(
+      block("codelia_on_start", "start-funk-sender"),
+      funkGruppe("funk-sender-gruppe", 1),
+      zeigeText("funk-sender-hinweis", "A sendet"),
+      block("codelia_forever", "funk-sender-immer", {
+        inputs: {
+          DO: eingabe(kette(
+            wenn(
+              "funk-sender-wenn-a",
+              taste("funk-sender-taste-a", "a"),
+              kette(funkSenden("funk-sender-senden", "Hallo!"), bild("funk-sender-ja", "YES")),
+            ),
+            warte("funk-sender-pause", 30),
+          )),
+        },
+      }),
+    ),
+  },
+  {
+    id: "funk-empfaenger",
+    name: "Funk: Empfänger",
+    beschreibung: "Zeigt jede Nachricht aus Funkgruppe 1 auf der Matrix.",
+    hinweis: "Sender und Empfänger müssen dieselbe Funkgruppe eingestellt haben.",
+    workspace: arbeitsraum(
+      block("codelia_on_start", "start-funk-empfaenger"),
+      funkGruppe("funk-empfaenger-gruppe", 1),
+      zeigeText("funk-empfaenger-hinweis", "Warte auf Funk"),
+      block("codelia_forever", "funk-empfaenger-immer", {
+        inputs: {
+          DO: eingabe(kette(
+            wenn(
+              "funk-empfaenger-wenn",
+              block("codelia_radio_available", "funk-empfaenger-da"),
+              zeigeText(
+                "funk-empfaenger-zeige",
+                block("codelia_radio_receive", "funk-empfaenger-lies"),
+              ),
+            ),
+            warte("funk-empfaenger-pause", 30),
+          )),
+        },
+      }),
+    ),
+  },
   {
     id: "blinkendes-herz",
     name: "Blinkendes Herz",
