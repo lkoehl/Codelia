@@ -3,6 +3,7 @@
 //
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
 import { STANDARD_MUSTER } from "./matrix";
+import "./startPlus";
 
 const COLOR_AKTION = "#E9AE00";
 const COLOR_SENSOREN = "#8EA600";
@@ -32,7 +33,8 @@ export const blockDefinitions: BlockDefinition[] = [
     // ein Hut-Element, an das unten Blöcke andocken. Oben lässt sich nichts
     // anschließen, und er umrahmt die Blöcke nicht, sondern steht nur davor.
     type: "codelia_on_start",
-    message0: "Beim Start",
+    message0: "%1 Beim Start",
+    args0: [{ type: "field_start_plus", name: "VARIABLE_HINZUFUEGEN" }],
     nextStatement: null,
     hat: "cap",
     colour: COLOR_KONTROLLE,
@@ -80,6 +82,79 @@ export const blockDefinitions: BlockDefinition[] = [
     colour: COLOR_KONTROLLE,
     inputsInline: true,
     tooltip: "Pausiert das Programm. 1000 Millisekunden sind 1 Sekunde.",
+  },
+
+  // ---------- Listen ----------
+  // Blockly bringt einen sehr allgemeinen Block zum Einfügen an einer
+  // beliebigen Stelle mit. Das häufigste Muster verdient aber einen eigenen,
+  // klaren Block: einen neuen Wert am Ende sammeln.
+  {
+    type: "codelia_list_append",
+    message0: "füge %1 zur Liste %2 hinzu",
+    args0: [
+      { type: "input_value", name: "WERT" },
+      { type: "input_value", name: "LISTE", check: "Array" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: "#745AC6",
+    inputsInline: true,
+    tooltip: "Hängt einen neuen Wert an das Ende einer Liste an.",
+  },
+  {
+    type: "codelia_list_length",
+    message0: "Länge der Liste %1",
+    args0: [{ type: "input_value", name: "LISTE", check: "Array" }],
+    output: "Number",
+    colour: "#745AC6",
+    tooltip: "Gibt zurück, wie viele Elemente die Liste enthält.",
+  },
+  {
+    type: "codelia_list_is_empty",
+    message0: "Liste %1 ist leer",
+    args0: [{ type: "input_value", name: "LISTE", check: "Array" }],
+    output: "Boolean",
+    colour: "#745AC6",
+    tooltip: "Ist wahr, wenn die Liste kein Element enthält.",
+  },
+  {
+    type: "codelia_list_get",
+    message0: "Element mit Index %1 aus Liste %2",
+    args0: [
+      { type: "input_value", name: "INDEX", check: "Number" },
+      { type: "input_value", name: "LISTE", check: "Array" },
+    ],
+    output: null,
+    colour: "#745AC6",
+    inputsInline: true,
+    tooltip: "Liest ein Element aus der Liste. Das erste Element hat den Index 0.",
+  },
+  {
+    type: "codelia_list_set",
+    message0: "setze Element mit Index %1 in Liste %2 auf %3",
+    args0: [
+      { type: "input_value", name: "INDEX", check: "Number" },
+      { type: "input_value", name: "LISTE", check: "Array" },
+      { type: "input_value", name: "WERT" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: "#745AC6",
+    inputsInline: true,
+    tooltip: "Ersetzt ein Element in der Liste. Das erste Element hat den Index 0.",
+  },
+  {
+    type: "codelia_list_remove",
+    message0: "entferne Element mit Index %1 aus Liste %2",
+    args0: [
+      { type: "input_value", name: "INDEX", check: "Number" },
+      { type: "input_value", name: "LISTE", check: "Array" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    colour: "#745AC6",
+    inputsInline: true,
+    tooltip: "Entfernt ein Element aus der Liste. Das erste Element hat den Index 0.",
   },
 
   // ---------- Anzeige ----------

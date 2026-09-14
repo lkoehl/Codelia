@@ -25,6 +25,43 @@ pythonGenerator.forBlock["codelia_wait"] = (block) => {
   return `sleep(${time})\n`;
 };
 
+pythonGenerator.forBlock["codelia_list_append"] = (block) => {
+  const liste =
+    pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const wert =
+    pythonGenerator.valueToCode(block, "WERT", Order.NONE) || "None";
+  return `${liste}.append(${wert})\n`;
+};
+
+pythonGenerator.forBlock["codelia_list_length"] = (block) => {
+  const liste = pythonGenerator.valueToCode(block, "LISTE", Order.NONE) || "[]";
+  return [`len(${liste})`, Order.FUNCTION_CALL];
+};
+
+pythonGenerator.forBlock["codelia_list_is_empty"] = (block) => {
+  const liste = pythonGenerator.valueToCode(block, "LISTE", Order.NONE) || "[]";
+  return [`not ${liste}`, Order.LOGICAL_NOT];
+};
+
+pythonGenerator.forBlock["codelia_list_get"] = (block) => {
+  const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  return [`${liste}[${index}]`, Order.MEMBER];
+};
+
+pythonGenerator.forBlock["codelia_list_set"] = (block) => {
+  const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  const wert = pythonGenerator.valueToCode(block, "WERT", Order.NONE) || "None";
+  return `${liste}[${index}] = ${wert}\n`;
+};
+
+pythonGenerator.forBlock["codelia_list_remove"] = (block) => {
+  const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  return `${liste}.pop(${index})\n`;
+};
+
 pythonGenerator.forBlock["codelia_display_image"] = (block) => {
   const image = block.getFieldValue("IMAGE");
   return `display.show(Image.${image})\n`;

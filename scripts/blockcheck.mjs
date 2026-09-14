@@ -33,10 +33,21 @@ Blockly.defineBlocksWithJsonArray(blockDefinitions);
 // trotzdem mitgeprüft werden, stehen ihre Blöcke hier — sonst fielen sie
 // unbemerkt aus der Prüfung, sobald eine Kategorie dynamisch wird.
 const BLOECKE_DYNAMISCHER_KATEGORIEN = {
-  CODELIA_VARIABLES: ["variables_set", "variables_get", "math_change"],
+  CODELIA_VARIABLES: [
+    "variables_set", "variables_get", "math_change",
+  ],
+  CODELIA_LISTS: [
+    "lists_create_empty", "lists_create_with",
+    "codelia_list_append", "codelia_list_length", "codelia_list_is_empty",
+    "codelia_list_get", "codelia_list_set", "codelia_list_remove",
+  ],
+  // „Erweiterungen“ öffnet die Kartenauswahl zum Aktivieren von Bereichen,
+  // keine Blöcke. Die aktivierten Bereiche stehen als normale Kategorien
+  // beziehungsweise als CODELIA_LISTS oben im Werkzeugkasten.
   CODELIA_EXTENSIONS: [],
-  CODELIA_ADVANCED: [],
 };
+
+const ALLE_ZUSATZBEREICHE = ["listen", "funk", "ton", "pins"];
 
 function sammleTypen(knoten, hinein = []) {
   for (const kind of knoten.contents ?? []) {
@@ -61,7 +72,7 @@ function sammleTypen(knoten, hinein = []) {
 const typen = [...new Set(sammleTypen(baueWerkzeugkasten([
   "bodenfeuchte", "ultraschall", "co2",
   "servoboard",
-], true)))];
+], ALLE_ZUSATZBEREICHE)))];
 const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] };
 
 for (const typ of typen) {

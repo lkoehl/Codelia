@@ -89,19 +89,95 @@ export const MELODIEN: Record<string, { noten: string; genau: boolean }> = {
   CHASE: { noten: "a4:1 b c5 b4 a:2 r a:1 b c5 b4 a:2", genau: false },
 };
 
+interface GeraeuschTon {
+  /** Startfrequenz in Hertz. */
+  von: number;
+  /** Optionale Zielhöhe für eine Tonrutsche. */
+  bis?: number;
+  /** Klingende Dauer in Millisekunden. */
+  ms: number;
+  /** Stille bis zum nächsten Ton in Millisekunden. */
+  pause?: number;
+  /** Relative Lautstärke des einzelnen Tons. */
+  laut?: number;
+}
+
+export interface Geraeusch {
+  /** Gesamtdauer, damit die Maschine passend warten kann. */
+  ms: number;
+  welle: OscillatorType;
+  toene: GeraeuschTon[];
+}
+
 /**
- * Die eingebauten Geräusche als Tonrutsche von … nach …
- * Alle sind nachempfunden: Auf dem Board sind es aufgenommene Klänge,
- * die sich mit einem einzelnen Oszillator nicht nachbauen lassen.
+ * Die eingebauten Geräusche als eigenständige Klanggesten.
+ *
+ * Das Board nutzt dafür Aufnahmen. Im Simulator nähern wir sie bewusst mit
+ * unterschiedlichen Rhythmen, Tonhöhen und Wellenformen an, statt alle nur
+ * als aufsteigende oder fallende Rutsche wiederzugeben.
  */
-export const GERAEUSCHE: Record<string, { von: number; bis: number; ms: number }> = {
-  GIGGLE: { von: 600, bis: 1100, ms: 700 },
-  HAPPY: { von: 500, bis: 900, ms: 600 },
-  HELLO: { von: 400, bis: 600, ms: 500 },
-  SAD: { von: 500, bis: 220, ms: 900 },
-  SILLY: { von: 300, bis: 1200, ms: 600 },
-  TWINKLE: { von: 900, bis: 1800, ms: 500 },
-  YAWN: { von: 250, bis: 400, ms: 1100 },
+export const GERAEUSCHE: Record<string, Geraeusch> = {
+  GIGGLE: {
+    ms: 555,
+    welle: "sawtooth",
+    toene: [
+      { von: 980, bis: 1320, ms: 95, pause: 45, laut: 0.07 },
+      { von: 900, bis: 1260, ms: 100, pause: 45, laut: 0.08 },
+      { von: 820, bis: 1160, ms: 105, pause: 45, laut: 0.08 },
+      { von: 720, bis: 980, ms: 120, laut: 0.07 },
+    ],
+  },
+  HAPPY: {
+    ms: 540,
+    welle: "triangle",
+    toene: [
+      { von: 523, ms: 105, pause: 20 },
+      { von: 659, ms: 105, pause: 20 },
+      { von: 784, ms: 105, pause: 20 },
+      { von: 1047, ms: 165, laut: 0.11 },
+    ],
+  },
+  HELLO: {
+    ms: 460,
+    welle: "sine",
+    toene: [
+      { von: 440, ms: 170, pause: 45, laut: 0.1 },
+      { von: 660, ms: 245, laut: 0.1 },
+    ],
+  },
+  SAD: {
+    ms: 770,
+    welle: "sine",
+    toene: [
+      { von: 523, bis: 392, ms: 270, pause: 30, laut: 0.09 },
+      { von: 392, bis: 262, ms: 470, laut: 0.08 },
+    ],
+  },
+  SILLY: {
+    ms: 625,
+    welle: "square",
+    toene: [
+      { von: 330, bis: 880, ms: 120, pause: 25, laut: 0.08 },
+      { von: 880, bis: 390, ms: 125, pause: 25, laut: 0.08 },
+      { von: 390, bis: 1120, ms: 150, pause: 25, laut: 0.08 },
+      { von: 1120, bis: 620, ms: 155, laut: 0.07 },
+    ],
+  },
+  TWINKLE: {
+    ms: 470,
+    welle: "sine",
+    toene: [
+      { von: 1568, ms: 65, pause: 45, laut: 0.08 },
+      { von: 2093, ms: 70, pause: 45, laut: 0.07 },
+      { von: 2637, ms: 75, pause: 55, laut: 0.07 },
+      { von: 3136, ms: 115, laut: 0.06 },
+    ],
+  },
+  YAWN: {
+    ms: 900,
+    welle: "sawtooth",
+    toene: [{ von: 310, bis: 115, ms: 900, laut: 0.065 }],
+  },
 };
 
 /**
@@ -113,6 +189,8 @@ export class Lautsprecher {
   private ctx: AudioContext | null = null;
   private oszillator: OscillatorNode | null = null;
   private lautstaerke: GainNode | null = null;
+  private filter: BiquadFilterNode | null = null;
+  private effekte = new Map<AudioScheduledSourceNode, GainNode>();
   stumm = false;
 
   /**
@@ -131,6 +209,7 @@ export class Lautsprecher {
       const filter = this.ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = 2600;
+      this.filter = filter;
       this.lautstaerke = this.ctx.createGain();
       this.lautstaerke.gain.value = 0;
       this.oszillator = this.ctx.createOscillator();
@@ -171,11 +250,68 @@ export class Lautsprecher {
     );
   }
 
+  /** Spielt eine aus mehreren kurzen Tönen bestehende Klanggeste. */
+  geraeusch(klang: Geraeusch): void {
+    if (this.stumm) return;
+    this.wecken();
+    if (!this.ctx || !this.filter) return;
+
+    this.stoppeEffekte();
+    let start = this.ctx.currentTime + 0.01;
+    for (const ton of klang.toene) {
+      const ende = start + ton.ms / 1000;
+      const ausblendenAb = Math.max(start + 0.012, ende - 0.025);
+      const oszillator = this.ctx.createOscillator();
+      const lautstaerke = this.ctx.createGain();
+      const zielLautstaerke = ton.laut ?? 0.1;
+
+      oszillator.type = klang.welle;
+      oszillator.frequency.setValueAtTime(ton.von, start);
+      if (ton.bis) {
+        oszillator.frequency.exponentialRampToValueAtTime(
+          Math.max(20, ton.bis),
+          ende,
+        );
+      }
+      lautstaerke.gain.setValueAtTime(0.0001, start);
+      lautstaerke.gain.exponentialRampToValueAtTime(
+        zielLautstaerke,
+        start + 0.012,
+      );
+      lautstaerke.gain.setValueAtTime(zielLautstaerke, ausblendenAb);
+      lautstaerke.gain.exponentialRampToValueAtTime(0.0001, ende);
+
+      oszillator.connect(lautstaerke);
+      lautstaerke.connect(this.filter);
+      this.effekte.set(oszillator, lautstaerke);
+      oszillator.onended = () => this.effekte.delete(oszillator);
+      oszillator.start(start);
+      oszillator.stop(ende + 0.01);
+      start = ende + (ton.pause ?? 0) / 1000;
+    }
+  }
+
+  private stoppeEffekte(): void {
+    if (!this.ctx) return;
+    const jetzt = this.ctx.currentTime;
+    for (const [quelle, lautstaerke] of this.effekte) {
+      lautstaerke.gain.cancelScheduledValues(jetzt);
+      lautstaerke.gain.setValueAtTime(lautstaerke.gain.value, jetzt);
+      lautstaerke.gain.linearRampToValueAtTime(0.0001, jetzt + 0.012);
+      try {
+        quelle.stop(jetzt + 0.015);
+      } catch {
+        // Die Quelle ist bereits ausgelaufen.
+      }
+    }
+  }
+
   aus(): void {
     if (!this.ctx || !this.lautstaerke) return;
     const jetzt = this.ctx.currentTime;
     this.lautstaerke.gain.cancelScheduledValues(jetzt);
     this.lautstaerke.gain.setValueAtTime(this.lautstaerke.gain.value, jetzt);
     this.lautstaerke.gain.linearRampToValueAtTime(0, jetzt + 0.012);
+    this.stoppeEffekte();
   }
 }

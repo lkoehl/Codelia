@@ -32,6 +32,43 @@ javascriptGenerator.forBlock["codelia_wait"] = (block) => {
   return `await ${M}.schlafe(${zeit});\n`;
 };
 
+javascriptGenerator.forBlock["codelia_list_append"] = (block) => {
+  const liste =
+    javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const wert =
+    javascriptGenerator.valueToCode(block, "WERT", Order.NONE) || "null";
+  return `${liste}.push(${wert});\n`;
+};
+
+javascriptGenerator.forBlock["codelia_list_length"] = (block) => {
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  return [`${liste}.length`, Order.MEMBER];
+};
+
+javascriptGenerator.forBlock["codelia_list_is_empty"] = (block) => {
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  return [`${liste}.length === 0`, Order.EQUALITY];
+};
+
+javascriptGenerator.forBlock["codelia_list_get"] = (block) => {
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  return [`${liste}[${index}]`, Order.MEMBER];
+};
+
+javascriptGenerator.forBlock["codelia_list_set"] = (block) => {
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  const wert = javascriptGenerator.valueToCode(block, "WERT", Order.NONE) || "null";
+  return `${liste}[${index}] = ${wert};\n`;
+};
+
+javascriptGenerator.forBlock["codelia_list_remove"] = (block) => {
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+  const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
+  return `${liste}.splice(${index}, 1);\n`;
+};
+
 javascriptGenerator.forBlock["codelia_display_image"] = (block) => {
   return `${M}.zeigeBild('${block.getFieldValue("IMAGE")}');\n`;
 };

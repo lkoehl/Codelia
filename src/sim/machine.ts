@@ -540,7 +540,7 @@ export class Maschine implements FunkEmpfaenger {
     this.melde(`♪ Geräusch: ${name}`);
     this.geaendert();
     try {
-      this.lautsprecher.rutsche(klang.von, klang.bis, klang.ms);
+      this.lautsprecher.geraeusch(klang);
       await this.schlafe(klang.ms);
     } finally {
       this.lautsprecher.aus();

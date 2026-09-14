@@ -51,8 +51,8 @@ export function InfoDialog({ onSchliessen }: Props) {
         </section>
 
         <section aria-labelledby="stand-titel">
-          <h3 id="stand-titel">Was ist neu in 0.2.0?</h3>
-          <p>Funkblöcke mit Gruppen, Projektsicherungen und ein Funk-Testpartner im Simulator. Details stehen im Changelog der Veröffentlichung.</p>
+          <h3 id="stand-titel">Was ist neu in {VERSION}?</h3>
+          <p>Erweiterungen als illustrierte Karten, ein aufgeräumter Werkzeugkasten und neue Listenblöcke. Variablen lassen sich direkt am Startblock anlegen; Simulator-Geräusche sind besser unterscheidbar. Projektsicherungen findest du weiterhin im Projektfenster. Details stehen im Changelog der Veröffentlichung.</p>
         </section>
       </section>
     </div>

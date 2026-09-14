@@ -15,8 +15,11 @@ import {
   baueWerkzeugkasten,
   ERWEITERUNGS_ALLE_BLOCKTYPEN,
   ERWEITERUNGEN,
+  ZUSATZBEREICHE,
   type ErweiterungId,
+  type ZusatzbereichId,
 } from "./blocks/toolbox";
+import { ErweiterungenPanel } from "./blocks/ErweiterungenPanel";
 import { codeliaTheme, gitterFarbe } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
@@ -68,11 +71,9 @@ const START_BLOCK_TYPE = "codelia_on_start";
 const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
 const ERWEITERUNGEN_SPEICHER = "codelia-erweiterungen-v1";
-const FORTGESCHRITTEN_SPEICHER = "codelia-fortgeschritten-geoeffnet-v1";
+const ZUSATZBEREICHE_SPEICHER = "codelia-zusatzbereiche-v1";
 const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
 const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
-const LETZTE_SICHERUNG_SPEICHER = "codelia-letzte-sicherung-v1";
-const SICHERUNG_ERINNERUNG_MS = 7 * 24 * 60 * 60 * 1000;
 const SEITENLEISTE_MIN_BREITE = 288;
 const SEITENLEISTE_MAX_BREITE = 960;
 const ARBEITSFLAECHE_MIN_BREITE = 416;
@@ -87,8 +88,14 @@ function ladeErweiterungen(): ErweiterungId[] {
   }
 }
 
-function ladeFortgeschritten(): boolean {
-  return localStorage.getItem(FORTGESCHRITTEN_SPEICHER) === "true";
+function ladeZusatzbereiche(): ZusatzbereichId[] {
+  try {
+    const gespeichert = JSON.parse(localStorage.getItem(ZUSATZBEREICHE_SPEICHER) ?? "[]");
+    if (!Array.isArray(gespeichert)) return [];
+    return gespeichert.filter((id): id is ZusatzbereichId => id in ZUSATZBEREICHE);
+  } catch {
+    return [];
+  }
 }
 
 function ladeSeitenleistenBreite(): number {
@@ -102,15 +109,6 @@ function ladeSeitenleistenBreite(): number {
 
 function ladeSeitenleisteOffen(): boolean {
   return localStorage.getItem(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
-}
-
-function sicherungIstFaellig(): boolean {
-  try {
-    const zeitpunkt = Date.parse(localStorage.getItem(LETZTE_SICHERUNG_SPEICHER) ?? "");
-    return !Number.isFinite(zeitpunkt) || Date.now() - zeitpunkt >= SICHERUNG_ERINNERUNG_MS;
-  } catch {
-    return false;
-  }
 }
 
 // Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
@@ -152,6 +150,33 @@ function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
   }
   start.setDeletable(false);
   start.setMovable(false);
+}
+
+/** Legt eine Variable sichtbar am Programmanfang an. */
+function legeVariableAn(
+  workspace: Blockly.WorkspaceSvg,
+  variableId: string,
+  startwertTyp: "math_number" | "lists_create_empty",
+) {
+  const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
+  if (!start) return;
+
+  const bisherErsterBlock = start.getNextBlock();
+  if (start.nextConnection?.isConnected()) start.nextConnection.disconnect();
+
+  const setzer = workspace.newBlock("variables_set") as Blockly.BlockSvg;
+  const startwert = workspace.newBlock(startwertTyp) as Blockly.BlockSvg;
+  setzer.initSvg();
+  startwert.initSvg();
+  setzer.setFieldValue(variableId, "VAR");
+  if (startwertTyp === "math_number") startwert.setFieldValue("0", "NUM");
+  setzer.getInput("VALUE")?.connection?.connect(startwert.outputConnection);
+  start.nextConnection?.connect(setzer.previousConnection);
+  if (bisherErsterBlock?.previousConnection) {
+    setzer.nextConnection?.connect(bisherErsterBlock.previousConnection);
+  }
+  startwert.render();
+  setzer.render();
 }
 
 function HeartMatrix() {
@@ -196,25 +221,35 @@ export default function App() {
   const [eintraege, setEintraege] = useState<ProjektEintrag[]>([]);
   const [dialogOffen, setDialogOffen] = useState(false);
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
-  const [sicherungFaellig, setSicherungFaellig] = useState(sicherungIstFaellig);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
+  const [variablenArt, setVariablenArt] = useState<"variable" | "liste">("variable");
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>(ladeErweiterungen);
-  const [fortgeschrittenGeoeffnet, setFortgeschrittenGeoeffnet] = useState(ladeFortgeschritten);
+  const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>(ladeZusatzbereiche);
   const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
   const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
   const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
-  const erweiterungenRef = useRef(erweiterungen);
-  const fortgeschritteneRef = useRef(fortgeschrittenGeoeffnet);
+  const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
   // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
   // aktuellen Stand sieht.
   aktuellRef.current = { id: projektId, name };
-  erweiterungenRef.current = erweiterungen;
-  fortgeschritteneRef.current = fortgeschrittenGeoeffnet;
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
+
+  // Das Plus direkt am Startblock ist der schnellste Weg, eine Variable als
+  // sichtbaren Teil des Programms anzulegen.
+  useEffect(() => {
+    const beiNeuerVariable = () => {
+      setVariablenArt("variable");
+      setVariablenName("");
+      setVariablenFehler(null);
+      setVariablenDialogOffen(true);
+    };
+    window.addEventListener("codelia-neue-variable", beiNeuerVariable);
+    return () => window.removeEventListener("codelia-neue-variable", beiNeuerVariable);
+  }, []);
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const mini = useCalliope();
@@ -320,7 +355,7 @@ export default function App() {
     if (!div) return;
 
     const workspace = Blockly.inject(div, {
-      toolbox: baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
+      toolbox: baueWerkzeugkasten(erweiterungen, zusatzbereiche),
       renderer: "zelos",
       theme: codeliaTheme(),
       zoom: {
@@ -384,7 +419,8 @@ export default function App() {
 
     workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
       const variablen = workspace.getAllVariables();
-      const ersteVariable = variablen[0];
+      const normaleVariablen = variablen.filter((variable) => variable.type !== "Liste");
+      const ersteVariable = normaleVariablen[0];
       const inhalt: object[] = [
         {
           kind: "button",
@@ -410,7 +446,7 @@ export default function App() {
           },
           { kind: "label", text: "Deine Variablen" },
         );
-        for (const variable of variablen) {
+        for (const variable of normaleVariablen) {
           inhalt.push({
             kind: "block",
             type: "variables_get",
@@ -423,40 +459,66 @@ export default function App() {
     });
 
     workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", () => {
+      setVariablenArt("variable");
       setVariablenName("");
       setVariablenFehler(null);
       setVariablenDialogOffen(true);
     });
 
-    workspace.registerToolboxCategoryCallback("CODELIA_EXTENSIONS", () => {
-      const inhalt: object[] = [{ kind: "label", text: "Hardware-Erweiterungen" }];
-      for (const id of Object.keys(ERWEITERUNGEN) as ErweiterungId[]) {
-        const installiert = erweiterungenRef.current.includes(id);
-        inhalt.push({
+    workspace.registerButtonCallback("CODELIA_CREATE_LIST", () => {
+      setVariablenArt("liste");
+      setVariablenName("");
+      setVariablenFehler(null);
+      setVariablenDialogOffen(true);
+    });
+
+    workspace.registerToolboxCategoryCallback("CODELIA_LISTS", () => {
+      const listen = workspace.getAllVariables().filter(
+        (variable) => variable.type === "Liste",
+      );
+      const inhalt: object[] = [
+        { kind: "label", text: "Listen" },
+        {
           kind: "button",
-          text: installiert
-            ? `✓ ${ERWEITERUNGEN[id].name} — entfernen`
-            : `+ ${ERWEITERUNGEN[id].name} hinzufügen`,
-          callbackKey: `CODELIA_TOGGLE_EXTENSION_${id}`,
-        });
+          text: "Neue Liste anlegen",
+          callbackKey: "CODELIA_CREATE_LIST",
+        },
+      ];
+
+      if (listen.length) {
+        const listenId = listen[0].getId();
+        const listeAlsEingabe = {
+          block: {
+            type: "variables_get",
+            fields: { VAR: { id: listenId } },
+          },
+        };
+        inhalt.push(
+          { kind: "block", type: "lists_create_empty" },
+          { kind: "block", type: "lists_create_with" },
+          { kind: "block", type: "codelia_list_append", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "block", type: "codelia_list_length", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "block", type: "codelia_list_is_empty", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "block", type: "codelia_list_get", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "block", type: "codelia_list_set", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "block", type: "codelia_list_remove", inputs: { LISTE: listeAlsEingabe } },
+          { kind: "label", text: "Deine Listen" },
+        );
+        for (const liste of listen) {
+          inhalt.push({
+            kind: "block",
+            type: "variables_get",
+            fields: { VAR: { id: liste.getId() } },
+          });
+        }
       }
+
       return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
     });
 
-    for (const id of Object.keys(ERWEITERUNGEN) as ErweiterungId[]) {
-      workspace.registerButtonCallback(`CODELIA_TOGGLE_EXTENSION_${id}`, () => {
-        if (erweiterungenRef.current.includes(id)) handleErweiterungEntfernen(id);
-        else handleErweiterungHinzufuegen(id);
-      });
-    }
-
-    // Dieser Eintrag ist ein Ausklapp-Schalter, keine Kategorie mit eigenem
-    // Flyout. Blockly liefert dafür ein Auswahlereignis; der Werkzeugkasten
-    // wird daraufhin mit den Unterkategorien direkt unter dem Pfeil gebaut.
-    workspace.registerToolboxCategoryCallback(
-      "CODELIA_ADVANCED",
-      () => [] as unknown as Blockly.utils.toolbox.FlyoutDefinition,
-    );
+    // Die Kategorie öffnet eine HTML-Kartenauswahl neben dem Werkzeugkasten.
+    // Der leere Blockly-Flyout hält die normale Kategorieauswahl intakt.
+    workspace.registerToolboxCategoryCallback("CODELIA_EXTENSIONS", () => []);
 
     const strukturelleEreignisse = new Set<string>([
       Blockly.Events.BLOCK_CREATE,
@@ -477,23 +539,10 @@ export default function App() {
 
     workspace.addChangeListener((event) => {
       if (event.type === Blockly.Events.TOOLBOX_ITEM_SELECT) {
-        const toolboxEvent = event as typeof event & {
-          oldItem?: string;
-          newItem?: string;
-        };
-        const istFortgeschritten = (name?: string) =>
-          name?.includes("Fortgeschrittene Blöcke") ?? false;
-        // Beim erneuten Klick auf einen bereits ausgewählten Eintrag liefert
-        // Blockly den alten Namen und keinen neuen. Beides klappt ein bzw.
-        // aus; der Wechsel zu einer anderen Kategorie dagegen nicht.
-        if (
-          istFortgeschritten(toolboxEvent.newItem) ||
-          (istFortgeschritten(toolboxEvent.oldItem) && !toolboxEvent.newItem)
-        ) {
-          workspace.getFlyout()?.hide();
-          setFortgeschrittenGeoeffnet((offen) => !offen);
-        }
-        return;
+        // Aktuelle Auswahl lesen: updateToolbox kann mehrere Auswahlereignisse
+        // hintereinander auslösen, deren Zwischenstände bereits veraltet sind.
+        const ausgewaehlt = workspace.getToolbox()?.getSelectedItem();
+        setErweiterungenOffen(ausgewaehlt?.getId() === "codelia-extensions");
       }
       // Blockly 11 hat mehrere eigene UI-Ereignistypen (Auswahl, Klick,
       // Werkzeugkasten, Drag ...). isUiEvent deckt sie alle ab; der frühere
@@ -530,22 +579,23 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hardware-Pakete und der Fortschrittsbereich verändern den Werkzeugkasten
-  // sofort. Beide Einstellungen bleiben auf diesem Gerät erhalten.
+  // Aktivierte Bereiche und Hardware-Pakete verändern den Werkzeugkasten
+  // sofort und bleiben auf diesem Gerät erhalten.
   useEffect(() => {
     localStorage.setItem(ERWEITERUNGEN_SPEICHER, JSON.stringify(erweiterungen));
-    localStorage.setItem(FORTGESCHRITTEN_SPEICHER, String(fortgeschrittenGeoeffnet));
+    localStorage.setItem(ZUSATZBEREICHE_SPEICHER, JSON.stringify(zusatzbereiche));
     const workspace = workspaceRef.current;
     if (workspace) {
-      workspace.updateToolbox(
-        baueWerkzeugkasten(erweiterungen, fortgeschrittenGeoeffnet),
-      );
-      // Der Erweiterungs-Flyout bleibt beim Ein- oder Auswählen geöffnet.
-      // Seine dynamischen Button-Texte müssen deshalb explizit neu aufgebaut
-      // werden, statt erst nach einem erneuten Klick auf die Kategorie.
+      const toolbox = workspace.getToolbox();
+      const auswahlOffen = toolbox?.getSelectedItem()?.getId() === "codelia-extensions";
+      workspace.updateToolbox(baueWerkzeugkasten(erweiterungen, zusatzbereiche));
+      if (auswahlOffen && toolbox instanceof Blockly.Toolbox) {
+        toolbox.setSelectedItem(toolbox.getToolboxItemById("codelia-extensions"));
+      }
+      // Die gewählte Kategorie bleibt nach dem Hinzufügen aktuell.
       workspace.refreshToolboxSelection();
     }
-  }, [erweiterungen, fortgeschrittenGeoeffnet]);
+  }, [erweiterungen, zusatzbereiche]);
 
   // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
   // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
@@ -708,12 +758,6 @@ export default function App() {
       return;
     }
     exportiereProjektsammlung(projekte);
-    try {
-      localStorage.setItem(LETZTE_SICHERUNG_SPEICHER, new Date().toISOString());
-    } catch {
-      // Das Herunterladen hat funktioniert; nur die Erinnerung bleibt ggf. sichtbar.
-    }
-    setSicherungFaellig(false);
     setToast({
       kind: "ok",
       text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Sicherung geladen.`,
@@ -769,13 +813,34 @@ export default function App() {
       return;
     }
 
-    workspace.createVariable(neuerName);
+    const variable = workspace.createVariable(
+      neuerName,
+      variablenArt === "liste" ? "Liste" : "",
+    );
+    legeVariableAn(
+      workspace,
+      variable.getId(),
+      variablenArt === "liste" ? "lists_create_empty" : "math_number",
+    );
     workspace.refreshToolboxSelection();
     setVariablenDialogOffen(false);
   }
 
+  function handleErweiterungenSchliessen() {
+    setErweiterungenOffen(false);
+    const toolbox = workspaceRef.current?.getToolbox();
+    toolbox?.clearSelection();
+    blocklyDivRef.current?.querySelector<HTMLElement>('[role="tree"]')?.focus({ preventScroll: true });
+  }
+
   function handleErweiterungHinzufuegen(id: ErweiterungId) {
     setErweiterungen((vorher) =>
+      vorher.includes(id) ? vorher : [...vorher, id],
+    );
+  }
+
+  function handleZusatzbereichHinzufuegen(id: ZusatzbereichId) {
+    setZusatzbereiche((vorher) =>
       vorher.includes(id) ? vorher : [...vorher, id],
     );
   }
@@ -931,11 +996,6 @@ export default function App() {
         >
           Projekte
         </button>
-        {sicherungFaellig && (
-          <button className="backup-erinnerung" onClick={handleAlleSichern}>
-            Projekte sichern
-          </button>
-        )}
         <div className="topbar-actions">
           <button
             className="icon-btn"
@@ -1050,7 +1110,19 @@ export default function App() {
       >
         <div className="workspace-pane">
           <div ref={blocklyDivRef} className="blockly-div" />
-          {isEmpty && (
+          {erweiterungenOffen && (
+            <ErweiterungenPanel
+              erweiterungen={erweiterungen}
+              zusatzbereiche={zusatzbereiche}
+              onErweiterungToggle={(id) => {
+                if (erweiterungen.includes(id)) handleErweiterungEntfernen(id);
+                else handleErweiterungHinzufuegen(id);
+              }}
+              onZusatzbereichHinzufuegen={handleZusatzbereichHinzufuegen}
+              onSchliessen={handleErweiterungenSchliessen}
+            />
+          )}
+          {isEmpty && !erweiterungenOffen && (
             <div className="empty-hint">
               <p>
                 Ziehe Blöcke aus dem Werkzeugkasten hierher, um dein Programm zu
@@ -1166,13 +1238,15 @@ export default function App() {
             aria-labelledby="variablen-dialog-titel"
           >
             <div className="dialog-kopf">
-              <h2 id="variablen-dialog-titel">Neue Variable</h2>
+              <h2 id="variablen-dialog-titel">
+                {variablenArt === "liste" ? "Neue Liste" : "Neue Variable"}
+              </h2>
             </div>
             <p className="dialog-einleitung">
-              Gib deiner Variable einen kurzen, eindeutigen Namen.
+              Gib deiner {variablenArt === "liste" ? "Liste" : "Variable"} einen kurzen, eindeutigen Namen.
             </p>
             <label className="form-label" htmlFor="variablen-name">
-              Name der Variable
+              Name der {variablenArt === "liste" ? "Liste" : "Variable"}
             </label>
             <input
               id="variablen-name"
@@ -1182,7 +1256,7 @@ export default function App() {
                 setVariablenName(e.target.value);
                 setVariablenFehler(null);
               }}
-              placeholder="z. B. Punkte"
+              placeholder={variablenArt === "liste" ? "z. B. Messwerte" : "z. B. Punkte"}
               autoFocus
             />
             {variablenFehler && <p className="form-fehler" role="alert">{variablenFehler}</p>}
@@ -1195,7 +1269,7 @@ export default function App() {
                 Abbrechen
               </button>
               <button className="btn-primary" type="submit">
-                Variable erstellen
+                {variablenArt === "liste" ? "Liste erstellen" : "Variable erstellen"}
               </button>
             </div>
           </form>

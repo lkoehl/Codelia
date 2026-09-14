@@ -11,9 +11,9 @@ const COLOR_MATHEMATIK = "#0876AD";
 const COLOR_TEXT = "#B8C91B";
 const COLOR_LEDS = "#D600D7";
 const COLOR_VARIABLEN = "#9186B9";
-const COLOR_LISTEN = "#745AC6";
 
 export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2" | "servoboard";
+export type ZusatzbereichId = "listen" | "funk" | "ton" | "pins";
 
 export const ERWEITERUNGEN: Record<ErweiterungId, {
   name: string;
@@ -24,6 +24,17 @@ export const ERWEITERUNGEN: Record<ErweiterungId, {
   ultraschall: { name: "Ultraschall-Sensor", beschreibung: "Misst Abstände mit einem Ultraschallimpuls.", farbe: "#467EC1" },
   co2: { name: "CO₂-Sensor", beschreibung: "Misst CO₂, Temperatur und Luftfeuchtigkeit.", farbe: "#D86A45" },
   servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: "#C8732E" },
+};
+
+/** Bereiche, die erst auf Wunsch als eigener Reiter eingeblendet werden. */
+export const ZUSATZBEREICHE: Record<ZusatzbereichId, {
+  name: string;
+  farbe: string;
+}> = {
+  listen: { name: "Listen", farbe: "#745AC6" },
+  funk: { name: "Funk", farbe: "#8EA600" },
+  ton: { name: "Ton", farbe: "#9B6AA8" },
+  pins: { name: "Pins", farbe: "#6B7E9F" },
 };
 
 export const ERWEITERUNGS_BLOCKTYPEN: Record<ErweiterungId, string> = {
@@ -96,29 +107,27 @@ const basisWerkzeugkasten = {
       ],
     },
     {
-      kind: "category",
-      name: "Eingaben",
-      colour: COLOR_SENSOREN,
-      contents: [
-        block("codelia_button_pressed"), block("codelia_pin_touched"), block("codelia_logo_touched"),
-      ],
-    },
-    {
-      // Diese drei Messwerte kommen ohne Zusatzteil direkt vom Calliope.
-      // Sie gehören nicht in die versteckten fortgeschrittenen Kategorien:
-      // Gerade Licht und Lautstärke sind gute erste Experimente.
+      // Tasten, Berührungen und Messwerte sind alles Eingaben des Calliope.
+      // Eine gemeinsame Kategorie ist für Einsteiger leichter zu verstehen
+      // als die technische Trennung zwischen "Eingabe" und "Sensor".
       kind: "category",
       name: "Sensoren",
       colour: COLOR_SENSOREN,
       contents: [
+        block("codelia_button_pressed"),
+        block("codelia_pin_touched"),
+        block("codelia_logo_touched"),
         block("codelia_light"),
         block("codelia_sound_level"),
         block("codelia_temperature"),
+        block("codelia_acceleration"),
+        block("codelia_gesture"),
+        block("codelia_compass"),
       ],
     },
     {
       kind: "category",
-      name: "Ablauf",
+      name: "Kontrolle",
       colour: COLOR_KONTROLLE,
       contents: [
         block("codelia_forever"),
@@ -164,113 +173,122 @@ const basisWerkzeugkasten = {
     },
     {
       kind: "category",
-      name: "Erweiterungen +",
+      name: "Erweiterungen",
+      toolboxitemid: "codelia-extensions",
       colour: "#4D7A73",
       custom: "CODELIA_EXTENSIONS",
-    },
-    {
-      kind: "category", name: "▸ Fortgeschrittene Blöcke", colour: "#706F58", custom: "CODELIA_ADVANCED",
     },
   ],
 };
 
-/** Baut den Werkzeugkasten passend zu den installierten Hardware-Paketen. */
+/** Baut den Werkzeugkasten passend zu den aktivierten Zusatzbereichen. */
 export function baueWerkzeugkasten(
   erweiterungen: Iterable<ErweiterungId> = [],
-  fortgeschrittenGeoeffnet = false,
+  zusatzbereiche: Iterable<ZusatzbereichId> = [],
 ): Blockly.utils.toolbox.ToolboxDefinition {
   const kopie = structuredClone(basisWerkzeugkasten) as { contents: object[] };
   const installiert = new Set(erweiterungen);
-  const weitereKategorien: object[] = [];
+  const aktiviert = new Set(zusatzbereiche);
 
-  if (fortgeschrittenGeoeffnet) {
-    weitereKategorien.push(
-      { kind: "category", name: "Bewegung", colour: "#4C93A8", contents: [block("codelia_acceleration"), block("codelia_gesture"), block("codelia_compass")] },
-      {
-        kind: "category",
-        name: "Pins",
-        colour: "#6B7E9F",
-        contents: [
-          block("codelia_pin_read_digital"),
-          block("codelia_pin_read_analog"),
-          block("codelia_pin_write_digital"),
-          block("codelia_pin_write_analog", mitZahlvorgaben({ WERT: 512 })),
-        ],
-      },
-      {
-        kind: "category",
-        name: "Ton",
-        colour: "#9B6AA8",
-        contents: [
-          block("codelia_play_melody"),
-          block("codelia_tone", mitZahlvorgaben({ FREQUENZ: 440, DAUER: 250 })),
-          block("codelia_sound"),
-          block("codelia_say"),
-        ],
-      },
-      {
-        kind: "category",
-        name: "Funk",
-        colour: COLOR_SENSOREN,
-        contents: [
-          block("codelia_radio_group", mitZahlvorgaben({ GRUPPE: 1 })),
-          block("codelia_radio_send", {
-            inputs: { NACHRICHT: { shadow: { type: "text", fields: { TEXT: "Hallo!" } } } },
-          }),
-          block("codelia_radio_available"),
-          block("codelia_radio_receive"),
-        ],
-      },
-      // Die Blockly-Listen werden direkt als MicroPython-Listen übersetzt.
-      // Der Modus „füge als letztes“ entspricht dem vertrauten „zur Liste
-      // hinzufügen“ aus MakeCode.
-      {
-        kind: "category",
-        name: "Listen",
-        colour: COLOR_LISTEN,
-        contents: [
-          block("lists_create_empty"),
-          block("lists_create_with"),
-          block("lists_repeat"),
-          block("lists_length"),
-          block("lists_isEmpty"),
-          block("lists_getIndex"),
-          block("lists_setIndex"),
-          block("lists_indexOf"),
-          block("lists_getSublist"),
-        ],
-      },
-    );
-  }
-
-  // Erweiterungen bleiben oberhalb des ausklappbaren Bereichs. Der Bereich
-  // selbst ist somit stets der letzte feste Eintrag der Werkzeugleiste.
-  const extensionsIndex = kopie.contents.findIndex(
+  // Eine aktivierte Hardware-Erweiterung bekommt immer ihren eigenen Reiter
+  // in der linken Werkzeugleiste. „Erweiterungen“ bleibt ausschließlich der
+  // Ort, an dem Hardware hinzugefügt oder entfernt wird.
+  const erweiterungenIndex = kopie.contents.findIndex(
     (eintrag) => (eintrag as { custom?: string }).custom === "CODELIA_EXTENSIONS",
   );
-  const erweiterungsKategorien: object[] = [];
-  if (installiert.has("bodenfeuchte")) erweiterungsKategorien.push({ kind: "category", name: "Bodenfeuchtigkeit", colour: ERWEITERUNGEN.bodenfeuchte.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.bodenfeuchte)] });
-  if (installiert.has("ultraschall")) erweiterungsKategorien.push({ kind: "category", name: "Ultraschall-Sensor", colour: ERWEITERUNGEN.ultraschall.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.ultraschall)] });
-  if (installiert.has("co2")) erweiterungsKategorien.push({ kind: "category", name: "CO₂-Sensor", colour: ERWEITERUNGEN.co2.farbe, contents: [block(ERWEITERUNGS_BLOCKTYPEN.co2)] });
-  if (installiert.has("servoboard")) erweiterungsKategorien.push({
-    kind: "category",
-    name: "ServoBoard",
-    colour: ERWEITERUNGEN.servoboard.farbe,
-    contents: [
-      block("codelia_servoboard_winkel", mitZahlvorgaben({ WINKEL: 90 })),
-      block("codelia_servoboard_drehen", mitZahlvorgaben({ TEMPO: 50 })),
-      block("codelia_servoboard_stopp"),
-      block("codelia_motor_fahren", mitZahlvorgaben({ TEMPO: 50 })),
-      block("codelia_motor_stopp"),
-    ],
-  });
-  kopie.contents.splice(extensionsIndex, 0, ...erweiterungsKategorien);
+  if (erweiterungenIndex < 0) {
+    throw new Error("Die Kategorie „Erweiterungen“ fehlt im Werkzeugkasten.");
+  }
 
-  const advancedIndex = kopie.contents.findIndex(
-    (eintrag) => (eintrag as { custom?: string }).custom === "CODELIA_ADVANCED",
-  );
-  const advancedKategorie = kopie.contents[advancedIndex] as { name: string };
-  advancedKategorie.name = `${fortgeschrittenGeoeffnet ? "▾" : "▸"} Fortgeschrittene Blöcke`;
-  kopie.contents.splice(advancedIndex + 1, 0, ...weitereKategorien);
+  const erweiterungsKategorien: object[] = [];
+  if (aktiviert.has("listen")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ZUSATZBEREICHE.listen.name,
+      colour: ZUSATZBEREICHE.listen.farbe,
+      custom: "CODELIA_LISTS",
+    });
+  }
+  if (aktiviert.has("funk")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ZUSATZBEREICHE.funk.name,
+      colour: ZUSATZBEREICHE.funk.farbe,
+      contents: [
+        block("codelia_radio_group", mitZahlvorgaben({ GRUPPE: 1 })),
+        block("codelia_radio_send", {
+          inputs: { NACHRICHT: { shadow: { type: "text", fields: { TEXT: "Hallo!" } } } },
+        }),
+        block("codelia_radio_available"),
+        block("codelia_radio_receive"),
+      ],
+    });
+  }
+  if (aktiviert.has("ton")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ZUSATZBEREICHE.ton.name,
+      colour: ZUSATZBEREICHE.ton.farbe,
+      contents: [
+        block("codelia_play_melody"),
+        block("codelia_tone", mitZahlvorgaben({ FREQUENZ: 440, DAUER: 250 })),
+        block("codelia_sound"),
+        block("codelia_say"),
+      ],
+    });
+  }
+  if (aktiviert.has("pins")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ZUSATZBEREICHE.pins.name,
+      colour: ZUSATZBEREICHE.pins.farbe,
+      contents: [
+        block("codelia_pin_read_digital"),
+        block("codelia_pin_read_analog"),
+        block("codelia_pin_write_digital"),
+        block("codelia_pin_write_analog", mitZahlvorgaben({ WERT: 512 })),
+      ],
+    });
+  }
+  if (installiert.has("bodenfeuchte")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ERWEITERUNGEN.bodenfeuchte.name,
+      colour: ERWEITERUNGEN.bodenfeuchte.farbe,
+      contents: [block(ERWEITERUNGS_BLOCKTYPEN.bodenfeuchte)],
+    });
+  }
+  if (installiert.has("ultraschall")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ERWEITERUNGEN.ultraschall.name,
+      colour: ERWEITERUNGEN.ultraschall.farbe,
+      contents: [block(ERWEITERUNGS_BLOCKTYPEN.ultraschall)],
+    });
+  }
+  if (installiert.has("co2")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ERWEITERUNGEN.co2.name,
+      colour: ERWEITERUNGEN.co2.farbe,
+      contents: [block(ERWEITERUNGS_BLOCKTYPEN.co2)],
+    });
+  }
+  if (installiert.has("servoboard")) {
+    erweiterungsKategorien.push({
+      kind: "category",
+      name: ERWEITERUNGEN.servoboard.name,
+      colour: ERWEITERUNGEN.servoboard.farbe,
+      contents: [
+        block("codelia_servoboard_winkel", mitZahlvorgaben({ WINKEL: 90 })),
+        block("codelia_servoboard_drehen", mitZahlvorgaben({ TEMPO: 50 })),
+        block("codelia_servoboard_stopp"),
+        block("codelia_motor_fahren", mitZahlvorgaben({ TEMPO: 50 })),
+        block("codelia_motor_stopp"),
+      ],
+    });
+  }
+  kopie.contents.splice(erweiterungenIndex, 0, ...erweiterungsKategorien);
+
   return kopie as unknown as Blockly.utils.toolbox.ToolboxDefinition;
 }
