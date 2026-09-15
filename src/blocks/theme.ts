@@ -23,20 +23,32 @@ const FLAECHEN = {
   gitter: "#efe1da",
 } as const;
 
+/** Leitet alle Farbebenen wie bei unseren eigenen Blöcken aus der Hauptfarbe ab. */
+function blockStil(colourPrimary: string) {
+  return {
+    colourPrimary,
+    // Theme.defineTheme führt Stile mit Zelos zusammen. Leere Werte entfernen
+    // dessen alte Akzentfarben und lassen den Renderer abgestimmte Töne für
+    // Schattenblöcke/Eingaben (secondary) und Ränder/Dropdowns (tertiary) erzeugen.
+    colourSecondary: "",
+    colourTertiary: "",
+  };
+}
+
 export function codeliaTheme() {
   return Blockly.Theme.defineTheme("codelia-koralle", {
     name: "codelia-koralle",
     base: Blockly.Themes.Zelos,
     blockStyles: {
       // Blockly-Standardblöcke übernehmen ebenfalls die Kategorie-Farben.
-      logic_blocks: { colourPrimary: "#32B5C5" },
-      loop_blocks: { colourPrimary: "#D94645" },
-      math_blocks: { colourPrimary: "#0876AD" },
-      text_blocks: { colourPrimary: "#B8C91B" },
-      list_blocks: { colourPrimary: "#745AC6" },
-      colour_blocks: { colourPrimary: "#F2C500" },
-      variable_blocks: { colourPrimary: "#9186B9" },
-      variable_dynamic_blocks: { colourPrimary: "#9186B9" },
+      logic_blocks: blockStil("#32B5C5"),
+      loop_blocks: blockStil("#D94645"),
+      math_blocks: blockStil("#0876AD"),
+      text_blocks: blockStil("#B8C91B"),
+      list_blocks: blockStil("#745AC6"),
+      colour_blocks: blockStil("#F2C500"),
+      variable_blocks: blockStil("#9186B9"),
+      variable_dynamic_blocks: blockStil("#9186B9"),
     },
     componentStyles: {
       workspaceBackgroundColour: FLAECHEN.workspace,
