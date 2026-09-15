@@ -3,7 +3,7 @@
 //
 // Bewusst ein Fenster und kein Aufklappmenü: Auf dem iPad sind Menüs mit
 // vielen kleinen Einträgen mühsam zu treffen.
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
 import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
@@ -52,9 +52,59 @@ export function ProjektDialog(props: Props) {
     onSchliessen,
   } = props;
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const reiterRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [reiter, setReiter] = useState(0);
+  const aktuellesProjekt = eintraege.find((eintrag) => eintrag.id === aktuelleId);
   const dateiRef = useRef<HTMLInputElement>(null);
   const sammlungRef = useRef<HTMLInputElement>(null);
   const [loeschKandidat, setLoeschKandidat] = useState<string | null>(null);
+
+  useEffect(() => {
+    const vorherigerFokus = document.activeElement;
+    reiterRefs.current[0]?.focus();
+    return () => {
+      if (vorherigerFokus instanceof HTMLElement) vorherigerFokus.focus();
+    };
+  }, []);
+
+  function wechsleReiter(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    let naechster: number;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowLeft":
+        naechster = 1 - index;
+        break;
+      case "Home":
+        naechster = 0;
+        break;
+      case "End":
+        naechster = 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setLoeschKandidat(null);
+    setReiter(naechster);
+    reiterRefs.current[naechster]?.focus();
+  }
+
+  function halteFokusImDialog(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const elemente = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]',
+    ) ?? []).filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
+    const erstes = elemente[0];
+    const letztes = elemente[elemente.length - 1];
+    if (event.shiftKey && document.activeElement === erstes) {
+      event.preventDefault();
+      letztes?.focus();
+    } else if (!event.shiftKey && document.activeElement === letztes) {
+      event.preventDefault();
+      erstes?.focus();
+    }
+  }
 
   // Escape schließt — erwartetes Verhalten für ein Fenster dieser Art.
   useEffect(() => {
@@ -68,7 +118,9 @@ export function ProjektDialog(props: Props) {
   return (
     <div className="dialog-hintergrund" onClick={onSchliessen}>
       <div
-        className="dialog"
+        ref={dialogRef}
+        className="dialog projekt-dialog"
+        onKeyDown={halteFokusImDialog}
         role="dialog"
         aria-modal="true"
         aria-label="Projekte"
@@ -86,58 +138,104 @@ export function ProjektDialog(props: Props) {
           </button>
         </div>
 
-        <div className="dialog-aktionen">
-          <button className="btn-secondary" onClick={onNeu}>
-            Neues Projekt
-          </button>
-          <button className="btn-secondary" onClick={onDuplizieren}>
-            Kopie anlegen
-          </button>
-          <button className="btn-secondary" onClick={onExportieren}>
-            Als Datei sichern
-          </button>
-          <button className="btn-primary" onClick={onAlleSichern}>
-            Alle Projekte sichern
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => dateiRef.current?.click()}
-          >
-            Datei öffnen
-          </button>
-          <input
-            ref={dateiRef}
-            type="file"
-            accept={`${DATEIENDUNG},application/json`}
-            hidden
-            onChange={(e) => {
-              const datei = e.target.files?.[0];
-              // Zurücksetzen, damit dieselbe Datei erneut gewählt werden kann.
-              e.target.value = "";
-              if (datei) onImportieren(datei);
-            }}
-          />
-          <button
-            className="btn-secondary"
-            onClick={() => sammlungRef.current?.click()}
-          >
-            Sicherung wiederherstellen
-          </button>
-          <input
-            ref={sammlungRef}
-            type="file"
-            accept={`${SAMMLUNG_DATEIENDUNG},application/json`}
-            hidden
-            onChange={(e) => {
-              const datei = e.target.files?.[0];
-              e.target.value = "";
-              if (datei) onSammlungImportieren(datei);
-            }}
-          />
+        <div className="projekt-reiter" role="tablist" aria-label="Projektansicht">
+          {["Meine Projekte", "Beispiele"].map((titel, index) => (
+            <button
+              key={titel}
+              ref={(element) => { reiterRefs.current[index] = element; }}
+              id={`projekte-reiter-${index}`}
+              role="tab"
+              aria-selected={reiter === index}
+              aria-controls={`projekte-inhalt-${index}`}
+              tabIndex={reiter === index ? 0 : -1}
+              onClick={() => { setReiter(index); setLoeschKandidat(null); }}
+              onKeyDown={(event) => wechsleReiter(event, index)}
+            >
+              {titel}
+            </button>
+          ))}
         </div>
 
-        <section className="beispiele" aria-labelledby="beispiele-titel">
-          <h3 id="beispiele-titel">Beispiele zum Ausprobieren</h3>
+        <section id="projekte-inhalt-0" role="tabpanel" aria-labelledby="projekte-reiter-0" hidden={reiter !== 0}>
+          <div className="dialog-aktionen">
+            <button className="btn-primary" onClick={onNeu}>Neues Projekt</button>
+            <button className="btn-secondary" onClick={() => dateiRef.current?.click()}>Datei öffnen</button>
+          </div>
+          {eintraege.length === 0 ? (
+            <p className="dialog-leer">Noch keine gespeicherten Projekte.</p>
+          ) : (
+            <ul className="projektliste">
+              {eintraege.map((eintrag) => (
+                <li
+                  key={eintrag.id}
+                  className={eintrag.id === aktuelleId ? "ist-offen" : undefined}
+                >
+                  <button
+                    className="projekt-oeffnen"
+                    onClick={() => onOeffnen(eintrag.id)}
+                    disabled={eintrag.id === aktuelleId}
+                  >
+                    <span className="projekt-name">{eintrag.name}</span>
+                    <span className="projekt-zeit">
+                      {eintrag.id === aktuelleId
+                        ? "gerade geöffnet"
+                        : zeitpunkt(eintrag.geaendertAm)}
+                    </span>
+                  </button>
+                  {loeschKandidat === eintrag.id ? (
+                    <span className="loesch-frage">
+                      Wirklich weg?
+                      <button
+                        className="text-btn text-btn-warnung"
+                        onClick={() => {
+                          onLoeschen(eintrag.id);
+                          setLoeschKandidat(null);
+                        }}
+                      >
+                        Ja, löschen
+                      </button>
+                      <button
+                        className="text-btn"
+                        onClick={() => setLoeschKandidat(null)}
+                      >
+                        Abbrechen
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      className="text-btn"
+                      onClick={() => setLoeschKandidat(eintrag.id)}
+                      aria-label={`Projekt „${eintrag.name}“ löschen`}
+                    >
+                      Löschen
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {aktuellesProjekt && (
+            <section className="projekt-werkzeuge" aria-labelledby="aktuelles-projekt-titel">
+              <h3 id="aktuelles-projekt-titel">Geöffnetes Projekt: {aktuellesProjekt.name}</h3>
+              <div className="dialog-aktionen">
+                <button className="btn-secondary" onClick={onDuplizieren}>Kopie anlegen</button>
+                <button className="btn-secondary" onClick={onExportieren}>Als Datei sichern</button>
+              </div>
+            </section>
+          )}
+
+          <details className="projekt-sicherung">
+            <summary>Projektsammlung sichern und wiederherstellen</summary>
+            <p>Sichere alle Projekte in einer Datei, um sie aufzubewahren oder auf einem anderen Gerät zu öffnen.</p>
+            <div className="dialog-aktionen">
+              <button className="btn-secondary" onClick={onAlleSichern} disabled={eintraege.length === 0}>Alle Projekte sichern</button>
+              <button className="btn-secondary" onClick={() => sammlungRef.current?.click()}>Sicherung wiederherstellen</button>
+            </div>
+          </details>
+        </section>
+
+        <section className="beispiele" id="projekte-inhalt-1" role="tabpanel" aria-labelledby="projekte-reiter-1" hidden={reiter !== 1}>
           <p>
             Jedes Beispiel wird als neues Projekt angelegt. Dein offenes
             Projekt bleibt unverändert.
@@ -154,70 +252,38 @@ export function ProjektDialog(props: Props) {
                   className="btn-secondary"
                   onClick={() => onBeispielOeffnen(beispiel)}
                 >
-                  Öffnen
+                  Als Projekt öffnen
                 </button>
               </li>
             ))}
           </ul>
         </section>
 
-        {eintraege.length === 0 ? (
-          <p className="dialog-leer">Noch keine gespeicherten Projekte.</p>
-        ) : (
-          <ul className="projektliste">
-            {eintraege.map((eintrag) => (
-              <li
-                key={eintrag.id}
-                className={eintrag.id === aktuelleId ? "ist-offen" : undefined}
-              >
-                <button
-                  className="projekt-oeffnen"
-                  onClick={() => onOeffnen(eintrag.id)}
-                  disabled={eintrag.id === aktuelleId}
-                >
-                  <span className="projekt-name">{eintrag.name}</span>
-                  <span className="projekt-zeit">
-                    {eintrag.id === aktuelleId
-                      ? "gerade geöffnet"
-                      : zeitpunkt(eintrag.geaendertAm)}
-                  </span>
-                </button>
-                {loeschKandidat === eintrag.id ? (
-                  <span className="loesch-frage">
-                    Wirklich weg?
-                    <button
-                      className="text-btn text-btn-warnung"
-                      onClick={() => {
-                        onLoeschen(eintrag.id);
-                        setLoeschKandidat(null);
-                      }}
-                    >
-                      Ja, löschen
-                    </button>
-                    <button
-                      className="text-btn"
-                      onClick={() => setLoeschKandidat(null)}
-                    >
-                      Abbrechen
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    className="text-btn"
-                    onClick={() => setLoeschKandidat(eintrag.id)}
-                    aria-label={`Projekt „${eintrag.name}“ löschen`}
-                  >
-                    Löschen
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <input
+          ref={dateiRef}
+          type="file"
+          accept={`${DATEIENDUNG},application/json`}
+          hidden
+          onChange={(e) => {
+            const datei = e.target.files?.[0];
+            e.target.value = "";
+            if (datei) onImportieren(datei);
+          }}
+        />
+        <input
+          ref={sammlungRef}
+          type="file"
+          accept={`${SAMMLUNG_DATEIENDUNG},application/json`}
+          hidden
+          onChange={(e) => {
+            const datei = e.target.files?.[0];
+            e.target.value = "";
+            if (datei) onSammlungImportieren(datei);
+          }}
+        />
 
         <p className="dialog-fussnote">
           Alle Projekte liegen nur in diesem Browser — kein Konto, keine Cloud.
-          „Alle Projekte sichern“ erzeugt eine Datei für Umzug oder Notfall.
         </p>
       </div>
     </div>

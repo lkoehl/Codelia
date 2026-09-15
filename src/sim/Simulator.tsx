@@ -154,7 +154,7 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
             </button>
           ) : (
             <button className="btn-primary btn-klein" onClick={starten} disabled={leer}>
-              <PlayIcon className="btn-icon" /> Start
+              <PlayIcon className="btn-icon" /> Ausprobieren
             </button>
           )}
         </div>

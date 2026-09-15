@@ -46,6 +46,8 @@ body {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 0.55rem;
   align-items: center;
   gap: clamp(0.75rem, 3vw, 2rem);
   padding: 0.55rem clamp(0.75rem, 2.5vw, 1.5rem);
@@ -100,10 +102,24 @@ body {
 }
 
 .topbar-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.topbar-history {
+  display: flex;
+  gap: 0.35rem;
+  margin-right: 0.35rem;
+}
+
+.download-format {
+  margin-left: 0.4rem;
+  font-size: 0.75em;
+  font-weight: 400;
 }
 
 .icon-btn {
@@ -157,6 +173,7 @@ body {
 /* ---------- Hauptbereich ---------- */
 
 .main {
+  isolation: isolate;
   flex: 1;
   display: flex;
   min-height: 0;
@@ -762,6 +779,74 @@ body {
   margin-bottom: 1rem;
 }
 
+.projekt-dialog [hidden] {
+  display: none;
+}
+
+.projekt-reiter {
+  display: flex;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.projekt-reiter button {
+  padding: 0.65rem 0.1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.projekt-reiter button:hover {
+  color: var(--accent-ink);
+}
+
+.projekt-reiter button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.projekt-dialog :focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.projekt-werkzeuge,
+.projekt-sicherung {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.projekt-werkzeuge h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.projekt-werkzeuge .dialog-aktionen,
+.projekt-sicherung .dialog-aktionen {
+  margin-bottom: 0;
+}
+
+.projekt-sicherung summary {
+  padding: 0.3rem 0;
+  color: var(--accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projekt-sicherung p {
+  margin: 0.6rem 0 0.8rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
 .info-dialog {
   width: min(42rem, 100%);
 }
@@ -817,19 +902,6 @@ body {
   color: var(--ink-soft);
 }
 
-.beispiele {
-  margin: 0 0 1rem;
-  padding: 0.9rem;
-  border: 1px solid color-mix(in oklab, var(--accent) 28%, var(--line));
-  border-radius: 10px;
-  background: color-mix(in oklab, var(--accent) 4%, var(--paper));
-}
-
-.beispiele h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
 .beispiele > p {
   margin: 0.3rem 0 0.7rem;
   color: var(--ink-soft);
@@ -851,11 +923,12 @@ body {
   gap: 0.7rem;
   padding: 0.6rem;
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--paper);
+  flex-wrap: wrap;
 }
 
 .beispielliste li > div {
-  flex: 1;
+  flex: 1 1 15rem;
   min-width: 0;
 }
 

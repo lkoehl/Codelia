@@ -36,7 +36,7 @@ Versionen und dem Veröffentlichungsablauf stehen in
 [CHANGELOG.md](CHANGELOG.md) und [docs/release.md](docs/release.md).
 
 Ausprobieren ohne Board: Der Simulator zeigt einen nachgebauten Calliope mini 3.
-Ein Klick auf **Start** lässt das Programm dort laufen — LED-Matrix, bunte LEDs,
+Ein Klick auf **Ausprobieren** lässt das Programm dort laufen — LED-Matrix, bunte LEDs,
 Tasten, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
 zweites Programm in JavaScript (`src/sim/`). Ändert man etwas, während es läuft,
 startet der Simulator von allein neu.

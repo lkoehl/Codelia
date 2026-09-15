@@ -997,24 +997,44 @@ export default function App() {
           Projekte
         </button>
         <div className="topbar-actions">
-          <button
-            className="icon-btn"
-            title="Rückgängig"
-            aria-label="Rückgängig"
-            onClick={() => workspaceRef.current?.undo(false)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 0 12h-3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                transform="translate(0 -2)"
-              />
-            </svg>
-          </button>
+          <div className="topbar-history" role="group" aria-label="Bearbeitung">
+            <button
+              className="icon-btn"
+              title="Rückgängig"
+              aria-label="Rückgängig"
+              onClick={() => workspaceRef.current?.undo(false)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 0 12h-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  transform="translate(0 -2)"
+                />
+              </svg>
+            </button>
+            <button
+              className="icon-btn"
+              title="Wiederholen"
+              aria-label="Wiederholen"
+              onClick={() => workspaceRef.current?.undo(true)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M15 7l5 5-5 5M20 12h-9a6 6 0 0 0 0 12h3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  transform="translate(0 -2)"
+                />
+              </svg>
+            </button>
+          </div>
           <button
             className="icon-btn sidebar-toggle"
             title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
@@ -1031,24 +1051,6 @@ export default function App() {
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button
-            className="icon-btn"
-            title="Wiederholen"
-            aria-label="Wiederholen"
-            onClick={() => workspaceRef.current?.undo(true)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M15 7l5 5-5 5M20 12h-9a6 6 0 0 0 0 12h3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                transform="translate(0 -2)"
               />
             </svg>
           </button>
@@ -1089,8 +1091,9 @@ export default function App() {
                 : "btn-primary"
             }
             onClick={handleDownload}
+            title="Programm als .hex-Datei für den Calliope mini herunterladen"
           >
-            Als .hex laden
+            Programm herunterladen <span className="download-format">.hex</span>
           </button>
           <button
             className="icon-btn"
@@ -1177,7 +1180,7 @@ export default function App() {
                   </li>
                 </ol>
                 <p className="help-alt">
-                  Geht auch ohne Verbinden: <strong>„Als .hex laden“</strong>{" "}
+                  Geht auch ohne Verbinden: <strong>„Programm herunterladen“</strong>{" "}
                   und die Datei auf das Laufwerk <strong>„MINI“</strong>{" "}
                   kopieren.
                 </p>
@@ -1186,7 +1189,7 @@ export default function App() {
               <>
                 <ol>
                   <li>
-                    Auf <strong>„Als .hex laden“</strong> tippen — die Datei
+                    Auf <strong>„Programm herunterladen“</strong> tippen — die Datei
                     wird gespeichert.
                   </li>
                   <li>
