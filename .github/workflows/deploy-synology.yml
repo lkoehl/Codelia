@@ -40,9 +40,12 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install and build
+      - name: Install, check and build
         run: |
           npm ci
+          npm run check:blocks
+          npm run check:hex
+          npm run check:regressions
           npm run build
 
       - name: Connect securely through Tailscale
@@ -89,9 +92,10 @@ jobs:
           # assets/ verfügbar sind: Sonst führt schon ein sehr kurzer, oder ein
           # abgebrochener, Transfer zu einer weißen Seite mit 404-Antworten.
           #
-          # 1. Zuerst den gesamten Asset-Ordner bereitstellen. --delete-after
-          #    entfernt nicht mehr benötigte, alte Hash-Dateien erst danach.
-          rclone sync dist/assets NAS:web/codelia/current/assets --delete-after
+          # 1. Neue Assets ergänzen. Alte Dateien bleiben für bereits offene
+          #    Seiten und deren verzögert geladene Firmware weiterhin verfügbar.
+          #    Eine spätere Bereinigung erfolgt getrennt vom Veröffentlichen.
+          rclone copy dist/assets NAS:web/codelia/current/assets
 
           # 2. Danach PWA-Dateien, Icons und Manifest aktualisieren. Synologys
           #    WebDAV liefert keine verlässliche Änderungszeit für alle Dateien.
@@ -111,5 +115,5 @@ jobs:
 
           # Der Workflow ist nur erfolgreich, wenn jede Datei des lokalen Builds
           # am Ziel auch inhaltlich übereinstimmt. Alte, unreferenzierte Dateien
-          # sind harmlos und werden ausschließlich im Asset-Schritt oben bereinigt.
+          # bleiben für vorherige Releases erreichbar.
           rclone check dist NAS:web/codelia/current --one-way --download

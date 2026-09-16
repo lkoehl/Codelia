@@ -25,19 +25,19 @@ import {
 } from "./machine";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { fehlertext, fuehreAus } from "./runner";
+import type { SimulatorEingaben } from "./inputs";
 
 interface Props {
   /** Das erzeugte JavaScript; null, wenn der Generator gerade scheitert. */
   code: string | null;
   /** Hat das Programm überhaupt Blöcke am Startblock? */
   leer: boolean;
-  /** Das aufgesteckte ServoBoard wird nur gezeigt, wenn es installiert ist. */
-  servoBoardAktiv: boolean;
+  eingaben: SimulatorEingaben;
 }
 
 type Lage = { x: number; y: number };
 
-export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }: Props) {
+export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props) {
   const funknetz = useMemo(() => new Funknetz(), []);
   const maschine = useMemo(() => new Maschine(funknetz), [funknetz]);
   const maschinenVersion = useSyncExternalStore(
@@ -111,6 +111,21 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
     if (feld) feld.scrollTop = feld.scrollHeight;
   }, [protokoll]);
 
+  // Entfernte Sensoren dürfen keine unsichtbare Anschlussauswahl hinterlassen.
+  const hatScd40 = eingaben.co2 || eingaben.scdTemperatur || eingaben.luftfeuchte;
+  useEffect(() => {
+    if (!hatScd40 && maschine.groveA0) maschine.anschlussSetzen("a0", null);
+    if ((maschine.groveA1 === "bodenfeuchte" && !eingaben.bodenfeuchte) ||
+        (maschine.groveA1 === "ultraschall" && !eingaben.ultraschall)) {
+      maschine.anschlussSetzen("a1", null);
+    }
+  }, [hatScd40, eingaben.bodenfeuchte, eingaben.ultraschall, maschine]);
+
+  function lageTesten(z: number) {
+    setLage({ x: 0, y: 0 });
+    maschine.lageSetzen(0, 0, z);
+  }
+
   function starten() {
     // Muss aus dem Klick heraus geschehen: Browser lassen Ton erst nach
     // einer Nutzeraktion zu.
@@ -127,6 +142,10 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
     maschine.lageSetzen(neu.x, neu.y, Math.round(Math.sqrt(rest)));
   }
 
+  const hatSensoren = eingaben.neigungX || eingaben.neigungY || eingaben.licht ||
+    eingaben.temperatur || eingaben.lautstaerke || eingaben.kompass || eingaben.pin ||
+    hatScd40 || eingaben.bodenfeuchte || eingaben.ultraschall;
+
   const status = maschine.laeuft
     ? "läuft"
     : fehler
@@ -140,14 +159,14 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
       <div className="panel-head">
         <h2>Simulator</h2>
         <div className="sim-kopf-knoepfe">
-          <button
+          {eingaben.ton && <button
             className="icon-btn icon-btn-klein"
             onClick={() => setStumm((s) => !s)}
             title={stumm ? "Ton einschalten" : "Ton ausschalten"}
             aria-label={stumm ? "Ton einschalten" : "Ton ausschalten"}
           >
             {stumm ? <TonAusIcon /> : <TonAnIcon />}
-          </button>
+          </button>}
           {maschine.laeuft ? (
             <button className="btn-secondary btn-klein" onClick={() => setLauf(0)}>
               <StoppIcon className="btn-icon" /> Stopp
@@ -160,7 +179,7 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
         </div>
       </div>
 
-      <Board m={maschine} version={maschinenVersion} servoBoardAktiv={servoBoardAktiv} />
+      <Board m={maschine} version={maschinenVersion} servoBoardAktiv={eingaben.servoBoard} />
 
       <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
         {fehler ??
@@ -176,31 +195,34 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
               : `${status}. Tasten, Ringpads und der Schriftzug auf dem Bild sind anklickbar.`)}
       </p>
 
-      <div className="sim-knopfreihe">
-        <button className="btn-secondary btn-klein" onClick={() => maschine.schuetteln()}>
-          Schütteln
-        </button>
-      </div>
+      {(eingaben.schuetteln || eingaben.umdrehen || eingaben.freierFall) && (
+        <div className="sim-knopfreihe">
+          {eingaben.schuetteln && <button className="btn-secondary btn-klein" onClick={() => maschine.schuetteln()}>Schütteln</button>}
+          {eingaben.umdrehen && <button className="btn-secondary btn-klein" onClick={() => lageTesten(maschine.beschleunigung.z < 0 ? 1024 : -1024)}>Umdrehen</button>}
+          {eingaben.freierFall && <button className="btn-secondary btn-klein" onClick={() => lageTesten(0)}>Freien Fall testen</button>}
+        </div>
+      )}
 
-      <div className="sim-regler">
+      {hatSensoren && <div className="sim-regler">
         <h3 className="sim-regler-ueberschrift">Sensoren einstellen</h3>
-        <Regler
+        {eingaben.neigungX && <Regler
           name="Neigen links ↔ rechts"
           wert={lage.x}
           min={-1024}
           max={1024}
           anzeige={`${lage.x}`}
           onChange={(w) => lageAendern("x", w)}
-        />
-        <Regler
+        />}
+        {eingaben.neigungY && <Regler
           name="Neigen vor ↔ zurück"
           wert={lage.y}
           min={-1024}
           max={1024}
           anzeige={`${lage.y}`}
           onChange={(w) => lageAendern("y", w)}
-        />
-        <Regler
+        />}
+        {eingaben.licht && <>
+          <Regler
           name="Umgebungslicht (%)"
           wert={maschine.licht}
           min={0}
@@ -208,121 +230,97 @@ export const Simulator = memo(function Simulator({ code, leer, servoBoardAktiv }
           anzeige={`${Math.round(maschine.licht)} %`}
           onChange={(w) => maschine.reglerSetzen("licht", w)}
         />
-        <p className="sim-licht-hinweis">
-          Leuchtende Matrixpunkte dämpfen die gemessene Lichtstärke – wie beim echten Board.
-        </p>
-        <Regler
+          <p className="sim-licht-hinweis">Leuchtende Matrixpunkte dämpfen die gemessene Lichtstärke – wie beim echten Board.</p>
+        </>}
+        {eingaben.temperatur && <Regler
           name="Temperatur am Chip"
           wert={maschine.temperaturWert}
           min={-10}
           max={60}
           anzeige={`${Math.round(maschine.temperaturWert)} °C`}
           onChange={(w) => maschine.reglerSetzen("temperaturWert", w)}
-        />
-        <Regler
+        />}
+        {eingaben.lautstaerke && <Regler
           name="Lautstärke (%)"
           wert={maschine.lautstaerke}
           min={0}
           max={100}
           anzeige={`${Math.round(maschine.lautstaerke)} %`}
           onChange={(w) => maschine.reglerSetzen("lautstaerke", w)}
-        />
-        <Regler
+        />}
+        {eingaben.kompass && <Regler
           name="Kompassrichtung"
           wert={maschine.kompassWert}
           min={0}
           max={359}
           anzeige={`${Math.round(maschine.kompassWert)}°`}
           onChange={(w) => maschine.reglerSetzen("kompassWert", w)}
-        />
-        <Regler
+        />}
+        {eingaben.pin && <Regler
           name="Pin-Eingang (analog)"
           wert={maschine.pinEingang}
           min={0}
           max={1023}
           anzeige={`${Math.round(maschine.pinEingang)}`}
           onChange={(w) => maschine.reglerSetzen("pinEingang", w)}
-        />
-        <fieldset className="sim-grove">
+        />}
+        {(hatScd40 || eingaben.bodenfeuchte || eingaben.ultraschall) && <fieldset className="sim-grove">
           <legend>Angesteckte Grove-Sensoren</legend>
-          <SensorAnschluss
-            name="A0"
-            value={maschine.groveA0 ?? ""}
-            onChange={(wert) =>
-              maschine.anschlussSetzen("a0", (wert || null) as GroveA0Sensor)
-            }
-            optionen={[["SCD40 (CO₂, Temperatur, Luftfeuchte)", "scd40"]]}
-          />
-          <SensorAnschluss
-            name="A1"
-            value={maschine.groveA1 ?? ""}
-            onChange={(wert) =>
-              maschine.anschlussSetzen("a1", (wert || null) as GroveA1Sensor)
-            }
-            optionen={[
-              ["Bodenfeuchtesensor", "bodenfeuchte"],
-              ["Ultraschallsensor", "ultraschall"],
-            ]}
-          />
-          <p className="sim-grove-hinweis">
-            A0 und A1 sind verschieden: Der SCD40 funktioniert nur links;
-            rechts kann Bodenfeuchte oder Ultraschall stecken.
-          </p>
-        </fieldset>
-        <FunkTestpartner funknetz={funknetz} />
-        {maschine.groveA0 === "scd40" && (
-          <>
-            <Regler
-              name="SCD40 · CO₂"
-              wert={maschine.scd40Co2}
-              min={400}
-              max={3000}
-              anzeige={`${Math.round(maschine.scd40Co2)} ppm`}
-              onChange={(w) => maschine.reglerSetzen("scd40Co2", w)}
-            />
-            <Regler
-              name="SCD40 · Temperatur"
-              wert={maschine.scd40Temperatur}
-              min={-10}
-              max={60}
-              anzeige={`${maschine.scd40Temperatur.toFixed(1)} °C`}
-              onChange={(w) => maschine.reglerSetzen("scd40Temperatur", w)}
-            />
-            <Regler
-              name="SCD40 · Luftfeuchtigkeit"
-              wert={maschine.scd40Luftfeuchtigkeit}
-              min={0}
-              max={100}
-              anzeige={`${maschine.scd40Luftfeuchtigkeit.toFixed(1)} %`}
-              onChange={(w) => maschine.reglerSetzen("scd40Luftfeuchtigkeit", w)}
-            />
-          </>
-        )}
-        {maschine.groveA1 === "bodenfeuchte" && (
-          <Regler
-            name="Bodenfeuchte · analog"
-            wert={maschine.bodenfeuchteWert}
-            min={0}
-            max={1023}
-            anzeige={`${Math.round(maschine.bodenfeuchteWert)}`}
-            onChange={(w) => maschine.reglerSetzen("bodenfeuchteWert", w)}
-          />
-        )}
-        {maschine.groveA1 === "ultraschall" && (
-          <Regler
-            name="Ultraschall · Abstand"
-            wert={maschine.ultraschallAbstandWert}
-            min={2}
-            max={350}
-            anzeige={`${Math.round(maschine.ultraschallAbstandWert)} cm`}
-            onChange={(w) => maschine.reglerSetzen("ultraschallAbstandWert", w)}
-          />
-        )}
-        <p className="sim-hinweis">
-          Die Geste ergibt sich aus der Neigung: stark nach links gekippt
-          heißt „nach links gekippt“.
-        </p>
-      </div>
+          {hatScd40 && <SensorAnschluss
+          name="A0"
+          value={maschine.groveA0 ?? ""}
+          onChange={(wert) => maschine.anschlussSetzen("a0", (wert || null) as GroveA0Sensor)}
+          optionen={[["SCD40 (CO₂, Temperatur, Luftfeuchte)", "scd40"]]}
+        />}
+          {(eingaben.bodenfeuchte || eingaben.ultraschall) && <SensorAnschluss name="A1" value={maschine.groveA1 ?? ""} onChange={(wert) => maschine.anschlussSetzen("a1", (wert || null) as GroveA1Sensor)} optionen={[
+            ...(eingaben.bodenfeuchte ? [["Bodenfeuchtesensor", "bodenfeuchte"] as [string, string]] : []),
+            ...(eingaben.ultraschall ? [["Ultraschallsensor", "ultraschall"] as [string, string]] : []),
+          ]} />}
+        </fieldset>}
+        {maschine.groveA0 === "scd40" && <>
+          {eingaben.co2 && <Regler
+          name="SCD40 · CO₂"
+          wert={maschine.scd40Co2}
+          min={400}
+          max={3000}
+          anzeige={`${Math.round(maschine.scd40Co2)} ppm`}
+          onChange={(w) => maschine.reglerSetzen("scd40Co2", w)}
+        />}
+          {eingaben.scdTemperatur && <Regler
+          name="SCD40 · Temperatur"
+          wert={maschine.scd40Temperatur}
+          min={-10}
+          max={60}
+          anzeige={`${maschine.scd40Temperatur.toFixed(1)} °C`}
+          onChange={(w) => maschine.reglerSetzen("scd40Temperatur", w)}
+        />}
+          {eingaben.luftfeuchte && <Regler
+          name="SCD40 · Luftfeuchtigkeit"
+          wert={maschine.scd40Luftfeuchtigkeit}
+          min={0}
+          max={100}
+          anzeige={`${Math.round(maschine.scd40Luftfeuchtigkeit)} %`}
+          onChange={(w) => maschine.reglerSetzen("scd40Luftfeuchtigkeit", w)}
+        />}
+        </>}
+        {eingaben.bodenfeuchte && maschine.groveA1 === "bodenfeuchte" && <Regler
+          name="Bodenfeuchte · analog"
+          wert={maschine.bodenfeuchteWert}
+          min={0}
+          max={1023}
+          anzeige={`${Math.round(maschine.bodenfeuchteWert)}`}
+          onChange={(w) => maschine.reglerSetzen("bodenfeuchteWert", w)}
+        />}
+        {eingaben.ultraschall && maschine.groveA1 === "ultraschall" && <Regler
+          name="Ultraschall · Abstand"
+          wert={maschine.ultraschallAbstandWert}
+          min={2}
+          max={350}
+          anzeige={`${Math.round(maschine.ultraschallAbstandWert)} cm`}
+          onChange={(w) => maschine.reglerSetzen("ultraschallAbstandWert", w)}
+        />}
+      </div>}
+      {eingaben.funk && <FunkTestpartner funknetz={funknetz} />}
 
       {protokoll.length > 0 && (
         <pre className="serial-out sim-protokoll" ref={protokollRef}>

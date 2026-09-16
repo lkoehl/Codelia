@@ -4,12 +4,13 @@
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
 import { STANDARD_MUSTER } from "./matrix";
 import "./startPlus";
+import { BLOCK_FARBEN } from "./palette";
 
-const COLOR_AKTION = "#E9AE00";
-const COLOR_SENSOREN = "#8EA600";
-const COLOR_KONTROLLE = "#D94645";
-const COLOR_FARBEN = "#F2C500";
-const COLOR_BILDER = "#D600D7";
+const COLOR_AKTION = BLOCK_FARBEN.aktion;
+const COLOR_SENSOREN = BLOCK_FARBEN.sensoren;
+const COLOR_KONTROLLE = BLOCK_FARBEN.kontrolle;
+const COLOR_FARBEN = BLOCK_FARBEN.leds;
+const COLOR_BILDER = BLOCK_FARBEN.aktion;
 
 // Die Beschriftungen entsprechen direkt dem Aufdruck auf dem ServoBoard.
 // Damit muss niemand eine willkürliche Portnummer zur richtigen Buchse

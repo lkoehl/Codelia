@@ -2,6 +2,7 @@
 // Helles Korallen-Papier für die Arbeitsfläche. Die Blöcke behalten bewusst
 // ihre eigene, kräftige Palette.
 import * as Blockly from "blockly";
+import { BLOCK_FARBEN } from "./palette";
 
 const BASIS_FLAECHEN = {
   // Der Flyout bleibt lesbar, lässt aber die Arbeitsfläche darunter als
@@ -41,14 +42,14 @@ export function codeliaTheme() {
     base: Blockly.Themes.Zelos,
     blockStyles: {
       // Blockly-Standardblöcke übernehmen ebenfalls die Kategorie-Farben.
-      logic_blocks: blockStil("#32B5C5"),
-      loop_blocks: blockStil("#D94645"),
-      math_blocks: blockStil("#0876AD"),
-      text_blocks: blockStil("#B8C91B"),
-      list_blocks: blockStil("#745AC6"),
-      colour_blocks: blockStil("#F2C500"),
-      variable_blocks: blockStil("#9186B9"),
-      variable_dynamic_blocks: blockStil("#9186B9"),
+      logic_blocks: blockStil(BLOCK_FARBEN.logik),
+      loop_blocks: blockStil(BLOCK_FARBEN.kontrolle),
+      math_blocks: blockStil(BLOCK_FARBEN.mathematik),
+      text_blocks: blockStil(BLOCK_FARBEN.text),
+      list_blocks: blockStil(BLOCK_FARBEN.listen),
+      colour_blocks: blockStil(BLOCK_FARBEN.leds),
+      variable_blocks: blockStil(BLOCK_FARBEN.variablen),
+      variable_dynamic_blocks: blockStil(BLOCK_FARBEN.variablen),
     },
     componentStyles: {
       workspaceBackgroundColour: FLAECHEN.workspace,

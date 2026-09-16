@@ -1,16 +1,17 @@
 import type * as Blockly from "blockly";
+import { BLOCK_FARBEN } from "./palette";
 
 // Die Reihenfolge und Grundfarben folgen der vertrauten MakeCode-Palette.
 // Jede Kategorie bündelt auch die Codelia-spezifischen Blöcke, damit man
 // nicht zwischen technischen Unterkategorien hin- und hersuchen muss.
-const COLOR_AKTION = "#E9AE00";
-const COLOR_SENSOREN = "#8EA600";
-const COLOR_KONTROLLE = "#D94645";
-const COLOR_LOGIK = "#32B5C5";
-const COLOR_MATHEMATIK = "#0876AD";
-const COLOR_TEXT = "#B8C91B";
-const COLOR_LEDS = "#D600D7";
-const COLOR_VARIABLEN = "#9186B9";
+const COLOR_AKTION = BLOCK_FARBEN.aktion;
+const COLOR_SENSOREN = BLOCK_FARBEN.sensoren;
+const COLOR_KONTROLLE = BLOCK_FARBEN.kontrolle;
+const COLOR_LOGIK = BLOCK_FARBEN.logik;
+const COLOR_MATHEMATIK = BLOCK_FARBEN.mathematik;
+const COLOR_TEXT = BLOCK_FARBEN.text;
+const COLOR_LEDS = BLOCK_FARBEN.leds;
+const COLOR_VARIABLEN = BLOCK_FARBEN.variablen;
 
 export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2" | "servoboard";
 export type ZusatzbereichId = "listen" | "funk" | "ton" | "pins";

@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import * as Blockly from 'blockly';
+import * as fieldColourNS from '@blockly/field-colour';
+import { blockDefinitions } from '../src/blocks/definitions.ts';
+import { defaultProgram } from '../src/project/defaultProgram.ts';
+import { beispielprogramme } from '../src/project/examples.ts';
+import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
+import { FORMAT_VERSION, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
+import { loescheMitWechsel } from '../src/project/actions.ts';
+import { pruefeArbeitsraum, ladeArbeitsraumSicher } from '../src/project/workspace.ts';
+import { simulatorEingaben } from '../src/sim/inputs.ts';
+import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
+import { generatePython } from '../src/blocks/generator.ts';
+import { generateSimJs } from '../src/sim/generator.ts';
+import { Maschine, SimFehler } from '../src/sim/machine.ts';
+import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
+
+(fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
+Blockly.defineBlocksWithJsonArray(blockDefinitions);
+let bestanden = 0;
+async function pruefung(name, fn) {
+  await fn();
+  bestanden++;
+  console.log(`✓ ${name}`);
+}
+function arbeitsraum(programm = defaultProgram) {
+  const ws = new Blockly.Workspace();
+  Blockly.serialization.workspaces.load(programm, ws);
+  return ws;
+}
+function projekt(id, workspace = defaultProgram, extra = {}) {
+  return { id, name: id, formatVersion: FORMAT_VERSION, workspace, geaendertAm: '2026-09-15T12:00:00Z', ...extra };
+}
+function datei(wert) { return new File([JSON.stringify(wert)], 'test.codelia.json', {type:'application/json'}); }
+class Speicher {
+  werte = new Map();
+  limit = Infinity;
+  blockiert = false;
+  get length() { return this.werte.size; }
+  key(i) { return [...this.werte.keys()][i] ?? null; }
+  getItem(key) { if (this.blockiert) throw new Error('blocked'); return this.werte.get(key) ?? null; }
+  setItem(key, value) {
+    if (this.blockiert || (!this.werte.has(key) && this.werte.size >= this.limit)) throw new Error('quota');
+    this.werte.set(key, value);
+  }
+  removeItem(key) { this.werte.delete(key); }
+}
+let speicher;
+function neuerSpeicher() { speicher = new Speicher(); globalThis.localStorage = speicher; }
+
+await pruefung('Alle bestehenden Vorlagen lassen sich vorab validieren', () => {
+  for (const p of [defaultProgram, ...beispielprogramme.map(b => b.workspace)]) assert.ok(pruefeArbeitsraum(p));
+});
+await pruefung('Unbekannte Blöcke und kaputte Dateien lassen das offene Programm unberührt', async () => {
+  const ws = arbeitsraum();
+  const vorher = Blockly.serialization.workspaces.save(ws);
+  for (const workspace of [null, [], {blocks:{blocks:[{type:'unbekannt'}]}}, {blocks:[]}, {blocks:{blocks:[{type:'codelia_on_start'}, {type:'codelia_on_start'}]}}]) {
+    await assert.rejects(importiereProjekt(datei(projekt('kaputt', workspace))));
+    assert.deepEqual(Blockly.serialization.workspaces.save(ws), vorher);
+  }
+  ws.dispose();
+});
+await pruefung('Fehler beim Laden stellen den vorherigen Workspace wieder her', () => {
+  const ws = arbeitsraum();
+  const vorher = Blockly.serialization.workspaces.save(ws);
+  assert.throws(() => ladeArbeitsraumSicher(ws, {blocks:{languageVersion:0,blocks:[{type:'unknown'}]}}));
+  assert.deepEqual(Blockly.serialization.workspaces.save(ws), vorher);
+  ws.dispose();
+});
+await pruefung('Ungültige Eingaben und Dropdownwerte werden nicht still verworfen', async () => {
+  const fehlerhafteBloecke = [
+    {type:'codelia_display_number',inputs:{FALSCH:{block:{type:'math_number',fields:{NUM:4}}}}},
+    {type:'codelia_display_image',fields:{IMAGE:'KEIN_BILD'}},
+    {type:'codelia_display_number',fields:{NICHT_VORHANDEN:'Wert'}},
+    {type:'codelia_on_start',next:{block:{type:'math_number',fields:{NUM:4}}}},
+  ];
+  for (const block of fehlerhafteBloecke) {
+    await assert.rejects(importiereProjekt(datei(projekt('kaputt', {blocks:{blocks:[block]}}))));
+  }
+});
+await pruefung('Variable, Liste und überdeckter Schatten überstehen den Datei-Rundweg', async () => {
+  const ws = arbeitsraum();
+  const variable = ws.createVariable('Messwerte', 'Liste');
+  const setzer = ws.newBlock('variables_set');
+  setzer.setFieldValue(variable.getId(), 'VAR');
+  const liste = ws.newBlock('lists_create_with');
+  setzer.getInput('VALUE').connection.connect(liste.outputConnection);
+  const anzeige = ws.newBlock('codelia_display_number');
+  anzeige.getInput('NUM').connection.setShadowState({type:'math_number',fields:{NUM:0}});
+  const sensor = ws.newBlock('codelia_temperature');
+  anzeige.getInput('NUM').connection.connect(sensor.outputConnection);
+  const snapshot = Blockly.serialization.workspaces.save(ws);
+  const importiert = await importiereProjekt(datei(projekt('rundweg',snapshot)));
+  const zurueck = arbeitsraum(importiert.workspace);
+  assert.equal(zurueck.getAllBlocks(false).length, ws.getAllBlocks(false).length);
+  assert.equal(zurueck.getAllVariables()[0].name, 'Messwerte');
+  assert.equal(zurueck.getAllVariables()[0].type, 'Liste');
+  assert.ok(zurueck.getBlockById(anzeige.id).getInput('NUM').connection.getShadowState());
+  assert.deepEqual(Blockly.serialization.workspaces.save(ws),snapshot);
+  zurueck.dispose(); ws.dispose();
+});
+await pruefung('Projektformate 2 und 3 werden importiert; Version 4 behält Erweiterungen', async () => {
+  for (const version of [2,3,4]) {
+    const p = await importiereProjekt(datei(projekt('alt', defaultProgram, {formatVersion:version, erweiterungen:['co2'], zusatzbereiche:['funk']})));
+    assert.equal(p.formatVersion, 4);
+    assert.notEqual(p.id, 'alt');
+    assert.deepEqual(p.erweiterungen, ['co2']);
+    assert.deepEqual(p.zusatzbereiche, ['funk']);
+  }
+  await assert.rejects(importiereProjekt(datei(projekt('zukunft', defaultProgram, {formatVersion:99}))));
+});
+await pruefung('Alte Projekte rekonstruieren Funk- und Motor-Werkzeugkästen', async () => {
+  for (const [id, erwartung] of [['funk-sender','funk'], ['motor-m0-test','servoboard']]) {
+    const ws = beispielprogramme.find(b => b.id === id).workspace;
+    const p = await importiereProjekt(datei(projekt(id, ws, {formatVersion:3})));
+    assert.ok([...p.erweiterungen, ...p.zusatzbereiche].includes(erwartung));
+  }
+});
+await pruefung('Lokale Version-3-Projekte bleiben lesbar', () => {
+  neuerSpeicher();
+  speicher.setItem('codelia.projekt.alt', JSON.stringify(projekt('alt', defaultProgram, {formatVersion:3})));
+  assert.equal(ladeProjekt('alt').formatVersion, 4);
+  assert.equal(listeProjekte().length, 1);
+});
+await pruefung('Gescheiterte Altdatenmigration bewahrt das Original', () => {
+  neuerSpeicher();
+  const original = JSON.stringify(projekt('alt', defaultProgram, {formatVersion:2}));
+  speicher.setItem('codelia.project.current', original);
+  speicher.limit = 1;
+  oeffneStartprojekt();
+  assert.equal(speicher.getItem('codelia.project.current'), original);
+  speicher.limit = Infinity;
+  assert.ok(oeffneStartprojekt());
+  assert.equal(speicher.getItem('codelia.project.current'), null);
+});
+await pruefung('Löschen des geöffneten Projekts überlebt das Speichern beim Wechsel', () => {
+  neuerSpeicher();
+  speichereProjekt(projekt('offen'));
+  speichereProjekt(projekt('anderes'));
+  assert.equal(loescheMitWechsel('offen', 'offen', ziel => {
+    speichereProjekt(projekt('offen'));
+    assert.equal(ziel.id, 'anderes');
+    return true;
+  }), true);
+  assert.equal(ladeProjekt('offen'), null);
+  assert.equal(listeProjekte().length, 1);
+});
+await pruefung('Abgebrochener Projektwechsel verhindert die Löschung', () => {
+  neuerSpeicher(); speichereProjekt(projekt('offen'));
+  assert.equal(loescheMitWechsel('offen', 'offen', () => false), false);
+  assert.ok(ladeProjekt('offen'));
+});
+await pruefung('Letztes Projekt wird erst nach erfolgreichem Ersatz gelöscht', () => {
+  neuerSpeicher(); speichereProjekt(projekt('letztes'));
+  loescheMitWechsel('letztes', 'letztes', ziel => { speichereProjekt(projekt(ziel.id, ziel.workspace)); return true; });
+  assert.equal(ladeProjekt('letztes'), null);
+  assert.equal(listeProjekte().length, 1);
+});
+await pruefung('Sammlungsimport ist bei Speicherknappheit vollständig rücknehmbar', () => {
+  neuerSpeicher(); speichereProjekt(projekt('bestand')); speicher.limit = 2;
+  assert.throws(() => speichereNeueProjekte([projekt('neu1'),projekt('neu2')]));
+  assert.deepEqual(listeProjekte().map(p => p.id), ['bestand']);
+});
+await pruefung('Eine beschädigte Sammlung wird vor dem Speichern abgelehnt', async () => {
+  neuerSpeicher();
+  await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion:3,projekte:[projekt('gut'),projekt('kaputt',{blocks:{blocks:[{type:'unknown'}]}})]})));
+  assert.equal(listeProjekte().length, 0);
+});
+await pruefung('Blockierter Browser-Speicher liefert kein falsches Speicherergebnis', () => {
+  neuerSpeicher(); speicher.blockiert = true;
+  assert.throws(() => speichereProjekt(projekt('neu')));
+  assert.equal(oeffneStartprojekt(), null);
+});
+await pruefung('Herzprogramm benötigt keine Simulator-Einstellungen', () => {
+  const ws = arbeitsraum();
+  assert.ok(Object.values(simulatorEingaben(ws)).every(v => v === false));
+  ws.dispose();
+});
+await pruefung('Sensoren reagieren auf Andocken, Ausschalten, Feldänderung und Entfernen', () => {
+  const ws = arbeitsraum({blocks:{blocks:[{type:'codelia_on_start',id:'start'}]}});
+  const start = ws.getBlockById('start');
+  const anzeige = ws.newBlock('codelia_display_number');
+  const sensor = ws.newBlock('codelia_temperature');
+  anzeige.getInput('NUM').connection.connect(sensor.outputConnection);
+  updateOrphanBlocks(ws);
+  assert.equal(simulatorEingaben(ws).temperatur, false);
+  start.nextConnection.connect(anzeige.previousConnection);
+  updateOrphanBlocks(ws);
+  assert.equal(simulatorEingaben(ws).temperatur, true);
+  anzeige.setDisabledReason(true, 'test');
+  assert.equal(simulatorEingaben(ws).temperatur, false);
+  anzeige.setDisabledReason(false, 'test');
+  sensor.dispose();
+  assert.equal(simulatorEingaben(ws).temperatur, false);
+  const scd = ws.newBlock('codelia_scd40');
+  anzeige.getInput('NUM').connection.connect(scd.outputConnection);
+  scd.setFieldValue('temperatur', 'WERT');
+  assert.equal(simulatorEingaben(ws).scdTemperatur, true);
+  assert.equal(simulatorEingaben(ws).co2, false);
+  scd.setFieldValue('co2','WERT');
+  assert.equal(simulatorEingaben(ws).scdTemperatur, false);
+  assert.equal(simulatorEingaben(ws).co2, true);
+  ws.dispose();
+});
+await pruefung('Schütteln und Beschleunigungsachsen blenden nur passende Eingaben ein', () => {
+  const ws = arbeitsraum(beispielprogramme.find(b => b.id === 'schuettel-test').workspace);
+  const e = simulatorEingaben(ws);
+  assert.equal(e.schuetteln, true); assert.equal(e.neigungX, false); assert.equal(e.neigungY, false); assert.equal(e.ton,true);
+  ws.dispose();
+});
+await pruefung('Alle Blockgrundfarben erreichen mindestens 4,5:1', () => {
+  for (const [name,farbe] of Object.entries(BLOCK_FARBEN)) {
+    const rgb = farbe.slice(1).match(/../g).map(h => parseInt(h,16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+    const l = rgb.reduce((s,v,i) => s + v*[.2126,.7152,.0722][i],0);
+    assert.ok(1.05/(l+.05) >= 4.5, `${name}: ${1.05/(l+.05)}`);
+  }
+});
+
+// Die Programme werden wirklich ausgeführt: CPython mit einer kleinen
+// Calliope-Ausgabeattrappe und derselbe Simulatorcode mit seiner echten Maschine.
+// Das prüft Sprachverhalten, ersetzt aber keine MicroPython-/Hardware-Abnahme.
+const pythonRunner = `
+import json, sys, types
+result=[]
+board=types.ModuleType('calliopemini')
+board.display=types.SimpleNamespace(scroll=lambda value: result.append(str(value)), on=lambda:None, clear=lambda:None)
+board.pin_RGB=None
+board.pin_M0_SPEED=board.pin_M1_SPEED=types.SimpleNamespace(write_digital=lambda value:None)
+neopixel=types.ModuleType('neopixel')
+neopixel.NeoPixel=lambda *args: types.SimpleNamespace(clear=lambda:None, show=lambda:None)
+sys.modules['neopixel']=neopixel
+board.sleep=lambda value: None
+board.temperature=lambda: 24
+board.button_a=types.SimpleNamespace(is_pressed=lambda: True, was_pressed=lambda: True)
+sys.modules['calliopemini']=board
+error=None
+try: exec(sys.stdin.read(), {})
+except Exception as e: error=type(e).__name__
+print(json.dumps({'result':result,'error':error}))
+`;
+const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+const num = n => ({type:'math_number',fields:{NUM:n}});
+const inp = b => ({block:b});
+const list = (...values) => ({type:'lists_create_with', extraState:{itemCount:values.length},inputs:Object.fromEntries(values.map((v,i)=>['ADD'+i,inp(num(v))]))});
+const show = block => ({type:'codelia_display_number',inputs:{NUM:inp(block)}});
+function program(...blocks) {
+  let chain;
+  for (const b of [...blocks].reverse()) chain = {...b,...(chain?{next:{block:chain}}:{})};
+  return {blocks:{blocks:[{type:'codelia_on_start',next:{block:chain}}]}};
+}
+const runtimeCases = [
+  ['Rechnen', program(show({type:'math_arithmetic',fields:{OP:'MULTIPLY'},inputs:{A:inp(num(6)),B:inp(num(7))}}))],
+  ['Division durch null', program(show({type:'math_arithmetic',fields:{OP:'DIVIDE'},inputs:{A:inp(num(3)),B:inp(num(0))}}))],
+  ['Listenwert', program(show({type:'codelia_list_get',inputs:{LISTE:inp(list(3,8)),INDEX:inp(num(1))}}))],
+  ['Negativer Listenindex', program(show({type:'codelia_list_get',inputs:{LISTE:inp(list(3,8)),INDEX:inp(num(-1))}}))],
+  ['Listenende überschritten', program(show({type:'codelia_list_get',inputs:{LISTE:inp(list(3,8)),INDEX:inp(num(2))}}))],
+  ['Leere Liste lesen', program(show({type:'codelia_list_get',inputs:{LISTE:inp({type:'lists_create_empty'}),INDEX:inp(num(0))}}))],
+  ['Ungültigen Listenplatz setzen', program({type:'codelia_list_set',inputs:{LISTE:inp(list(3)),INDEX:inp(num(3)),WERT:inp(num(8))}})],
+  ['Ungültigen Listenplatz löschen', program({type:'codelia_list_remove',inputs:{LISTE:inp(list(3)),INDEX:inp(num(3))}})],
+  ['Wiederholung', program({type:'controls_repeat_ext',inputs:{TIMES:inp(num(3)),DO:inp(show(num(7)))}})],
+  ['Temperatur lesen', program(show({type:'codelia_temperature'}))],
+  ['Bedingung und Taste', program({type:'controls_if',inputs:{IF0:inp({type:'codelia_button_pressed',fields:{BUTTON:'a',MODE:'is_pressed'}}),DO0:inp(show(num(9)))}})],
+  ['Text aus Wahrheitswert', program({type:'codelia_display_text',inputs:{TEXT:inp({type:'text_join',extraState:{itemCount:2},inputs:{ADD0:inp({type:'text',fields:{TEXT:'Wert: '}}),ADD1:inp({type:'logic_boolean',fields:{BOOL:'TRUE'}})}})}})],
+];
+globalThis.window = {clearTimeout, setTimeout};
+globalThis.requestAnimationFrame = () => 1;
+globalThis.cancelAnimationFrame = () => {};
+for (const [name, p] of runtimeCases) {
+  await pruefung(`Python und Simulator: ${name}`, async () => {
+    const ws = arbeitsraum(p);
+    const python = JSON.parse(execFileSync('python3',['-c',pythonRunner],{input:generatePython(ws),encoding:'utf8',timeout:5000}));
+    const m = new Maschine();
+    const result = [];
+    m.laufschrift = async value => {result.push(String(value));};
+    m.atme = async () => {};
+    m.taster.a = true;
+    let error = null;
+    try { await new AsyncFunction('m',generateSimJs(ws))(m); } catch(e) { error=e; }
+    assert.deepEqual(result, python.result);
+    assert.equal(!!error, !!python.error);
+    if (error) assert.ok(error instanceof SimFehler, String(error));
+    m.ausFunknetzEntfernen(); ws.dispose();
+  });
+}
+console.log(`${bestanden} Regressionen erfolgreich geprüft.`);

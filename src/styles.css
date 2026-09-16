@@ -10,8 +10,8 @@
   --ink: #3a2721;
   --ink-soft: #77615a;
   --line: #efe1da;
-  --accent: #e05e3d;
-  --accent-strong: #c34a2c;
+  --accent: #bd482c;
+  --accent-strong: #a63f24;
   --accent-ink: #a63f24;
   --ok: #1d8a62;
   --danger: #c94a3d;
@@ -79,8 +79,13 @@ body {
   letter-spacing: 0.01em;
 }
 
+.project-heading {
+  flex: 0 1 17rem;
+  min-width: 8rem;
+}
+
 .project-name {
-  flex: 0 1 16rem;
+  width: 100%;
   min-width: 4rem;
   font: inherit;
   font-weight: 700;
@@ -239,6 +244,10 @@ body {
 .blocklyTreeSelected .blocklyTreeRow,
 .blocklyTreeRow.blocklyTreeSelected {
   background: color-mix(in oklab, var(--accent) 13%, transparent) !important;
+}
+
+.blocklyTreeSelected .blocklyTreeLabel {
+  color: var(--ink) !important;
 }
 
 /* Die Kartenauswahl liegt wie ein Flyout direkt neben den Kategorien. */
@@ -1452,4 +1461,40 @@ body {
   max-height: 7rem;
   min-height: 0;
   font-size: 0.72rem;
+}
+
+
+/* Speicherzustand bleibt nah am Namen; die Rettungsaktion bleibt sichtbar. */
+.save-status {
+  display: block;
+  padding-inline: 0.6rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.save-status-fehler { color: var(--accent-ink); font-weight: 700; }
+.save-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 1.5rem;
+  color: var(--accent-ink);
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--line);
+}
+.save-recovery .text-btn { font-weight: 700; text-decoration: underline; }
+.sim-panel .panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+  padding-block: 0.6rem;
+}
+button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .icon-btn, .btn-klein { min-width: 44px; min-height: 44px; }
 }

@@ -5,6 +5,8 @@ import {
   neueId,
   type Projekt,
 } from "./storage";
+import { projektBereiche } from "./areas";
+import { pruefeArbeitsraum } from "./workspace";
 
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
@@ -72,7 +74,7 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
   if (
     !sammlung ||
     sammlung.typ !== SAMMLUNG_FORMAT ||
-    sammlung.formatVersion !== FORMAT_VERSION ||
+    (sammlung.formatVersion !== 3 && sammlung.formatVersion !== FORMAT_VERSION) ||
     !Array.isArray(sammlung.projekte)
   ) {
     throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
@@ -84,6 +86,7 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
 }
 
 async function liesJson(datei: File): Promise<unknown> {
+  if (datei.size > 5 * 1024 * 1024) throw new Error("Diese Projektdatei ist zu groß (höchstens 5 MB).");
   try {
     return JSON.parse(await datei.text());
   } catch {
@@ -96,18 +99,20 @@ function projektAusWert(wert: unknown): Projekt {
   if (!p || !p.workspace || typeof p.name !== "string") {
     throw new Error("In dieser Datei steckt kein Codelia-Projekt.");
   }
-  if (p.formatVersion !== FORMAT_VERSION) {
+  if (p.formatVersion !== 2 && p.formatVersion !== 3 && p.formatVersion !== FORMAT_VERSION) {
     throw new Error(
       `Diese Datei stammt aus einer anderen Fassung von Codelia (Format ${
         p.formatVersion ?? "unbekannt"
       }, erwartet ${FORMAT_VERSION}) und lässt sich nicht öffnen.`,
     );
   }
+  const workspace = pruefeArbeitsraum(p.workspace);
   return {
     id: neueId(),
     formatVersion: FORMAT_VERSION,
     name: p.name,
-    workspace: p.workspace,
+    workspace,
+    ...projektBereiche(workspace, p),
     geaendertAm: new Date().toISOString(),
   };
 }

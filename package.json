@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "make:icons": "node scripts/make-icons.mjs",
     "check:blocks": "esbuild scripts/blockcheck.mjs --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/blockcheck.cjs --log-level=warning && node node_modules/.cache/blockcheck.cjs | python3 scripts/blockcheck.py",
-    "check:hex": "esbuild scripts/hexcheck.mjs --bundle --platform=node --format=cjs --loader:.hex=text --packages=external --outfile=node_modules/.cache/hexcheck.cjs --log-level=warning && node node_modules/.cache/hexcheck.cjs"
+    "check:hex": "esbuild scripts/hexcheck.mjs --bundle --platform=node --format=cjs --loader:.hex=text --packages=external --outfile=node_modules/.cache/hexcheck.cjs --log-level=warning && node node_modules/.cache/hexcheck.cjs",
+    "check:regressions": "esbuild scripts/regressioncheck.mjs --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/regressioncheck.mjs --log-level=warning && node node_modules/.cache/regressioncheck.mjs"
   },
   "dependencies": {
     "@blockly/field-colour": "^5.0.19",

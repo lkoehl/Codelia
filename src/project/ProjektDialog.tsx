@@ -220,7 +220,7 @@ export function ProjektDialog(props: Props) {
               <h3 id="aktuelles-projekt-titel">Geöffnetes Projekt: {aktuellesProjekt.name}</h3>
               <div className="dialog-aktionen">
                 <button className="btn-secondary" onClick={onDuplizieren}>Kopie anlegen</button>
-                <button className="btn-secondary" onClick={onExportieren}>Als Datei sichern</button>
+                <button className="btn-secondary" onClick={onExportieren}>Projektdatei sichern</button>
               </div>
             </section>
           )}

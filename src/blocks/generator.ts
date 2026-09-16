@@ -4,6 +4,7 @@
 import type * as Blockly from "blockly";
 import { pythonGenerator, Order } from "blockly/python";
 import { matrixAusBlock } from "./matrix";
+import { aktiveBloecke } from "./program";
 
 // ---------- Registrierung der Generatorfunktionen ----------
 
@@ -366,7 +367,7 @@ export function generatePython(workspace: Blockly.Workspace): string {
   // Ausnahme ("Name database is not defined").
   pythonGenerator.init(workspace);
 
-  const alleBloecke = workspace.getAllBlocks(false);
+  const alleBloecke = aktiveBloecke(workspace);
   // Ein neues main.py startet zwar die Python-Laufzeit neu, der Zustand der
   // WS2812-LEDs selbst bleibt aber am Board erhalten. Deshalb steht neopixel
   // bewusst in *jedem* Programm: So kann der Startzustand die RGB-LEDs auch

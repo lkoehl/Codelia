@@ -20,6 +20,18 @@ import { matrixAusBlock } from "../blocks/matrix";
 /** Name des Maschinenobjekts im erzeugten Code. */
 const M = "m";
 
+javascriptGenerator.forBlock["math_arithmetic"] = (block) => {
+  const a = javascriptGenerator.valueToCode(block, "A", Order.NONE) || "0";
+  const b = javascriptGenerator.valueToCode(block, "B", Order.NONE) || "0";
+  return [`${M}.rechne(${JSON.stringify(block.getFieldValue("OP"))}, ${a}, ${b})`, Order.FUNCTION_CALL];
+};
+
+javascriptGenerator.forBlock["text_join"] = (block) => {
+  const teile = block.inputList.filter((input) => /^ADD\d+$/.test(input.name))
+    .map((input) => javascriptGenerator.valueToCode(block, input.name, Order.NONE) || "''");
+  return [`${M}.textTeile([${teile.join(", ")}])`, Order.FUNCTION_CALL];
+};
+
 javascriptGenerator.forBlock["codelia_on_start"] = () => null;
 
 javascriptGenerator.forBlock["codelia_forever"] = (block) => {
@@ -53,20 +65,20 @@ javascriptGenerator.forBlock["codelia_list_is_empty"] = (block) => {
 javascriptGenerator.forBlock["codelia_list_get"] = (block) => {
   const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
-  return [`${liste}[${index}]`, Order.MEMBER];
+  return [`${M}.listeLesen(${liste}, ${index})`, Order.FUNCTION_CALL];
 };
 
 javascriptGenerator.forBlock["codelia_list_set"] = (block) => {
   const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
   const wert = javascriptGenerator.valueToCode(block, "WERT", Order.NONE) || "null";
-  return `${liste}[${index}] = ${wert};\n`;
+  return `${M}.listeSetzen(${liste}, ${index}, ${wert});\n`;
 };
 
 javascriptGenerator.forBlock["codelia_list_remove"] = (block) => {
   const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = javascriptGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
-  return `${liste}.splice(${index}, 1);\n`;
+  return `${M}.listeEntfernen(${liste}, ${index});\n`;
 };
 
 javascriptGenerator.forBlock["codelia_display_image"] = (block) => {

@@ -15,7 +15,6 @@ import {
   baueWerkzeugkasten,
   ERWEITERUNGS_ALLE_BLOCKTYPEN,
   ERWEITERUNGEN,
-  ZUSATZBEREICHE,
   type ErweiterungId,
   type ZusatzbereichId,
 } from "./blocks/toolbox";
@@ -24,17 +23,22 @@ import { codeliaTheme, gitterFarbe } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
+import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
+import { aktiveBloecke } from "./blocks/program";
+import { projektBereiche, type ProjektBereiche } from "./project/areas";
+import { ladeArbeitsraumSicher, pruefeArbeitsraum } from "./project/workspace";
+import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
   FORMAT_VERSION,
   freierName,
   listeProjekte,
   ladeProjekt,
-  loescheProjekt,
   merkeAktuelleId,
   neueId,
   oeffneStartprojekt,
   speichereProjekt,
+  speichereNeueProjekte,
   type Projekt,
   type ProjektEintrag,
 } from "./project/storage";
@@ -70,45 +74,24 @@ const HEART = [
 const START_BLOCK_TYPE = "codelia_on_start";
 const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
-const ERWEITERUNGEN_SPEICHER = "codelia-erweiterungen-v1";
-const ZUSATZBEREICHE_SPEICHER = "codelia-zusatzbereiche-v1";
 const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
 const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
 const SEITENLEISTE_MIN_BREITE = 288;
 const SEITENLEISTE_MAX_BREITE = 960;
 const ARBEITSFLAECHE_MIN_BREITE = 416;
 
-function ladeErweiterungen(): ErweiterungId[] {
-  try {
-    const gespeichert = JSON.parse(localStorage.getItem(ERWEITERUNGEN_SPEICHER) ?? "[]");
-    if (!Array.isArray(gespeichert)) return [];
-    return gespeichert.filter((id): id is ErweiterungId => id in ERWEITERUNGEN);
-  } catch {
-    return [];
-  }
-}
-
-function ladeZusatzbereiche(): ZusatzbereichId[] {
-  try {
-    const gespeichert = JSON.parse(localStorage.getItem(ZUSATZBEREICHE_SPEICHER) ?? "[]");
-    if (!Array.isArray(gespeichert)) return [];
-    return gespeichert.filter((id): id is ZusatzbereichId => id in ZUSATZBEREICHE);
-  } catch {
-    return [];
-  }
+function leseEinstellung(schluessel: string): string | null {
+  try { return localStorage.getItem(schluessel); } catch { return null; }
 }
 
 function ladeSeitenleistenBreite(): number {
-  const gespeichert = Number(localStorage.getItem(SEITENLEISTE_BREITE_SPEICHER));
-  return Number.isFinite(gespeichert) &&
-    gespeichert >= SEITENLEISTE_MIN_BREITE &&
-    gespeichert <= SEITENLEISTE_MAX_BREITE
-    ? gespeichert
-    : 400;
+  const gespeichert = Number(leseEinstellung(SEITENLEISTE_BREITE_SPEICHER));
+  return Number.isFinite(gespeichert) && gespeichert >= SEITENLEISTE_MIN_BREITE &&
+    gespeichert <= SEITENLEISTE_MAX_BREITE ? gespeichert : 400;
 }
 
 function ladeSeitenleisteOffen(): boolean {
-  return localStorage.getItem(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
+  return leseEinstellung(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
 }
 
 // Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
@@ -225,8 +208,8 @@ export default function App() {
   const [variablenArt, setVariablenArt] = useState<"variable" | "liste">("variable");
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
-  const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>(ladeErweiterungen);
-  const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>(ladeZusatzbereiche);
+  const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
+  const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
   const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
   const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
   const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
@@ -237,6 +220,10 @@ export default function App() {
   aktuellRef.current = { id: projektId, name };
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
+  const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
+  const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
+  const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
+  bereicheRef.current = { erweiterungen, zusatzbereiche };
 
   // Das Plus direkt am Startblock ist der schnellste Weg, eine Variable als
   // sichtbaren Teil des Programms anzulegen.
@@ -264,13 +251,15 @@ export default function App() {
     } catch {
       setSimCode(null);
     }
-    setIsEmpty(ws.getAllBlocks(false).every((block) => block.type === START_BLOCK_TYPE));
+    setIsEmpty(aktiveBloecke(ws).length === 0);
+    const neueEingaben = simulatorEingaben(ws);
+    setEingaben((vorher) => JSON.stringify(vorher) === JSON.stringify(neueEingaben) ? vorher : neueEingaben);
   }, []);
 
   const speichereAktuell = useCallback(() => {
     const ws = workspaceRef.current;
     const { id, name: aktuellerName } = aktuellRef.current;
-    if (!ws || !id) return;
+    if (!ws || !id) return false;
     try {
       speichereProjekt({
         id,
@@ -278,14 +267,18 @@ export default function App() {
         name: aktuellerName,
         workspace: Blockly.serialization.workspaces.save(ws),
         geaendertAm: new Date().toISOString(),
+        ...bereicheRef.current,
       });
+      setSpeicherstatus("gespeichert");
+      return true;
     } catch {
+      setSpeicherstatus("fehler");
       setToast({
         kind: "error",
         text:
-          "Dein Projekt konnte nicht gespeichert werden — der Speicher des " +
-          "Browsers ist voll. Lösche ältere Projekte oder sichere sie als Datei.",
+          "Dein Projekt konnte nicht gespeichert werden. Der Browserspeicher ist voll oder nicht verfügbar. Sichere dein Projekt als Datei.",
       });
+      return false;
     }
   }, []);
 
@@ -320,6 +313,7 @@ export default function App() {
   }, []);
 
   const scheduleAutosave = useCallback(() => {
+    setSpeicherstatus((vorher) => vorher === "fehler" ? vorher : "offen");
     brichGeplantesSpeichernAb();
     saveTimerRef.current = window.setTimeout(() => {
       const speichernWennFrei = () => {
@@ -376,13 +370,17 @@ export default function App() {
     let geladen = false;
     if (start) {
       try {
-        Blockly.serialization.workspaces.load(start.workspace, workspace);
+        ladeArbeitsraumSicher(workspace, pruefeArbeitsraum(start.workspace));
+        const bereiche = projektBereiche(start.workspace, start);
+        bereicheRef.current = bereiche;
+        setErweiterungen(bereiche.erweiterungen);
+        setZusatzbereiche(bereiche.zusatzbereiche);
         setProjektId(start.id);
         setName(start.name);
         aktuellRef.current = { id: start.id, name: start.name };
         geladen = true;
       } catch {
-        // Gespeicherter Raum passt nicht mehr zum Blockformat — neu anfangen.
+        setToast({ kind: "error", text: "Das letzte Projekt lässt sich nicht öffnen. Sein gespeichertes Original bleibt erhalten." });
       }
     }
     if (!geladen) {
@@ -396,6 +394,7 @@ export default function App() {
     sichereStartblock(workspace);
     updateOrphanBlocks(workspace);
     refresh();
+    speichereAktuell();
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -579,11 +578,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Aktivierte Bereiche und Hardware-Pakete verändern den Werkzeugkasten
-  // sofort und bleiben auf diesem Gerät erhalten.
+  // Die Werkzeugauswahl gehört zum Projekt, auch beim Import auf einem anderen Gerät.
   useEffect(() => {
-    localStorage.setItem(ERWEITERUNGEN_SPEICHER, JSON.stringify(erweiterungen));
-    localStorage.setItem(ZUSATZBEREICHE_SPEICHER, JSON.stringify(zusatzbereiche));
     const workspace = workspaceRef.current;
     if (workspace) {
       const toolbox = workspace.getToolbox();
@@ -595,13 +591,16 @@ export default function App() {
       // Die gewählte Kategorie bleibt nach dem Hinzufügen aktuell.
       workspace.refreshToolboxSelection();
     }
-  }, [erweiterungen, zusatzbereiche]);
+    scheduleAutosave();
+  }, [erweiterungen, zusatzbereiche, scheduleAutosave]);
 
   // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
   // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
   useEffect(() => {
-    localStorage.setItem(SEITENLEISTE_BREITE_SPEICHER, String(seitenleistenBreite));
-    localStorage.setItem(SEITENLEISTE_OFFEN_SPEICHER, String(seitenleisteOffen));
+    try {
+      localStorage.setItem(SEITENLEISTE_BREITE_SPEICHER, String(seitenleistenBreite));
+      localStorage.setItem(SEITENLEISTE_OFFEN_SPEICHER, String(seitenleisteOffen));
+    } catch { /* Die aktuelle Ansicht funktioniert auch ohne gespeicherte Präferenzen. */ }
   }, [seitenleistenBreite, seitenleisteOffen]);
 
   // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
@@ -610,12 +609,12 @@ export default function App() {
   useEffect(() => {
     const leerlauf = leerlaufApi();
     if (leerlauf.requestIdleCallback) {
-      const id = leerlauf.requestIdleCallback(() => void ladeHexBuilder(), {
+      const id = leerlauf.requestIdleCallback(() => { void ladeHexBuilder().catch(() => { hexBuilderPromise = null; }); }, {
         timeout: 5000,
       });
       return () => leerlauf.cancelIdleCallback?.(id);
     }
-    const id = window.setTimeout(() => void ladeHexBuilder(), 2000);
+    const id = window.setTimeout(() => { void ladeHexBuilder().catch(() => { hexBuilderPromise = null; }); }, 2000);
     return () => window.clearTimeout(id);
   }, []);
 
@@ -647,71 +646,63 @@ export default function App() {
    * Autosave stillgelegt — sonst schriebe der Änderungs-Zuhörer den geleerten
    * Arbeitsraum in das Projekt, das gerade verlassen wird.
    */
-  function wechsleZu(projekt: Projekt | { id: string; name: string; workspace: object }) {
+  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche>): boolean {
     const ws = workspaceRef.current;
-    if (!ws) return;
-    window.clearTimeout(refreshTimerRef.current);
-    brichGeplantesSpeichernAb();
-    speichereAktuell();
-
-    wechseltRef.current = true;
-    Blockly.Events.disable();
+    if (!ws) return false;
     try {
-      ws.clear();
-      Blockly.serialization.workspaces.load(projekt.workspace, ws);
-      sichereStartblock(ws);
-    } finally {
-      Blockly.Events.enable();
-      wechseltRef.current = false;
+      const vorbereitet = pruefeArbeitsraum(projekt.workspace);
+      // Ein fehlgeschlagenes Speichern darf keine ungesicherten Änderungen verlassen.
+      if (!speichereAktuell()) return false;
+      window.clearTimeout(refreshTimerRef.current);
+      brichGeplantesSpeichernAb();
+      wechseltRef.current = true;
+      try {
+        ladeArbeitsraumSicher(ws, vorbereitet);
+        sichereStartblock(ws);
+      } finally {
+        wechseltRef.current = false;
+      }
+      const bereiche = projektBereiche(vorbereitet, projekt);
+      bereicheRef.current = bereiche;
+      setErweiterungen(bereiche.erweiterungen);
+      setZusatzbereiche(bereiche.zusatzbereiche);
+      setProjektId(projekt.id);
+      setName(projekt.name);
+      aktuellRef.current = { id: projekt.id, name: projekt.name };
+      merkeAktuelleId(projekt.id);
+      updateOrphanBlocks(ws);
+      refresh();
+      speichereAktuell();
+      setEintraege(listeProjekte());
+      return true;
+    } catch (error) {
+      setToast({ kind: "error", text: error instanceof Error ? error.message : "Dieses Projekt lässt sich nicht öffnen." });
+      return false;
     }
-
-    setProjektId(projekt.id);
-    setName(projekt.name);
-    aktuellRef.current = { id: projekt.id, name: projekt.name };
-    merkeAktuelleId(projekt.id);
-    updateOrphanBlocks(ws);
-    refresh();
-    speichereAktuell();
-    setEintraege(listeProjekte());
   }
 
   function handleNeu() {
-    wechsleZu({
-      id: neueId(),
-      name: freierName("Mein Programm"),
-      workspace: defaultProgram,
-    });
-    setDialogOffen(false);
+    if (wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram })) setDialogOffen(false);
   }
 
   function handleDuplizieren() {
     const ws = workspaceRef.current;
     if (!ws) return;
-    wechsleZu({
-      id: neueId(),
-      name: freierName(`${name} Kopie`),
-      workspace: Blockly.serialization.workspaces.save(ws),
-    });
-    setDialogOffen(false);
+    if (wechsleZu({
+      id: neueId(), name: freierName(`${name} Kopie`),
+      workspace: Blockly.serialization.workspaces.save(ws), ...bereicheRef.current,
+    })) setDialogOffen(false);
   }
 
   function handleBeispielOeffnen(beispiel: Beispielprogramm) {
     const beispielName = freierName(`Beispiel — ${beispiel.name}`);
-    if (beispiel.erweiterungen) {
-      setErweiterungen((vorher) => [
-        ...new Set([...vorher, ...beispiel.erweiterungen!]),
-      ]);
+    if (wechsleZu({
+      id: neueId(), name: beispielName, workspace: beispiel.workspace,
+      erweiterungen: [...(beispiel.erweiterungen ?? [])],
+    })) {
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: `„${beispielName}“ ist bereit.` });
     }
-    wechsleZu({
-      id: neueId(),
-      name: beispielName,
-      workspace: beispiel.workspace,
-    });
-    setDialogOffen(false);
-    setToast({
-      kind: "ok",
-      text: `„${beispielName}“ ist bereit. Du kannst es direkt übertragen oder verändern.`,
-    });
   }
 
   function handleOeffnen(id: string) {
@@ -721,82 +712,65 @@ export default function App() {
       setEintraege(listeProjekte());
       return;
     }
-    wechsleZu(projekt);
-    setDialogOffen(false);
+    if (wechsleZu(projekt)) setDialogOffen(false);
   }
 
   function handleLoeschen(id: string) {
-    loescheProjekt(id);
-    const rest = listeProjekte();
-    setEintraege(rest);
-    if (id !== projektId) return;
-    // Das offene Projekt wurde gelöscht — das nächstbeste öffnen, sonst neu.
-    const naechstes = rest[0] ? ladeProjekt(rest[0].id) : null;
-    if (naechstes) wechsleZu(naechstes);
-    else handleNeu();
+    try {
+      loescheMitWechsel(id, aktuellRef.current.id, wechsleZu);
+      setEintraege(listeProjekte());
+    } catch {
+      setToast({ kind: "error", text: "Das Projekt konnte nicht gelöscht werden. Der Browserspeicher ist nicht verfügbar." });
+    }
+  }
+
+  function aktuellesProjekt(): Projekt | null {
+    const ws = workspaceRef.current;
+    if (!ws) return null;
+    return {
+      ...aktuellRef.current, formatVersion: FORMAT_VERSION,
+      workspace: Blockly.serialization.workspaces.save(ws),
+      geaendertAm: new Date().toISOString(), ...bereicheRef.current,
+    };
   }
 
   function handleExportieren() {
-    const ws = workspaceRef.current;
-    if (!ws) return;
-    exportiereProjekt({
-      id: projektId,
-      formatVersion: FORMAT_VERSION,
-      name,
-      workspace: Blockly.serialization.workspaces.save(ws),
-      geaendertAm: new Date().toISOString(),
-    });
+    const projekt = aktuellesProjekt();
+    if (projekt) exportiereProjekt(projekt);
   }
 
   function handleAlleSichern() {
-    speichereAktuell();
+    // Auch bei vollem Browserspeicher enthält der Download die letzten Änderungen.
+    const aktuell = aktuellesProjekt();
     const projekte = listeProjekte()
+      .filter((p) => p.id !== aktuell?.id)
       .map((eintrag) => ladeProjekt(eintrag.id))
       .filter((projekt): projekt is Projekt => projekt !== null);
-    if (projekte.length === 0) {
-      setToast({ kind: "error", text: "Es gibt noch kein Projekt zum Sichern." });
-      return;
-    }
+    if (aktuell) projekte.unshift(aktuell);
+    if (!projekte.length) return;
     exportiereProjektsammlung(projekte);
-    setToast({
-      kind: "ok",
-      text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Sicherung geladen.`,
-    });
+    setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
   }
 
   async function handleImportieren(datei: File) {
     try {
       const projekt = await importiereProjekt(datei);
       projekt.name = freierName(projekt.name);
-      wechsleZu(projekt);
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: `„${projekt.name}“ wurde geöffnet.` });
+      if (wechsleZu(projekt)) setDialogOffen(false);
     } catch (fehler) {
-      setToast({
-        kind: "error",
-        text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar.",
-      });
+      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar." });
     }
   }
 
   async function handleSammlungImportieren(datei: File) {
     try {
       const projekte = await importiereProjektsammlung(datei);
-      for (const projekt of projekte) {
-        projekt.name = freierName(projekt.name);
-        speichereProjekt(projekt);
-      }
+      speichereNeueProjekte(projekte);
       setEintraege(listeProjekte());
       setDialogOffen(false);
-      setToast({
-        kind: "ok",
-        text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt.`,
-      });
+      setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt.` });
     } catch (fehler) {
-      setToast({
-        kind: "error",
-        text: fehler instanceof Error ? fehler.message : "Sicherung nicht lesbar.",
-      });
+      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Sicherung nicht lesbar." });
     }
   }
 
@@ -978,14 +952,24 @@ export default function App() {
           <HeartMatrix />
           <span className="brand-name">Codelia</span>
         </div>
+        <div className="project-heading">
         <input
           className="project-name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            const neuerName = e.target.value;
+            aktuellRef.current.name = neuerName;
+            setName(neuerName);
+            scheduleAutosave();
+          }}
           onBlur={scheduleAutosave}
           placeholder="Projektname"
           aria-label="Projektname"
         />
+        <span className={`save-status save-status-${speicherstatus}`} role="status">
+          {speicherstatus === "gespeichert" ? "Auf diesem Gerät gespeichert" : speicherstatus === "fehler" ? "Nicht gespeichert · bitte als Datei sichern" : "Wird gespeichert …"}
+        </span>
+        </div>
         <button
           className="btn-secondary"
           onClick={() => {
@@ -1085,15 +1069,11 @@ export default function App() {
             </>
           )}
           <button
-            className={
-              mini.status === "verbunden" || mini.status === "uebertraegt"
-                ? "btn-secondary"
-                : "btn-primary"
-            }
+            className="btn-secondary"
             onClick={handleDownload}
             title="Programm als .hex-Datei für den Calliope mini herunterladen"
           >
-            Programm herunterladen <span className="download-format">.hex</span>
+            Für Calliope herunterladen <span className="download-format">.hex</span>
           </button>
           <button
             className="icon-btn"
@@ -1105,6 +1085,12 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {speicherstatus === "fehler" && <div className="save-recovery" role="alert">
+        <span>Deine letzten Änderungen sind noch nicht gesichert.</span>
+        <button className="text-btn" onClick={handleExportieren}>Projektdatei sichern</button>
+        <button className="text-btn" onClick={speichereAktuell}>Erneut speichern</button>
+      </div>}
 
       <main
         ref={mainRef}
@@ -1155,11 +1141,7 @@ export default function App() {
         )}
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
-          <Simulator
-            code={simCode}
-            leer={isEmpty}
-            servoBoardAktiv={erweiterungen.includes("servoboard")}
-          />
+          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} />}
 
           <section className="panel help-panel">
             <h2>Auf den Calliope mini laden</h2>
@@ -1180,7 +1162,7 @@ export default function App() {
                   </li>
                 </ol>
                 <p className="help-alt">
-                  Geht auch ohne Verbinden: <strong>„Programm herunterladen“</strong>{" "}
+                  Geht auch ohne Verbinden: <strong>„Für Calliope herunterladen“</strong>{" "}
                   und die Datei auf das Laufwerk <strong>„MINI“</strong>{" "}
                   kopieren.
                 </p>
@@ -1189,7 +1171,7 @@ export default function App() {
               <>
                 <ol>
                   <li>
-                    Auf <strong>„Programm herunterladen“</strong> tippen — die Datei
+                    Auf <strong>„Für Calliope herunterladen“</strong> tippen — die Datei
                     wird gespeichert.
                   </li>
                   <li>

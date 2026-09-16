@@ -17,6 +17,7 @@ npm run dev           # Entwicklung, http://localhost:5173
 npm run build         # Typ-Check + Produktionsbuild nach dist/
 npm run check:blocks  # jeder Block erzeugt gültiges Python und Simulatorcode?
 npm run check:hex     # Zusatztreiber liegen nur bei Bedarf in der .hex
+npm run check:regressions # Projektdateien, Speicherfehler, Simulator und Sprachverhalten
 ```
 
 Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das
@@ -27,6 +28,12 @@ Projekte lassen sich anlegen, umbenennen, kopieren und löschen; alles liegt im
 `localStorage` dieses Browsers. Zum Mitnehmen auf ein anderes Gerät gibt es Sichern
 und Öffnen als `.codelia.json`-Datei. Der Produktionsbuild ist eine PWA und läuft
 nach dem ersten Aufruf offline — die Firmware steckt im vorgehaltenen Bundle.
+
+Projektformat 4 enthält auch die aktivierten Erweiterungen und Zusatzbereiche.
+Vorhandene Projekte aus Format 3 bleiben lesbar; benötigte Werkzeugbereiche
+werden aus ihren Blöcken rekonstruiert. Einzeldateien aus Format 2 werden ebenfalls
+importiert. Importe werden vor dem Projektwechsel in einem separaten Arbeitsraum
+geprüft. Ein Speicherfehler bleibt sichtbar und bietet eine direkte Dateisicherung.
 
 Für einen Gerätewechsel oder als Vorsorge lässt sich außerdem eine vollständige
 Projektsammlung als `.codelia-sammlung.json` sichern und wiederherstellen. Codelia
@@ -41,9 +48,20 @@ Tasten, Ringpads, Motoren und Ton. Dafür entsteht aus denselben Blöcken ein
 zweites Programm in JavaScript (`src/sim/`). Ändert man etwas, während es läuft,
 startet der Simulator von allein neu.
 
-Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB und
-zeigt die serielle Ausgabe des Boards an. Wo es kein WebUSB gibt — Safari, iPad —
+Der Simulator zeigt nur Einstellungen für angeschlossene, aktive Blöcke:
+beispielsweise den Temperaturregler beim Temperaturblock. Lose und ausgeschaltete
+Blöcke zählen nicht. Beim SCD40 richtet sich die Auswahl auch nach dem Messwert
+im Dropdown. Das Herzprogramm bleibt der schlichte Einstieg ohne geführte Aufgaben.
+
+Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB.
+Die serielle Ausgabe ist technisch vorhanden, bleibt vorerst aber aus der
+Oberfläche ausgeblendet. Wo es kein WebUSB gibt — Safari, iPad —
 bleibt der Download, und die Datei wandert von Hand auf das Laufwerk `MINI`.
+
+`check:regressions` führt ausgewählte generierte Programme sowohl mit CPython
+(und einer kleinen Calliope-API-Attrappe) als auch mit der Simulator-Maschine aus.
+Geprüft werden unter anderem Listen-Grenzfälle, Rechnen, Bedingungen, Schleifen,
+Temperatur und Textumwandlung. Das ersetzt nicht die Abnahme am echten mini 3.
 
 Unter den fortgeschrittenen Blöcken gibt es außerdem Funk: Calliope in derselben
 Gruppe können kurze Textnachrichten senden und empfangen. Im Simulator steht dafür

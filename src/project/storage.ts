@@ -16,14 +16,17 @@
 // Version 2: „Beim Start" ist ein Hut-Block — Blöcke hängen per next-Kerbe
 // dran statt in einem Rahmen-Input.
 // Version 3: mehrere Projekte nebeneinander, jedes mit eigener id.
-export const FORMAT_VERSION = 3;
+import { projektBereiche, type ProjektBereiche } from "./areas";
+
+// Version 4: Die Werkzeugauswahl reist mit dem Projekt mit.
+export const FORMAT_VERSION = 4;
 
 const PROJEKT_PRAEFIX = "codelia.projekt.";
 const AKTUELL_SCHLUESSEL = "codelia.aktuell";
 /** Ablage der Einzelprojekt-Fassung, aus der migriert wird. */
 const ALT_SCHLUESSEL = "codelia.project.current";
 
-export interface Projekt {
+export interface Projekt extends Partial<ProjektBereiche> {
   id: string;
   formatVersion: number;
   name: string;
@@ -48,15 +51,15 @@ export function neueId(): string {
   return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function istProjekt(wert: unknown): wert is Projekt {
+export function istProjekt(wert: unknown): wert is Projekt {
   const p = wert as Projekt | null;
   return (
     !!p &&
     typeof p.id === "string" &&
     typeof p.name === "string" &&
     typeof p.geaendertAm === "string" &&
-    !!p.workspace &&
-    p.formatVersion === FORMAT_VERSION
+    !!p.workspace && typeof p.workspace === "object" && !Array.isArray(p.workspace) &&
+    (p.formatVersion === 3 || p.formatVersion === FORMAT_VERSION)
   );
 }
 
@@ -65,7 +68,11 @@ function lies(id: string): Projekt | null {
     const roh = localStorage.getItem(PROJEKT_PRAEFIX + id);
     if (!roh) return null;
     const wert: unknown = JSON.parse(roh);
-    return istProjekt(wert) ? wert : null;
+    return istProjekt(wert) ? {
+      ...wert,
+      ...projektBereiche(wert.workspace, wert),
+      formatVersion: FORMAT_VERSION,
+    } : null;
   } catch {
     return null;
   }
@@ -104,6 +111,7 @@ export function ladeProjekt(id: string): Projekt | null {
 export function speichereProjekt(projekt: Projekt): void {
   const vollstaendig: Projekt = {
     ...projekt,
+    ...projektBereiche(projekt.workspace, projekt),
     formatVersion: FORMAT_VERSION,
     geaendertAm: new Date().toISOString(),
   };
@@ -114,11 +122,25 @@ export function speichereProjekt(projekt: Projekt): void {
 }
 
 export function loescheProjekt(id: string): void {
+  localStorage.removeItem(PROJEKT_PRAEFIX + id);
+  if (leseAktuelleId() === id) localStorage.removeItem(AKTUELL_SCHLUESSEL);
+}
+
+/** Importierte Projekte sind neue IDs; bei Platzmangel alle wieder entfernen. */
+export function speichereNeueProjekte(projekte: Projekt[]): void {
+  const geschrieben: string[] = [];
   try {
-    localStorage.removeItem(PROJEKT_PRAEFIX + id);
-    if (leseAktuelleId() === id) localStorage.removeItem(AKTUELL_SCHLUESSEL);
+    for (const projekt of projekte) {
+      if (localStorage.getItem(PROJEKT_PRAEFIX + projekt.id) !== null) {
+        throw new Error("Dieses Projekt existiert bereits.");
+      }
+      projekt.name = freierName(projekt.name);
+      speichereProjekt(projekt);
+      geschrieben.push(projekt.id);
+    }
   } catch {
-    /* Nicht verfügbar — dann gibt es auch nichts zu löschen. */
+    for (const id of geschrieben) localStorage.removeItem(PROJEKT_PRAEFIX + id);
+    throw new Error("Die Sicherung konnte nicht vollständig gespeichert werden. Es wurden keine Projekte hinzugefügt. Schaffe Platz im Browserspeicher und versuche es erneut.");
   }
 }
 
@@ -167,14 +189,10 @@ function migriereAltbestand(): void {
         geaendertAm: new Date().toISOString(),
       });
       merkeAktuelleId(id);
+      localStorage.removeItem(ALT_SCHLUESSEL);
     }
   } catch {
-    /* Kaputter Altbestand — verwerfen. */
-  }
-  try {
-    localStorage.removeItem(ALT_SCHLUESSEL);
-  } catch {
-    /* egal */
+    // Das Original bleibt erhalten, auch wenn der Speicher vorübergehend voll ist.
   }
 }
 

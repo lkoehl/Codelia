@@ -19,6 +19,9 @@ import {
   TAKT_MS,
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
+import { SimFehler } from "./errors";
+import { listeLesen, listeSetzen, listeEntfernen, rechne } from "./values";
+export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
 export class SimGestoppt extends Error {
@@ -28,13 +31,6 @@ export class SimGestoppt extends Error {
   }
 }
 
-/** Ein Fehler, der auf dem echten Board das Programm beenden würde. */
-export class SimFehler extends Error {
-  constructor(meldung: string) {
-    super(meldung);
-    this.name = "SimFehler";
-  }
-}
 
 export type Geste =
   | "shake"
@@ -367,6 +363,15 @@ export class Maschine implements FunkEmpfaenger {
     return String(wert);
   }
 
+  readonly listeLesen = listeLesen;
+  readonly listeSetzen = listeSetzen;
+  readonly listeEntfernen = listeEntfernen;
+  readonly rechne = rechne;
+
+  textTeile(teile: unknown[]): string {
+    return teile.map((teil) => this.text(teil)).join("");
+  }
+
   // ---------- Eingaben ----------
 
   taste(welche: "a" | "b", modus: string): boolean {
@@ -404,6 +409,7 @@ export class Maschine implements FunkEmpfaenger {
   aktuelleGeste(): Geste {
     if (performance.now() < this.schuetteltBis) return "shake";
     const { x, y, z } = this.beschleunigung;
+    if (Math.hypot(x, y, z) < 200) return "freefall";
     if (x < -700) return "left";
     if (x > 700) return "right";
     if (y < -700) return "up";
