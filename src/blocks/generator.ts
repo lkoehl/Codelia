@@ -309,6 +309,27 @@ pythonGenerator.forBlock["math_change"] = (block) => {
   return `${name} = ${name} + ${delta}\n`;
 };
 
+pythonGenerator.forBlock["codelia_var_number_get"] = pythonGenerator.forBlock["variables_get"];
+pythonGenerator.forBlock["codelia_var_text_get"] = pythonGenerator.forBlock["variables_get"];
+pythonGenerator.forBlock["codelia_var_number_set"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
+  return `${name} = ${value}\n`;
+};
+pythonGenerator.forBlock["codelia_var_text_set"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return `${name} = ${value}\n`;
+};
+pythonGenerator.forBlock["codelia_var_number_change"] = pythonGenerator.forBlock["math_change"];
+pythonGenerator.forBlock["codelia_var_number_declare"] = pythonGenerator.forBlock["codelia_var_number_set"];
+pythonGenerator.forBlock["codelia_var_text_declare"] = pythonGenerator.forBlock["codelia_var_text_set"];
+pythonGenerator.forBlock["codelia_list_declare"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "[]";
+  return `${name} = ${value}\n`;
+};
+
 pythonGenerator.forBlock["colour_picker"] = (block) => {
   return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
 };
@@ -428,6 +449,11 @@ export function generatePython(workspace: Blockly.Workspace): string {
   let startCode = "";
   for (const hat of workspace.getBlocksByType("codelia_on_start")) {
     if (!hat.isEnabled()) continue;
+    const ersteDeklaration = hat.getInputTargetBlock("DECLARATIONS");
+    if (ersteDeklaration) {
+      const deklarationen = pythonGenerator.blockToCode(ersteDeklaration);
+      if (typeof deklarationen === "string") startCode += deklarationen;
+    }
     const first = hat.getNextBlock();
     if (!first) continue;
     const body = pythonGenerator.blockToCode(first);

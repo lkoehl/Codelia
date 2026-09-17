@@ -65,13 +65,12 @@ const MOTIVE: Record<ErweiterungId | ZusatzbereichId, ReactNode> = {
   </>,
 };
 
-function Karte({ id, name, beschreibung, farbe, aktiv, nurHinzufuegen, onClick }: {
+function Karte({ id, name, beschreibung, farbe, aktiv, onClick }: {
   id: ErweiterungId | ZusatzbereichId;
   name: string;
   beschreibung: string;
   farbe: string;
   aktiv: boolean;
-  nurHinzufuegen?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -79,13 +78,12 @@ function Karte({ id, name, beschreibung, farbe, aktiv, nurHinzufuegen, onClick }
       type="button"
       className="erweiterung-karte"
       style={{ "--karten-farbe": farbe } as CSSProperties}
-      aria-label={`${name}${nurHinzufuegen ? (aktiv ? " ist hinzugefügt" : " hinzufügen") : ""}`}
+      aria-label={`${name} ${aktiv ? "entfernen" : "hinzufügen"}`}
       aria-describedby={`erweiterung-${id}-beschreibung`}
-      aria-pressed={nurHinzufuegen ? undefined : aktiv}
-      aria-disabled={nurHinzufuegen && aktiv ? true : undefined}
+      aria-pressed={aktiv}
       data-aktiv={aktiv}
-      title={aktiv && !nurHinzufuegen ? `${name} entfernen` : undefined}
-      onClick={nurHinzufuegen && aktiv ? undefined : onClick}
+      title={aktiv ? `${name} entfernen` : `${name} hinzufügen`}
+      onClick={onClick}
     >
       <span className="erweiterung-bild">
         <svg viewBox="0 0 240 130" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -98,17 +96,16 @@ function Karte({ id, name, beschreibung, farbe, aktiv, nurHinzufuegen, onClick }
       <span className="erweiterung-text">
         <strong>{name}</strong>
         <span id={`erweiterung-${id}-beschreibung`}>{beschreibung}</span>
-        {aktiv && <span className="erweiterung-aktiv">Hinzugefügt</span>}
       </span>
     </button>
   );
 }
 
-export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, onErweiterungToggle, onZusatzbereichHinzufuegen, onSchliessen }: {
+export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, onErweiterungToggle, onZusatzbereichToggle, onSchliessen }: {
   erweiterungen: readonly ErweiterungId[];
   zusatzbereiche: readonly ZusatzbereichId[];
   onErweiterungToggle: (id: ErweiterungId) => void;
-  onZusatzbereichHinzufuegen: (id: ZusatzbereichId) => void;
+  onZusatzbereichToggle: (id: ZusatzbereichId) => void;
   onSchliessen: () => void;
 }) {
   const schliessenRef = useRef<HTMLButtonElement>(null);
@@ -134,7 +131,7 @@ export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, onErweiterun
         <h3>Weitere Blöcke</h3>
         <div className="erweiterungen-raster">
           {(Object.keys(ZUSATZBEREICHE) as ZusatzbereichId[]).map((id) => (
-            <Karte key={id} id={id} {...ZUSATZBEREICHE[id]} beschreibung={BESCHREIBUNGEN[id]} aktiv={zusatzbereiche.includes(id)} nurHinzufuegen onClick={() => onZusatzbereichHinzufuegen(id)} />
+            <Karte key={id} id={id} {...ZUSATZBEREICHE[id]} beschreibung={BESCHREIBUNGEN[id]} aktiv={zusatzbereiche.includes(id)} onClick={() => onZusatzbereichToggle(id)} />
           ))}
         </div>
         <h3>Sensoren & Motoren</h3>

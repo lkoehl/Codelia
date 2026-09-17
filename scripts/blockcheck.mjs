@@ -34,6 +34,8 @@ Blockly.defineBlocksWithJsonArray(blockDefinitions);
 // unbemerkt aus der Prüfung, sobald eine Kategorie dynamisch wird.
 const BLOECKE_DYNAMISCHER_KATEGORIEN = {
   CODELIA_VARIABLES: [
+    "codelia_var_number_set", "codelia_var_number_get", "codelia_var_number_change",
+    "codelia_var_text_set", "codelia_var_text_get",
     "variables_set", "variables_get", "math_change",
   ],
   CODELIA_LISTS: [
@@ -48,6 +50,9 @@ const BLOECKE_DYNAMISCHER_KATEGORIEN = {
 };
 
 const ALLE_ZUSATZBEREICHE = ["listen", "funk", "ton", "pins"];
+const START_DEKLARATIONEN = new Set([
+  "codelia_var_number_declare", "codelia_var_text_declare", "codelia_list_declare",
+]);
 
 function sammleTypen(knoten, hinein = []) {
   for (const kind of knoten.contents ?? []) {
@@ -69,10 +74,10 @@ function sammleTypen(knoten, hinein = []) {
 
 // Alle optionalen Pakete aktivieren, damit ihre Blöcke genauso streng wie
 // der Einstiegs-Werkzeugkasten geprüft werden.
-const typen = [...new Set(sammleTypen(baueWerkzeugkasten([
+const typen = [...new Set([...sammleTypen(baueWerkzeugkasten([
   "bodenfeuchte", "ultraschall", "co2",
   "servoboard",
-], ALLE_ZUSATZBEREICHE)))];
+], ALLE_ZUSATZBEREICHE)), ...START_DEKLARATIONEN])];
 const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] };
 
 for (const typ of typen) {
@@ -80,7 +85,9 @@ for (const typ of typen) {
   try {
     const hut = ws.newBlock("codelia_on_start");
     const block = ws.newBlock(typ);
-    if (block.previousConnection) {
+    if (START_DEKLARATIONEN.has(typ)) {
+      hut.getInput("DECLARATIONS").connection.connect(block.previousConnection);
+    } else if (block.previousConnection) {
       hut.nextConnection.connect(block.previousConnection);
     } else if (block.outputConnection) {
       // "setze Variable" prüft seinen Eingang nicht auf einen Typ und nimmt

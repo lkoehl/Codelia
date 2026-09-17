@@ -34,6 +34,27 @@ javascriptGenerator.forBlock["text_join"] = (block) => {
 
 javascriptGenerator.forBlock["codelia_on_start"] = () => null;
 
+javascriptGenerator.forBlock["codelia_var_number_get"] = javascriptGenerator.forBlock["variables_get"];
+javascriptGenerator.forBlock["codelia_var_text_get"] = javascriptGenerator.forBlock["variables_get"];
+javascriptGenerator.forBlock["codelia_var_number_set"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
+  return `${name} = ${value};\n`;
+};
+javascriptGenerator.forBlock["codelia_var_text_set"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return `${name} = ${value};\n`;
+};
+javascriptGenerator.forBlock["codelia_var_number_change"] = javascriptGenerator.forBlock["math_change"];
+javascriptGenerator.forBlock["codelia_var_number_declare"] = javascriptGenerator.forBlock["codelia_var_number_set"];
+javascriptGenerator.forBlock["codelia_var_text_declare"] = javascriptGenerator.forBlock["codelia_var_text_set"];
+javascriptGenerator.forBlock["codelia_list_declare"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "[]";
+  return `${name} = ${value};\n`;
+};
+
 javascriptGenerator.forBlock["codelia_forever"] = (block) => {
   const rumpf = javascriptGenerator.statementToCode(block, "DO");
   return `while (true) {\n  await ${M}.atme();\n${rumpf}}\n`;
@@ -306,6 +327,11 @@ export function generateSimJs(workspace: Blockly.Workspace): string {
   let code = "";
   for (const hut of workspace.getBlocksByType("codelia_on_start")) {
     if (!hut.isEnabled()) continue;
+    const ersteDeklaration = hut.getInputTargetBlock("DECLARATIONS");
+    if (ersteDeklaration) {
+      const deklarationen = javascriptGenerator.blockToCode(ersteDeklaration);
+      if (typeof deklarationen === "string") code += deklarationen;
+    }
     const erster = hut.getNextBlock();
     if (!erster) continue;
     const rumpf = javascriptGenerator.blockToCode(erster);

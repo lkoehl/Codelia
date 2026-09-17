@@ -340,7 +340,7 @@ body {
 }
 
 @media (hover: hover) {
-  .erweiterung-karte:hover:not([aria-disabled="true"]) {
+  .erweiterung-karte:hover {
     transform: translateY(-2px);
     border-color: var(--karten-farbe);
   }
@@ -353,7 +353,6 @@ body {
 }
 
 .erweiterung-karte[data-aktiv="true"] { border-color: color-mix(in oklab, var(--karten-farbe) 65%, var(--line)); }
-.erweiterung-karte[aria-disabled="true"] { cursor: default; }
 
 .erweiterung-bild {
   position: relative;
@@ -385,7 +384,6 @@ body {
 .erweiterung-text { display: flex; flex: 1; flex-direction: column; gap: 0.3rem; padding: 0.8rem 0.9rem 0.95rem; }
 .erweiterung-text strong { font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
 .erweiterung-text > span { font-size: 0.85rem; line-height: 1.35; color: var(--ink-soft); }
-.erweiterung-text .erweiterung-aktiv { margin-top: auto; padding-top: 0.3rem; color: var(--ok); font-size: 0.75rem; font-weight: 700; }
 
 @container (max-width: 22rem) {
   .erweiterungen-raster { grid-template-columns: minmax(0, 1fr); }
@@ -1075,6 +1073,44 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   border-color: transparent;
+}
+
+.variablen-typwahl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.variablen-typwahl legend { padding: 0 0 0.35rem; }
+
+.variablen-typwahl label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  min-height: 3.4rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.variablen-typwahl label:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+}
+
+.variablen-typwahl input { accent-color: var(--accent); }
+.variablen-typwahl label span { flex-basis: 100%; padding-left: 1.25rem; color: var(--ink-soft); font-size: 0.8rem; font-weight: 400; }
+.variablen-startwert-hinweis { margin: 0.7rem 0 0; color: var(--ink-soft); font-size: 0.86rem; line-height: 1.4; }
+
+@media (max-width: 420px) {
+  .variablen-typwahl { grid-template-columns: 1fr; }
 }
 
 .form-fehler {

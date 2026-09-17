@@ -15,6 +15,8 @@ import {
   baueWerkzeugkasten,
   ERWEITERUNGS_ALLE_BLOCKTYPEN,
   ERWEITERUNGEN,
+  gehoertZuZusatzbereich,
+  ZUSATZBEREICHE,
   type ErweiterungId,
   type ZusatzbereichId,
 } from "./blocks/toolbox";
@@ -25,6 +27,7 @@ import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
 import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
 import { aktiveBloecke } from "./blocks/program";
+import { fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
 import { ladeArbeitsraumSicher, pruefeArbeitsraum } from "./project/workspace";
 import { loescheMitWechsel } from "./project/actions";
@@ -133,33 +136,7 @@ function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
   }
   start.setDeletable(false);
   start.setMovable(false);
-}
-
-/** Legt eine Variable sichtbar am Programmanfang an. */
-function legeVariableAn(
-  workspace: Blockly.WorkspaceSvg,
-  variableId: string,
-  startwertTyp: "math_number" | "lists_create_empty",
-) {
-  const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
-  if (!start) return;
-
-  const bisherErsterBlock = start.getNextBlock();
-  if (start.nextConnection?.isConnected()) start.nextConnection.disconnect();
-
-  const setzer = workspace.newBlock("variables_set") as Blockly.BlockSvg;
-  const startwert = workspace.newBlock(startwertTyp) as Blockly.BlockSvg;
-  setzer.initSvg();
-  startwert.initSvg();
-  setzer.setFieldValue(variableId, "VAR");
-  if (startwertTyp === "math_number") startwert.setFieldValue("0", "NUM");
-  setzer.getInput("VALUE")?.connection?.connect(startwert.outputConnection);
-  start.nextConnection?.connect(setzer.previousConnection);
-  if (bisherErsterBlock?.previousConnection) {
-    setzer.nextConnection?.connect(bisherErsterBlock.previousConnection);
-  }
-  startwert.render();
-  setzer.render();
+  sichereDeklarationen(workspace, start);
 }
 
 function HeartMatrix() {
@@ -206,6 +183,7 @@ export default function App() {
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
   const [variablenArt, setVariablenArt] = useState<"variable" | "liste">("variable");
+  const [variablenTyp, setVariablenTyp] = useState<"Zahl" | "Text">("Zahl");
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
@@ -230,6 +208,7 @@ export default function App() {
   useEffect(() => {
     const beiNeuerVariable = () => {
       setVariablenArt("variable");
+      setVariablenTyp("Zahl");
       setVariablenName("");
       setVariablenFehler(null);
       setVariablenDialogOffen(true);
@@ -418,8 +397,10 @@ export default function App() {
 
     workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
       const variablen = workspace.getAllVariables();
-      const normaleVariablen = variablen.filter((variable) => variable.type !== "Liste");
-      const ersteVariable = normaleVariablen[0];
+      const zahlen = variablen.filter((variable) => variable.type === "Zahl");
+      const texte = variablen.filter((variable) => variable.type === "Text");
+      // Ältere Projekte verwendeten noch Variablen ohne festgelegten Typ.
+      const alteVariablen = variablen.filter((variable) => variable.type === "");
       const inhalt: object[] = [
         {
           kind: "button",
@@ -428,30 +409,54 @@ export default function App() {
         },
       ];
 
-      if (ersteVariable) {
-        const variableId = ersteVariable.getId();
-        inhalt.push(
+      if (zahlen.length) {
+        const variableId = zahlen[0].getId();
+        inhalt.push({ kind: "label", text: "Zahlen" },
           {
-            kind: "block",
-            type: "variables_set",
+            kind: "block", type: "codelia_var_number_set",
             fields: { VAR: { id: variableId } },
             inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } },
           },
           {
-            kind: "block",
-            type: "math_change",
+            kind: "block", type: "codelia_var_number_change",
             fields: { VAR: { id: variableId } },
             inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
           },
-          { kind: "label", text: "Deine Variablen" },
         );
-        for (const variable of normaleVariablen) {
-          inhalt.push({
-            kind: "block",
-            type: "variables_get",
-            fields: { VAR: { id: variable.getId() } },
-          });
-        }
+        for (const variable of zahlen) inhalt.push({
+          kind: "block", type: "codelia_var_number_get", fields: { VAR: { id: variable.getId() } },
+        });
+      }
+      if (texte.length) {
+        const variableId = texte[0].getId();
+        inhalt.push({ kind: "label", text: "Texte" },
+          {
+            kind: "block", type: "codelia_var_text_set",
+            fields: { VAR: { id: variableId } },
+            inputs: { VALUE: { shadow: { type: "text", fields: { TEXT: "" } } } },
+          },
+        );
+        for (const variable of texte) inhalt.push({
+          kind: "block", type: "codelia_var_text_get", fields: { VAR: { id: variable.getId() } },
+        });
+      }
+      if (alteVariablen.length) {
+        const variableId = alteVariablen[0].getId();
+        inhalt.push({ kind: "label", text: "Ältere Variablen ohne Typ" },
+          {
+            kind: "block", type: "variables_set",
+            fields: { VAR: { id: variableId } },
+            inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } },
+          },
+          {
+            kind: "block", type: "math_change",
+            fields: { VAR: { id: variableId } },
+            inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
+          },
+        );
+        for (const variable of alteVariablen) inhalt.push({
+          kind: "block", type: "variables_get", fields: { VAR: { id: variable.getId() } },
+        });
       }
 
       return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
@@ -459,6 +464,7 @@ export default function App() {
 
     workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", () => {
       setVariablenArt("variable");
+      setVariablenTyp("Zahl");
       setVariablenName("");
       setVariablenFehler(null);
       setVariablenDialogOffen(true);
@@ -782,21 +788,19 @@ export default function App() {
       setVariablenFehler("Gib deiner Variable einen Namen.");
       return;
     }
-    if (workspace.getVariable(neuerName)) {
+    if (workspace.getAllVariables().some((variable) =>
+      variable.name.toLocaleLowerCase("de") === neuerName.toLocaleLowerCase("de")
+    )) {
       setVariablenFehler(`Die Variable „${neuerName}“ gibt es bereits.`);
       return;
     }
 
-    const variable = workspace.createVariable(
-      neuerName,
-      variablenArt === "liste" ? "Liste" : "",
-    );
-    legeVariableAn(
-      workspace,
-      variable.getId(),
-      variablenArt === "liste" ? "lists_create_empty" : "math_number",
-    );
+    const typ = variablenArt === "liste" ? "Liste" : variablenTyp;
+    const variable = workspace.createVariable(neuerName, typ);
+    const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
+    if (start) fuegeDeklarationHinzu(workspace, start, variable.getId(), typ);
     workspace.refreshToolboxSelection();
+    workspace.getToolbox()?.clearSelection();
     setVariablenDialogOffen(false);
   }
 
@@ -813,10 +817,22 @@ export default function App() {
     );
   }
 
-  function handleZusatzbereichHinzufuegen(id: ZusatzbereichId) {
-    setZusatzbereiche((vorher) =>
-      vorher.includes(id) ? vorher : [...vorher, id],
-    );
+  function handleZusatzbereichToggle(id: ZusatzbereichId) {
+    if (!zusatzbereiche.includes(id)) {
+      setZusatzbereiche((vorher) => [...vorher, id]);
+      return;
+    }
+
+    const workspace = workspaceRef.current;
+    if (workspace?.getAllBlocks(false).some((block) => gehoertZuZusatzbereich(id, block.type))) {
+      setToast({
+        kind: "error",
+        text: `Entferne zuerst die ${ZUSATZBEREICHE[id].name}-Blöcke aus deinem Programm.`,
+      });
+      return;
+    }
+    setZusatzbereiche((vorher) => vorher.filter((bereich) => bereich !== id));
+    setToast({ kind: "ok", text: `${ZUSATZBEREICHE[id].name} wurde entfernt.` });
   }
 
   function handleErweiterungEntfernen(id: ErweiterungId) {
@@ -1107,7 +1123,7 @@ export default function App() {
                 if (erweiterungen.includes(id)) handleErweiterungEntfernen(id);
                 else handleErweiterungHinzufuegen(id);
               }}
-              onZusatzbereichHinzufuegen={handleZusatzbereichHinzufuegen}
+              onZusatzbereichToggle={handleZusatzbereichToggle}
               onSchliessen={handleErweiterungenSchliessen}
             />
           )}
@@ -1244,6 +1260,26 @@ export default function App() {
               placeholder={variablenArt === "liste" ? "z. B. Messwerte" : "z. B. Punkte"}
               autoFocus
             />
+            {variablenArt === "variable" && (
+              <fieldset className="variablen-typwahl">
+                <legend className="form-label">Typ der Variable</legend>
+                <label>
+                  <input type="radio" name="variablen-typ" value="Zahl"
+                    checked={variablenTyp === "Zahl"}
+                    onChange={() => setVariablenTyp("Zahl")} />
+                  Zahl <span>Startwert 0</span>
+                </label>
+                <label>
+                  <input type="radio" name="variablen-typ" value="Text"
+                    checked={variablenTyp === "Text"}
+                    onChange={() => setVariablenTyp("Text")} />
+                  Text <span>Startwert leer</span>
+                </label>
+              </fieldset>
+            )}
+            <p className="variablen-startwert-hinweis">
+              Den Startwert kannst du direkt im Variablenbereich von „Beim Start“ ändern.
+            </p>
             {variablenFehler && <p className="form-fehler" role="alert">{variablenFehler}</p>}
             <div className="dialog-aktionen dialog-aktionen-rechts">
               <button

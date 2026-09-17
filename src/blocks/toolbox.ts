@@ -38,6 +38,16 @@ export const ZUSATZBEREICHE: Record<ZusatzbereichId, {
   pins: { name: "Pins", farbe: "#6B7E9F" },
 };
 
+/** Prüft, ob ein Blocktyp zu einem optionalen Werkzeugkastenbereich gehört. */
+export function gehoertZuZusatzbereich(id: ZusatzbereichId, typ: string): boolean {
+  switch (id) {
+    case "listen": return typ.startsWith("lists_") || typ.startsWith("codelia_list_");
+    case "funk": return typ.startsWith("codelia_radio_");
+    case "pins": return typ.startsWith("codelia_pin_read_") || typ.startsWith("codelia_pin_write_");
+    case "ton": return ["codelia_play_melody", "codelia_tone", "codelia_sound", "codelia_say"].includes(typ);
+  }
+}
+
 export const ERWEITERUNGS_BLOCKTYPEN: Record<ErweiterungId, string> = {
   bodenfeuchte: "codelia_soil_moisture",
   ultraschall: "codelia_ultrasonic",

@@ -13,7 +13,10 @@ export function aktiveBloecke(workspace: Blockly.Workspace): Blockly.Block[] {
     besuche(block.getNextBlock());
   }
   for (const start of workspace.getBlocksByType("codelia_on_start", false)) {
-    if (start.isEnabled()) besuche(start.getNextBlock());
+    if (start.isEnabled()) {
+      besuche(start.getInputTargetBlock("DECLARATIONS"));
+      besuche(start.getNextBlock());
+    }
   }
   return ergebnis;
 }

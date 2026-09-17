@@ -4,6 +4,8 @@
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
 import { STANDARD_MUSTER } from "./matrix";
 import "./startPlus";
+import "./typedVariables";
+import "./declarations";
 import { BLOCK_FARBEN } from "./palette";
 
 const COLOR_AKTION = BLOCK_FARBEN.aktion;
@@ -11,6 +13,7 @@ const COLOR_SENSOREN = BLOCK_FARBEN.sensoren;
 const COLOR_KONTROLLE = BLOCK_FARBEN.kontrolle;
 const COLOR_FARBEN = BLOCK_FARBEN.leds;
 const COLOR_BILDER = BLOCK_FARBEN.aktion;
+const COLOR_VARIABLEN = BLOCK_FARBEN.variablen;
 
 // Die Beschriftungen entsprechen direkt dem Aufdruck auf dem ServoBoard.
 // Damit muss niemand eine willkürliche Portnummer zur richtigen Buchse
@@ -36,6 +39,8 @@ export const blockDefinitions: BlockDefinition[] = [
     type: "codelia_on_start",
     message0: "%1 Beim Start",
     args0: [{ type: "field_start_plus", name: "VARIABLE_HINZUFUEGEN" }],
+    message1: "Variablen %1",
+    args1: [{ type: "input_statement", name: "DECLARATIONS", check: "CodeliaDeclaration" }],
     nextStatement: null,
     hat: "cap",
     colour: COLOR_KONTROLLE,
@@ -52,6 +57,99 @@ export const blockDefinitions: BlockDefinition[] = [
     colour: COLOR_KONTROLLE,
     tooltip:
       "Diese Blöcke laufen immer wieder von vorne, bis der Calliope ausgeschaltet wird.",
+  },
+  // Eigene Variablenblöcke halten den beim Anlegen gewählten Typ fest.
+  // Blocklys allgemeine Variablenblöcke bleiben für ältere Projekte erhalten.
+  {
+    type: "codelia_var_number_declare",
+    message0: "Erstelle Variable %1 vom Typ Zahl",
+    args0: [{ type: "field_codelia_number_declaration", name: "VAR" }],
+    message1: "mit Startwert %1",
+    args1: [{ type: "input_value", name: "VALUE", check: "Number" }],
+    previousStatement: "CodeliaDeclaration",
+    nextStatement: "CodeliaDeclaration",
+    colour: COLOR_VARIABLEN,
+    extensions: ["codelia_declaration_menu"],
+    tooltip: "Legt eine Zahlenvariable an. Der Startwert wird beim Programmstart gesetzt.",
+  },
+  {
+    type: "codelia_var_text_declare",
+    message0: "Erstelle Variable %1 vom Typ Text",
+    args0: [{ type: "field_codelia_text_declaration", name: "VAR" }],
+    message1: "mit Startwert %1",
+    args1: [{ type: "input_value", name: "VALUE", check: "String" }],
+    previousStatement: "CodeliaDeclaration",
+    nextStatement: "CodeliaDeclaration",
+    colour: COLOR_VARIABLEN,
+    extensions: ["codelia_declaration_menu"],
+    tooltip: "Legt eine Textvariable an. Der Startwert wird beim Programmstart gesetzt.",
+  },
+  {
+    type: "codelia_list_declare",
+    message0: "Erstelle Liste %1",
+    args0: [{ type: "field_codelia_list_declaration", name: "VAR" }],
+    message1: "mit Startwert %1",
+    args1: [{ type: "input_value", name: "VALUE", check: "Array" }],
+    previousStatement: "CodeliaDeclaration",
+    nextStatement: "CodeliaDeclaration",
+    colour: COLOR_VARIABLEN,
+    extensions: ["codelia_declaration_menu"],
+    tooltip: "Legt eine leere Liste beim Programmstart an.",
+  },
+  {
+    type: "codelia_var_number_get",
+    message0: "Zahl %1",
+    args0: [{ type: "field_codelia_number_variable", name: "VAR" }],
+    output: "Number",
+    colour: COLOR_VARIABLEN,
+    tooltip: "Liest den Wert dieser Zahlenvariable.",
+  },
+  {
+    type: "codelia_var_number_set",
+    message0: "setze Zahl %1 auf %2",
+    args0: [
+      { type: "field_codelia_number_variable", name: "VAR" },
+      { type: "input_value", name: "VALUE", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    inputsInline: true,
+    colour: COLOR_VARIABLEN,
+    tooltip: "Setzt eine Zahlenvariable auf einen Zahlenwert.",
+  },
+  {
+    type: "codelia_var_number_change",
+    message0: "ändere Zahl %1 um %2",
+    args0: [
+      { type: "field_codelia_number_variable", name: "VAR" },
+      { type: "input_value", name: "DELTA", check: "Number" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    inputsInline: true,
+    colour: COLOR_VARIABLEN,
+    tooltip: "Addiert einen Zahlenwert zu dieser Variablen.",
+  },
+  {
+    type: "codelia_var_text_get",
+    message0: "Text %1",
+    args0: [{ type: "field_codelia_text_variable", name: "VAR" }],
+    output: "String",
+    colour: COLOR_VARIABLEN,
+    tooltip: "Liest den Wert dieser Textvariable.",
+  },
+  {
+    type: "codelia_var_text_set",
+    message0: "setze Text %1 auf %2",
+    args0: [
+      { type: "field_codelia_text_variable", name: "VAR" },
+      { type: "input_value", name: "VALUE", check: "String" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    inputsInline: true,
+    colour: COLOR_VARIABLEN,
+    tooltip: "Setzt eine Textvariable auf einen Textwert.",
   },
   {
     // Eine Wiederholung ist hier bewusst ein Endblock: Was danach käme,
