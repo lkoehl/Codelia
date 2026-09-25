@@ -61,11 +61,10 @@ import { BluetoothIcon, DownloadIcon, HakenIcon, WarnIcon } from "./icons";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
-// Der einzige Flyout-Knopf ist „Neue Variable anlegen“. Großzügige Maße machen
-// ihn zu einem klaren Einstiegspunkt statt zu einem unscheinbaren Textchip.
-Blockly.FlyoutButton.TEXT_MARGIN_X = 48;
-Blockly.FlyoutButton.TEXT_MARGIN_Y = 16;
-Blockly.FlyoutButton.BORDER_RADIUS = 10;
+// Die Erstellen-Knöpfe in Variablen und Listen sind kompakt und gut zu treffen.
+Blockly.FlyoutButton.TEXT_MARGIN_X = 7;
+Blockly.FlyoutButton.TEXT_MARGIN_Y = 17;
+Blockly.FlyoutButton.BORDER_RADIUS = 12;
 
 const HEART = [
   [0, 1, 0, 1, 0],
@@ -394,7 +393,7 @@ export default function App() {
       const inhalt: object[] = [
         {
           kind: "button",
-          text: "Neue Variable anlegen",
+          text: "＋ Neue Variable anlegen",
           callbackKey: "CODELIA_CREATE_VARIABLE",
         },
       ];
@@ -472,10 +471,9 @@ export default function App() {
         (variable) => variable.type === "Liste",
       );
       const inhalt: object[] = [
-        { kind: "label", text: "Listen" },
         {
           kind: "button",
-          text: "Neue Liste anlegen",
+          text: "＋ Neue Liste anlegen",
           callbackKey: "CODELIA_CREATE_LIST",
         },
       ];

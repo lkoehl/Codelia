@@ -13,6 +13,7 @@ const COLOR_KONTROLLE = BLOCK_FARBEN.kontrolle;
 const COLOR_FARBEN = BLOCK_FARBEN.leds;
 const COLOR_BILDER = BLOCK_FARBEN.aktion;
 const COLOR_VARIABLEN = BLOCK_FARBEN.variablen;
+const COLOR_LISTEN = BLOCK_FARBEN.listen;
 
 // Die Beschriftungen entsprechen direkt dem Aufdruck auf dem ServoBoard.
 // Damit muss niemand eine willkürliche Portnummer zur richtigen Buchse
@@ -194,7 +195,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     inputsInline: true,
     tooltip: "Hängt einen neuen Wert an das Ende einer Liste an.",
   },
@@ -203,7 +204,7 @@ export const blockDefinitions: BlockDefinition[] = [
     message0: "Länge der Liste %1",
     args0: [{ type: "input_value", name: "LISTE", check: "Array" }],
     output: "Number",
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     tooltip: "Gibt zurück, wie viele Elemente die Liste enthält.",
   },
   {
@@ -211,7 +212,7 @@ export const blockDefinitions: BlockDefinition[] = [
     message0: "Liste %1 ist leer",
     args0: [{ type: "input_value", name: "LISTE", check: "Array" }],
     output: "Boolean",
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     tooltip: "Ist wahr, wenn die Liste kein Element enthält.",
   },
   {
@@ -222,7 +223,7 @@ export const blockDefinitions: BlockDefinition[] = [
       { type: "input_value", name: "LISTE", check: "Array" },
     ],
     output: null,
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     inputsInline: true,
     tooltip: "Liest ein Element aus der Liste. Das erste Element hat den Index 0.",
   },
@@ -236,7 +237,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     inputsInline: true,
     tooltip: "Ersetzt ein Element in der Liste. Das erste Element hat den Index 0.",
   },
@@ -249,7 +250,7 @@ export const blockDefinitions: BlockDefinition[] = [
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: "#745AC6",
+    colour: COLOR_LISTEN,
     inputsInline: true,
     tooltip: "Entfernt ein Element aus der Liste. Das erste Element hat den Index 0.",
   },

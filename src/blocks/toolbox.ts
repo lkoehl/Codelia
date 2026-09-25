@@ -24,7 +24,7 @@ export const ERWEITERUNGEN: Record<ErweiterungId, {
   bodenfeuchte: { name: "Bodenfeuchtigkeit", beschreibung: "Misst, wie trocken oder feucht die Erde ist.", farbe: "#6F9C3A" },
   ultraschall: { name: "Ultraschall-Sensor", beschreibung: "Misst Abstände mit einem Ultraschallimpuls.", farbe: "#467EC1" },
   co2: { name: "CO₂-Sensor", beschreibung: "Misst CO₂, Temperatur und Luftfeuchtigkeit.", farbe: "#D86A45" },
-  servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: "#C8732E" },
+  servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: "#5E4E94" },
 };
 
 /** Bereiche, die erst auf Wunsch als eigener Reiter eingeblendet werden. */
@@ -32,7 +32,7 @@ export const ZUSATZBEREICHE: Record<ZusatzbereichId, {
   name: string;
   farbe: string;
 }> = {
-  listen: { name: "Listen", farbe: "#745AC6" },
+  listen: { name: "Listen", farbe: BLOCK_FARBEN.listen },
   funk: { name: "Funk", farbe: "#8EA600" },
   ton: { name: "Ton", farbe: "#9B6AA8" },
   pins: { name: "Pins", farbe: "#6B7E9F" },

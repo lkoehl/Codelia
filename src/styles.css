@@ -1242,28 +1242,38 @@ body {
   margin: 1.25rem 0 0;
 }
 
-/* Blocklys Standard-Flyoutknopf ist absichtlich sehr neutral. In der
-   Variablenkategorie wird er zum klaren, einladenden Einstiegspunkt. */
+/* Erstellen-Knöpfe in den Variablen- und Listen-Flyouts. */
 .blocklyFlyoutButtonBackground {
-  fill: #9186b9 !important;
-  stroke: color-mix(in srgb, #9186b9 78%, #675d8a) !important;
-  stroke-width: 1 !important;
+  fill: #7139bb !important;
+  stroke: #582693 !important;
+  stroke-width: 1.5 !important;
+  transition: fill 160ms ease, stroke 160ms ease;
 }
 
 .blocklyFlyoutButtonShadow {
-  fill: #675d8a !important;
-  fill-opacity: 0.28 !important;
+  fill: #4d247e !important;
+  fill-opacity: 0.2 !important;
 }
 
 .blocklyFlyoutButton .blocklyText {
-  fill: #fffdf6 !important;
+  fill: #fffaf5 !important;
   font-family: "Atkinson Hyperlegible", sans-serif !important;
   font-size: 13px !important;
   font-weight: 700 !important;
 }
 
 .blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground {
-  fill: #7f74aa !important;
+  fill: #5f2ca5 !important;
+  stroke: #4d1f8b !important;
+}
+
+.blocklyFlyoutButton:focus-visible .blocklyFlyoutButtonBackground {
+  stroke: #2f1458 !important;
+  stroke-width: 3 !important;
+}
+
+.blocklyFlyoutButton:active .blocklyFlyoutButtonBackground {
+  fill: #51238f !important;
 }
 
 /* ---------- Simulator ---------- */

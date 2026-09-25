@@ -6,9 +6,9 @@ export const BLOCK_FARBEN = {
   sensoren: "#00864A",
   kontrolle: "#D52E40",
   logik: "#007E99",
-  mathematik: "#3F51D9",
+  mathematik: "#916900",
   text: "#B72887",
-  leds: "#C02D56",
+  leds: "#B94A14",
   variablen: "#803DE0",
-  listen: "#6750CE",
+  listen: "#4B6128",
 } as const;
