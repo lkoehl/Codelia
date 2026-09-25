@@ -11,7 +11,7 @@ import { loescheMitWechsel } from '../src/project/actions.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher } from '../src/project/workspace.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
 import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
-import { fuegeDeklarationHinzu, sichereDeklarationen } from '../src/blocks/declarations.ts';
+import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from '../src/blocks/declarations.ts';
 import { generatePython } from '../src/blocks/generator.ts';
 import { generateSimJs } from '../src/sim/generator.ts';
 import { Maschine, SimFehler } from '../src/sim/machine.ts';
@@ -143,6 +143,29 @@ await pruefung('Zahl und Text behalten Typ und Startwert beim Speichern', () => 
   assert.equal(ersteDeklaration.isDeletable(), false);
   assert.match(generatePython(zurueck), /Punkte = 7[\s\S]*Gruss = 'Moin'/);
   zurueck.dispose(); ws.dispose();
+});
+await pruefung('Leere Variablenbereiche verschwinden und kehren bei Bedarf zurück', () => {
+  const ws = arbeitsraum();
+  const start = ws.getBlocksByType('codelia_on_start', false)[0];
+  const ersterProgrammschritt = start.getNextBlock();
+  aktualisiereVariablenbereich(ws, start);
+  assert.equal(start.getInput('DECLARATIONS'), null);
+  assert.equal(start.getNextBlock(), ersterProgrammschritt);
+
+  const variable = ws.createVariable('Punkte', 'Zahl');
+  const deklaration = fuegeDeklarationHinzu(ws, start, variable.getId(), 'Zahl');
+  assert.equal(start.getInputTargetBlock('DECLARATIONS'), deklaration);
+  const zurueck = arbeitsraum(Blockly.serialization.workspaces.save(ws));
+  assert.equal(zurueck.getBlocksByType('codelia_on_start', false)[0]
+    .getInputTargetBlock('DECLARATIONS')?.type, 'codelia_var_number_declare');
+  zurueck.dispose();
+
+  Blockly.dialog.setConfirm((_message, antwort) => antwort(true));
+  ws.deleteVariableById(variable.getId());
+  aktualisiereVariablenbereich(ws, start);
+  assert.equal(start.getInput('DECLARATIONS'), null);
+  assert.equal(start.getNextBlock(), ersterProgrammschritt);
+  ws.dispose();
 });
 await pruefung('Deklarationen bleiben vor dem Programm und überstehen den Datei-Rundweg', () => {
   const ws = arbeitsraum();

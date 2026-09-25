@@ -95,3 +95,19 @@ export function SchliessenIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function BluetoothIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 2.5v19l6-5.5-12-8M12 2.5l6 5.5-12 8" />
+    </Svg>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.5v11m-4-4 4 4 4-4M4.5 16.5v3h15v-3" />
+    </Svg>
+  );
+}

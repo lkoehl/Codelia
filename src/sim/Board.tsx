@@ -307,7 +307,7 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
             />
             <text
               x={px}
-              y={-15.5}
+              y={-16}
               className="board-taster-text"
               textAnchor="middle"
               dominantBaseline="central"

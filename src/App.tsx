@@ -27,7 +27,7 @@ import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
 import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
 import { aktiveBloecke } from "./blocks/program";
-import { fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
+import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
 import { ladeArbeitsraumSicher, pruefeArbeitsraum } from "./project/workspace";
 import { loescheMitWechsel } from "./project/actions";
@@ -56,7 +56,8 @@ import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import type { Beispielprogramm } from "./project/examples";
 import { useCalliope } from "./device/useCalliope";
-import { HakenIcon, WarnIcon } from "./icons";
+import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
+import { BluetoothIcon, DownloadIcon, HakenIcon, WarnIcon } from "./icons";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
@@ -137,6 +138,7 @@ function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
   start.setDeletable(false);
   start.setMovable(false);
   sichereDeklarationen(workspace, start);
+  aktualisiereVariablenbereich(workspace, start);
 }
 
 function HeartMatrix() {
@@ -203,22 +205,10 @@ export default function App() {
   const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
   bereicheRef.current = { erweiterungen, zusatzbereiche };
 
-  // Das Plus direkt am Startblock ist der schnellste Weg, eine Variable als
-  // sichtbaren Teil des Programms anzulegen.
-  useEffect(() => {
-    const beiNeuerVariable = () => {
-      setVariablenArt("variable");
-      setVariablenTyp("Zahl");
-      setVariablenName("");
-      setVariablenFehler(null);
-      setVariablenDialogOffen(true);
-    };
-    window.addEventListener("codelia-neue-variable", beiNeuerVariable);
-    return () => window.removeEventListener("codelia-neue-variable", beiNeuerVariable);
-  }, []);
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const mini = useCalliope();
+  const bluetooth = useCalliopeBluetooth();
 
   const refresh = useCallback(() => {
     const ws = workspaceRef.current;
@@ -554,6 +544,11 @@ export default function App() {
       // Vergleich mit Events.UI ließ fast jedes Herumklicken durch.
       if (event.isUiEvent) return;
 
+      if (event.type === Blockly.Events.VAR_CREATE || event.type === Blockly.Events.VAR_DELETE) {
+        const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
+        if (start) aktualisiereVariablenbereich(workspace, start);
+      }
+
       if (
         strukturelleEreignisse.has(event.type) &&
         orphanFrameRef.current === undefined
@@ -638,6 +633,12 @@ export default function App() {
     setToast({ kind: "error", text: mini.fehler });
     mini.fehlerSchliessen();
   }, [mini.fehler, mini.fehlerSchliessen]);
+
+  useEffect(() => {
+    if (!bluetooth.fehler) return;
+    setToast({ kind: "error", text: bluetooth.fehler });
+    bluetooth.fehlerSchliessen();
+  }, [bluetooth.fehler, bluetooth.fehlerSchliessen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -896,6 +897,14 @@ export default function App() {
     }
   }
 
+  async function handleBluetoothUebertragen() {
+    const ergebnis = await erzeugeHex();
+    if (!ergebnis) return;
+    if (await bluetooth.uebertragen(ergebnis.hex)) {
+      setToast({ kind: "ok", text: "Per Bluetooth übertragen. Das Programm startet auf dem Calliope mini." });
+    }
+  }
+
   async function handleDownload() {
     const ergebnis = await erzeugeHex();
     if (ergebnis === null) return;
@@ -909,8 +918,12 @@ export default function App() {
       const link = document.createElement("a");
       link.href = url;
       link.download = `${safeName}.hex`;
+      document.body.append(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      // Safari/WebKit übernimmt Blob-Downloads verzögert. Die URL erst nach
+      // der Übergabe an den Download-Manager freigeben.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setToast({
         kind: "ok",
         text: `„${safeName}.hex“ wurde geladen. Kopiere die Datei auf das Laufwerk „MINI“ — das Programm startet dann automatisch.`,
@@ -964,40 +977,42 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
-          <HeartMatrix />
-          <span className="brand-name">Codelia</span>
+        <div className="topbar-project">
+          <div className="brand">
+            <HeartMatrix />
+            <span className="brand-name">Codelia</span>
+          </div>
+          <div className="project-heading">
+            <input
+              className="project-name"
+              value={name}
+              onChange={(e) => {
+                const neuerName = e.target.value;
+                aktuellRef.current.name = neuerName;
+                setName(neuerName);
+                scheduleAutosave();
+              }}
+              onBlur={scheduleAutosave}
+              placeholder="Projektname"
+              aria-label="Projektname"
+            />
+            <span className={`save-status save-status-${speicherstatus}`} role="status">
+              {speicherstatus === "gespeichert" ? "Auf Gerät gespeichert" : speicherstatus === "fehler" ? "Nicht gespeichert · bitte als Datei sichern" : "Wird gespeichert …"}
+            </span>
+          </div>
+          <button
+            className="btn-quiet project-open"
+            onClick={() => {
+              setEintraege(listeProjekte());
+              setDialogOffen(true);
+            }}
+            title="Projekte verwalten"
+          >
+            Projekte
+          </button>
         </div>
-        <div className="project-heading">
-        <input
-          className="project-name"
-          value={name}
-          onChange={(e) => {
-            const neuerName = e.target.value;
-            aktuellRef.current.name = neuerName;
-            setName(neuerName);
-            scheduleAutosave();
-          }}
-          onBlur={scheduleAutosave}
-          placeholder="Projektname"
-          aria-label="Projektname"
-        />
-        <span className={`save-status save-status-${speicherstatus}`} role="status">
-          {speicherstatus === "gespeichert" ? "Auf diesem Gerät gespeichert" : speicherstatus === "fehler" ? "Nicht gespeichert · bitte als Datei sichern" : "Wird gespeichert …"}
-        </span>
-        </div>
-        <button
-          className="btn-secondary"
-          onClick={() => {
-            setEintraege(listeProjekte());
-            setDialogOffen(true);
-          }}
-          title="Projekte verwalten"
-        >
-          Projekte
-        </button>
         <div className="topbar-actions">
-          <div className="topbar-history" role="group" aria-label="Bearbeitung">
+          <div className="topbar-tools" role="group" aria-label="Bearbeitung und Ansicht">
             <button
               className="icon-btn"
               title="Rückgängig"
@@ -1034,62 +1049,86 @@ export default function App() {
                 />
               </svg>
             </button>
-          </div>
-          <button
-            className="icon-btn sidebar-toggle"
-            title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
-            aria-label={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
-            aria-controls="arbeits-seitenleiste"
-            aria-expanded={seitenleisteOffen}
-            onClick={() => setSeitenleisteOffen((offen) => !offen)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M4 5.5h16v13H4zM14 5.5v13M16.5 10l2 2-2 2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          {mini.unterstuetzt && mini.status === "getrennt" && (
-            <button className="btn-secondary" onClick={mini.verbinden}>
-              Calliope verbinden
+            <button
+              className="icon-btn sidebar-toggle"
+              title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+              aria-label={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+              aria-controls="arbeits-seitenleiste"
+              aria-expanded={seitenleisteOffen}
+              onClick={() => setSeitenleisteOffen((offen) => !offen)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 5.5h16v13H4zM14 5.5v13M16.5 10l2 2-2 2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
-          )}
-          {mini.status === "verbindet" && (
-            <span className="verbindung-status">Verbinde …</span>
-          )}
-          {(mini.status === "verbunden" || mini.status === "uebertraegt") && (
+          </div>
+          <div className="topbar-device" role="group" aria-label="Calliope mini verbinden und übertragen">
+            {mini.unterstuetzt && mini.status === "getrennt" && bluetooth.status === "getrennt" && (
+            <button className="btn-secondary topbar-usb" onClick={mini.verbinden} title="Calliope mini per USB-Kabel verbinden">
+              Per Kabel verbinden
+            </button>
+            )}
+            {mini.status === "verbindet" && (
+            <span className="verbindung-status">USB verbindet …</span>
+            )}
+            {(mini.status === "verbunden" || mini.status === "uebertraegt") && (
             <>
               <button
-                className="btn-secondary"
+                className="btn-quiet connection-connected"
                 onClick={mini.trennen}
-                title="Verbindung zum Calliope mini trennen"
+                title="USB-Verbindung zum Calliope mini trennen"
               >
-                Verbunden
+                USB verbunden
               </button>
               <button
-                className="btn-primary"
+                className="btn-primary topbar-transfer"
                 onClick={handleUebertragen}
                 disabled={mini.status === "uebertraegt"}
+                title="Programm auf den Calliope mini übertragen"
               >
                 {mini.status !== "uebertraegt"
-                  ? "Auf den Calliope übertragen"
+                  ? "Übertragen"
                   : mini.fortschritt > 0
                     ? `Überträgt … ${Math.round(mini.fortschritt * 100)} %`
                     : "Überträgt …"}
               </button>
             </>
-          )}
+            )}
+            {bluetooth.unterstuetzt && bluetooth.status === "getrennt" &&
+            (mini.status === "getrennt" || mini.status === "nicht-unterstuetzt") && (
+            <button className="icon-btn bluetooth-btn" onClick={bluetooth.verbinden} title="Calliope mini 3 per Bluetooth verbinden" aria-label="Bluetooth verbinden">
+              <BluetoothIcon />
+            </button>
+            )}
+            {bluetooth.status === "verbindet" && <span className="verbindung-status">Bluetooth verbindet …</span>}
+            {(bluetooth.status === "verbunden" || bluetooth.status === "uebertraegt") && (
+            <>
+              <button className="icon-btn bluetooth-btn connection-connected" onClick={bluetooth.trennen} title="Bluetooth verbunden · Verbindung trennen" aria-label="Bluetooth-Verbindung trennen">
+                <BluetoothIcon />
+              </button>
+              <button className="btn-primary topbar-transfer" onClick={handleBluetoothUebertragen} disabled={bluetooth.status === "uebertraegt"} title="Programm per Bluetooth auf den Calliope mini übertragen">
+                {bluetooth.status === "uebertraegt"
+                  ? `Bluetooth … ${Math.round(bluetooth.fortschritt * 100)} %`
+                  : "Übertragen"}
+              </button>
+            </>
+            )}
+          </div>
           <button
-            className="btn-secondary"
+            className="btn-quiet topbar-download"
             onClick={handleDownload}
             title="Programm als .hex-Datei für den Calliope mini herunterladen"
+            aria-label="Programm als .hex-Datei herunterladen"
           >
-            Für Calliope herunterladen <span className="download-format">.hex</span>
+            <DownloadIcon />
+            <span>.hex laden</span>
           </button>
           <button
             className="icon-btn"
@@ -1166,19 +1205,19 @@ export default function App() {
                 <ol>
                   <li>
                     Calliope mini 3 per USB anschließen und oben auf{" "}
-                    <strong>„Calliope verbinden“</strong> klicken.
+                    <strong>„Per Kabel verbinden“</strong> klicken.
                   </li>
                   <li>
                     Im Fenster des Browsers den Calliope auswählen und
                     bestätigen.
                   </li>
                   <li>
-                    <strong>„Auf den Calliope übertragen“</strong> — fertig.
+                    <strong>„Übertragen“</strong> — fertig.
                     Danach genügt für jede Änderung ein Klick.
                   </li>
                 </ol>
                 <p className="help-alt">
-                  Geht auch ohne Verbinden: <strong>„Für Calliope herunterladen“</strong>{" "}
+                  Geht auch ohne Verbinden: <strong>„.hex laden“</strong>{" "}
                   und die Datei auf das Laufwerk <strong>„MINI“</strong>{" "}
                   kopieren.
                 </p>
@@ -1187,7 +1226,7 @@ export default function App() {
               <>
                 <ol>
                   <li>
-                    Auf <strong>„Für Calliope herunterladen“</strong> tippen — die Datei
+                    Auf <strong>„.hex laden“</strong> tippen — die Datei
                     wird gespeichert.
                   </li>
                   <li>
@@ -1206,6 +1245,25 @@ export default function App() {
                 </p>
               </>
             )}
+            {bluetooth.unterstuetzt ? (
+              <p className="help-alt">
+                <strong>Bluetooth am Computer:</strong> Drücke dreimal Reset am Calliope mini 3,
+                dann oben auf das <strong>Bluetooth-Symbol</strong>. Diese Übertragung wird
+                derzeit am echten Gerät geprüft. Nach jeder Übertragung
+                startet das Programm und Bluetooth muss mit dreimal Reset erneut eingeschaltet werden.
+                Wenn die Firmware nicht passt, lade die HEX-Datei zuerst einmal per USB oder mit der Calliope-App auf das Gerät.
+              </p>
+            ) : (
+              <p className="help-alt">
+                Für Bluetooth direkt von dieser Website brauchst du Chrome oder Edge auf einem
+                Computer mit Bluetooth. Auf dem iPad nutze die Calliope-App.
+              </p>
+            )}
+            <p className="help-alt">
+              <strong>iPad:</strong> Lade die HEX-Datei in Safari herunter und öffne sie über
+              „Teilen“ in der offiziellen Calliope-App. Dort kannst du das gespeicherte
+              Programm per Bluetooth auf den mini 3 übertragen.
+            </p>
           </section>
         </aside>
       </main>

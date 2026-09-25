@@ -3,7 +3,6 @@
 //
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
 import { STANDARD_MUSTER } from "./matrix";
-import "./startPlus";
 import "./typedVariables";
 import "./declarations";
 import { BLOCK_FARBEN } from "./palette";
@@ -37,8 +36,7 @@ export const blockDefinitions: BlockDefinition[] = [
     // ein Hut-Element, an das unten Blöcke andocken. Oben lässt sich nichts
     // anschließen, und er umrahmt die Blöcke nicht, sondern steht nur davor.
     type: "codelia_on_start",
-    message0: "%1 Beim Start",
-    args0: [{ type: "field_start_plus", name: "VARIABLE_HINZUFUEGEN" }],
+    message0: "Beim Start",
     message1: "Variablen %1",
     args1: [{ type: "input_statement", name: "DECLARATIONS", check: "CodeliaDeclaration" }],
     nextStatement: null,

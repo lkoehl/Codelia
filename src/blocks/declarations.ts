@@ -48,6 +48,22 @@ function sperreDeklaration(block: Blockly.Block) {
   block.setDeletable(false);
 }
 
+/** Der Variablenbereich braucht erst Platz, sobald es eine Variable gibt. */
+export function aktualisiereVariablenbereich(workspace: Blockly.Workspace, start: Blockly.Block): void {
+  const eingang = start.getInput("DECLARATIONS");
+  if (workspace.getAllVariables().length > 0) {
+    if (!eingang) {
+      start.appendStatementInput("DECLARATIONS")
+        .setCheck("CodeliaDeclaration")
+        .appendField("Variablen");
+      svgRendern(start);
+    }
+  } else if (eingang && !eingang.connection?.targetBlock()) {
+    start.removeInput("DECLARATIONS");
+    svgRendern(start);
+  }
+}
+
 function letzteDeklarationsVerbindung(start: Blockly.Block): Blockly.Connection | null {
   let verbindung = start.getInput("DECLARATIONS")?.connection ?? null;
   while (verbindung?.targetBlock()) {
@@ -63,6 +79,7 @@ export function fuegeDeklarationHinzu(
   variableId: string,
   typ: VariablenTyp,
 ): Blockly.Block {
+  aktualisiereVariablenbereich(workspace, start);
   const verbindung = letzteDeklarationsVerbindung(start);
   if (!verbindung) throw new Error("Am Startblock fehlt der Variablenbereich.");
   const deklaration = workspace.newBlock(DEKLARATION[typ]);
