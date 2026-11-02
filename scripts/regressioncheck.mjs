@@ -8,6 +8,7 @@ import { beispielprogramme } from '../src/project/examples.ts';
 import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
 import { FORMAT_VERSION, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
+import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
 import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
@@ -516,6 +517,19 @@ await pruefung('Unbekannte Blöcke: Ablehnen mit Zahl, oder gekürzte Kopie ohne
   assert.deepEqual(ws.getAllBlocks(true).map(b => b.type).filter(t => !t.startsWith('math_')), ['codelia_on_start', 'codelia_display_number']);
   assert.equal(entferneUnbekannteBloecke(defaultProgram).anzahl, 0);
   ws.dispose();
+});
+await pruefung('Stufen: Einsteiger zeigt wenig, Alles zeigt jede Erweiterung, Standard folgt dem Projekt', () => {
+  const typen = kasten => { const t = []; (function lauf(w){ if (!w || typeof w !== 'object') return; if (typeof w.type === 'string') t.push(w.type); Object.values(w).forEach(lauf); })(kasten); return t; };
+  const standard = typen(baueWerkzeugkasten([], []));
+  const einsteiger = typen(baueWerkzeugkasten(['co2'], ['funk'], 'einsteiger'));
+  const alles = typen(baueWerkzeugkasten([], [], 'alles'));
+  assert.ok(einsteiger.length < 40 && einsteiger.length < standard.length * 0.75, `Einsteiger ${einsteiger.length} gegen Standard ${standard.length}`);
+  assert.ok(!einsteiger.includes('codelia_scd40') && !einsteiger.includes('codelia_radio_send'));
+  assert.ok(einsteiger.includes('codelia_display_text') && einsteiger.includes('controls_if'));
+  for (const typ of ['codelia_scd40', 'codelia_radio_send', 'codelia_servoboard_winkel', 'codelia_pin_read_digital']) assert.ok(alles.includes(typ), typ);
+  assert.ok(!standard.includes('codelia_scd40'));
+  const kasten = baueWerkzeugkasten([], [], 'einsteiger');
+  assert.ok(kasten.contents.some(k => k.custom === 'CODELIA_VARIABLES'), 'Variablen bleiben in der Stufe Einsteiger');
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({

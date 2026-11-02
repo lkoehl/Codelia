@@ -14,6 +14,9 @@ import * as deMessages from "blockly/msg/de";
 import { blockDefinitions } from "./blocks/definitions";
 import {
   baueWerkzeugkasten,
+  STUFEN,
+  istStufe,
+  type Stufe,
   ERWEITERUNGS_ALLE_BLOCKTYPEN,
   ERWEITERUNGEN,
   gehoertZuZusatzbereich,
@@ -55,7 +58,7 @@ import {
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
-import { leseKuerzel, letzteSicherung, vorZeit } from "./project/sicherung";
+import { leseKuerzel, leseStandardStufe, letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
@@ -214,6 +217,9 @@ export default function App() {
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
   const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
+  const [stufe, setStufe] = useState<Stufe>("standard");
+  const stufeRef = useRef<Stufe>("standard");
+  stufeRef.current = stufe;
   const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
   const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
   const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
@@ -278,6 +284,7 @@ export default function App() {
         workspace: Blockly.serialization.workspaces.save(ws),
         geaendertAm: new Date().toISOString(),
         rev: revRef.current,
+        stufe: stufeRef.current,
         ...bereicheRef.current,
       };
       revRef.current = speichereProjekt(projekt, optionen);
@@ -407,6 +414,8 @@ export default function App() {
         setName(start.name);
         aktuellRef.current = { id: start.id, name: start.name };
         revRef.current = start.rev;
+        stufeRef.current = istStufe(start.stufe) ? start.stufe : "standard";
+        setStufe(stufeRef.current);
         geladen = true;
       } catch {
         setToast({ kind: "error", text: "Das letzte Projekt lässt sich nicht öffnen. Sein gespeichertes Original bleibt erhalten." });
@@ -415,6 +424,8 @@ export default function App() {
     if (!geladen) {
       const id = neueId();
       Blockly.serialization.workspaces.load(defaultProgram, workspace);
+      stufeRef.current = leseStandardStufe();
+      setStufe(stufeRef.current);
       setProjektId(id);
       aktuellRef.current = { id, name: "Mein Programm" };
       merkeAktuelleId(id);
@@ -632,7 +643,7 @@ export default function App() {
     if (workspace) {
       const toolbox = workspace.getToolbox();
       const auswahlOffen = toolbox?.getSelectedItem()?.getId() === "codelia-extensions";
-      workspace.updateToolbox(baueWerkzeugkasten(erweiterungen, zusatzbereiche));
+      workspace.updateToolbox(baueWerkzeugkasten(erweiterungen, zusatzbereiche, stufe));
       if (auswahlOffen && toolbox instanceof Blockly.Toolbox) {
         toolbox.setSelectedItem(toolbox.getToolboxItemById("codelia-extensions"));
       }
@@ -641,7 +652,7 @@ export default function App() {
     }
     // Kein Autosave hier: Dieser Effekt läuft auch beim bloßen Öffnen eines
     // Projekts. Geändert wird die Auswahl nur in den Handlern unten.
-  }, [erweiterungen, zusatzbereiche]);
+  }, [erweiterungen, zusatzbereiche, stufe]);
 
   // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
   // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
@@ -733,7 +744,7 @@ export default function App() {
    * Autosave stillgelegt — sonst schriebe der Änderungs-Zuhörer den geleerten
    * Arbeitsraum in das Projekt, das gerade verlassen wird.
    */
-  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche> & Pick<Partial<Projekt>, "rev">): boolean {
+  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche> & Pick<Partial<Projekt>, "rev" | "stufe">): boolean {
     const ws = workspaceRef.current;
     if (!ws) return false;
     try {
@@ -760,6 +771,8 @@ export default function App() {
       setName(projekt.name);
       aktuellRef.current = { id: projekt.id, name: projekt.name };
       revRef.current = projekt.rev;
+      stufeRef.current = istStufe(projekt.stufe) ? projekt.stufe : "standard";
+      setStufe(stufeRef.current);
       dirtyRef.current = false;
       setKonflikt(null);
       merkeAktuelleId(projekt.id);
@@ -813,7 +826,7 @@ export default function App() {
         const frei = ladeProjekt(eintrag.id);
         if (frei && wechsleZu(frei)) return;
       }
-      wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram });
+      wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram, stufe: leseStandardStufe() });
       setToast({ kind: "ok", text: "Dein letztes Projekt ist in einem anderen Fenster offen. Hier ist ein neues." });
       return;
     }
@@ -836,7 +849,7 @@ export default function App() {
   }
 
   function handleNeu() {
-    if (wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram })) setDialogOffen(false);
+    if (wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram, stufe: leseStandardStufe() })) setDialogOffen(false);
   }
 
   function handleDuplizieren() {
@@ -844,7 +857,7 @@ export default function App() {
     if (!ws) return;
     if (wechsleZu({
       id: neueId(), name: freierName(`${name} Kopie`),
-      workspace: Blockly.serialization.workspaces.save(ws), ...bereicheRef.current,
+      workspace: Blockly.serialization.workspaces.save(ws), ...bereicheRef.current, stufe: stufeRef.current,
     })) setDialogOffen(false);
   }
 
@@ -852,7 +865,7 @@ export default function App() {
     const beispielName = freierName(`Beispiel — ${beispiel.name}`);
     if (wechsleZu({
       id: neueId(), name: beispielName, workspace: beispiel.workspace,
-      erweiterungen: [...(beispiel.erweiterungen ?? [])],
+      erweiterungen: [...(beispiel.erweiterungen ?? [])], stufe: "standard",
     })) {
       setDialogOffen(false);
       setToast({ kind: "ok", text: `„${beispielName}“ ist bereit.` });
@@ -896,7 +909,7 @@ export default function App() {
     return {
       ...aktuellRef.current, formatVersion: FORMAT_VERSION,
       workspace: Blockly.serialization.workspaces.save(ws),
-      geaendertAm: new Date().toISOString(), ...bereicheRef.current,
+      geaendertAm: new Date().toISOString(), ...bereicheRef.current, stufe: stufeRef.current,
     };
   }
 
@@ -1275,6 +1288,23 @@ export default function App() {
                 />
               </svg>
             </button>
+            <select
+              className="stufe-wahl"
+              value={stufe}
+              aria-label="Stufe: wie viele Blöcke der Werkzeugkasten zeigt"
+              title="Stufe: wie viele Blöcke der Werkzeugkasten zeigt"
+              onChange={(e) => {
+                const neu = e.target.value;
+                if (!istStufe(neu)) return;
+                setStufe(neu);
+                speichereStandardStufe(neu);
+                scheduleAutosave();
+              }}
+            >
+              {(Object.keys(STUFEN) as Stufe[]).map((id) => (
+                <option key={id} value={id} title={STUFEN[id].beschreibung}>{STUFEN[id].name}</option>
+              ))}
+            </select>
             <button
               className="icon-btn sidebar-toggle"
               title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}

@@ -16,6 +16,33 @@ const COLOR_VARIABLEN = BLOCK_FARBEN.variablen;
 export type ErweiterungId = "bodenfeuchte" | "ultraschall" | "co2" | "servoboard";
 export type ZusatzbereichId = "listen" | "funk" | "ton" | "pins";
 
+/**
+ * Wie viel der Werkzeugkasten zeigt. Die Stufe ändert nur die Auswahl links:
+ * Blöcke, die schon im Programm stehen, laufen in jeder Stufe weiter.
+ */
+export type Stufe = "einsteiger" | "standard" | "alles";
+
+export const STUFEN: Record<Stufe, { name: string; beschreibung: string }> = {
+  einsteiger: { name: "Einsteiger", beschreibung: "Nur die wichtigsten Blöcke." },
+  standard: { name: "Standard", beschreibung: "Alle Blöcke; Erweiterungen auf Wunsch." },
+  alles: { name: "Alles", beschreibung: "Alle Blöcke und alle Erweiterungen sofort." },
+};
+
+export function istStufe(wert: unknown): wert is Stufe {
+  return typeof wert === "string" && Object.hasOwn(STUFEN, wert);
+}
+
+/** Die Blöcke der Stufe „Einsteiger“: Anzeige, Tasten, Ablauf, Rechnen und Variablen. */
+const EINSTEIGER_BLOECKE = new Set([
+  "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear",
+  "codelia_button_pressed", "codelia_temperature",
+  "codelia_forever", "codelia_wait", "controls_repeat_ext", "controls_if", "controls_ifelse",
+  "logic_compare", "logic_boolean",
+  "math_number", "math_arithmetic",
+  "text",
+  "codelia_rgb_all", "codelia_rgb_off", "colour_picker",
+]);
+
 export const ERWEITERUNGEN: Record<ErweiterungId, {
   name: string;
   beschreibung: string;
@@ -204,10 +231,11 @@ const KATEGORIE_SYMBOL: Record<string, string> = {
 export function baueWerkzeugkasten(
   erweiterungen: Iterable<ErweiterungId> = [],
   zusatzbereiche: Iterable<ZusatzbereichId> = [],
+  stufe: Stufe = "standard",
 ): Blockly.utils.toolbox.ToolboxDefinition {
   const kopie = structuredClone(basisWerkzeugkasten) as { contents: object[] };
-  const installiert = new Set(erweiterungen);
-  const aktiviert = new Set(zusatzbereiche);
+  const installiert = new Set<ErweiterungId>(stufe === "alles" ? (Object.keys(ERWEITERUNGEN) as ErweiterungId[]) : stufe === "einsteiger" ? [] : erweiterungen);
+  const aktiviert = new Set<ZusatzbereichId>(stufe === "alles" ? (Object.keys(ZUSATZBEREICHE) as ZusatzbereichId[]) : stufe === "einsteiger" ? [] : zusatzbereiche);
 
   // Eine aktivierte Hardware-Erweiterung bekommt immer ihren eigenen Reiter
   // in der linken Werkzeugleiste. „Erweiterungen“ bleibt ausschließlich der
@@ -308,6 +336,16 @@ export function baueWerkzeugkasten(
     });
   }
   kopie.contents.splice(erweiterungenIndex, 0, ...erweiterungsKategorien);
+
+  if (stufe === "einsteiger") {
+    // Nur ausgewählte Blöcke, keine leeren Kategorien, keine Erweiterungen.
+    kopie.contents = (kopie.contents as { kind?: string; custom?: string; contents?: { type?: string }[] }[])
+      .filter((eintrag) => eintrag.custom !== "CODELIA_EXTENSIONS")
+      .map((eintrag) => eintrag.contents
+        ? { ...eintrag, contents: eintrag.contents.filter((b) => b.type && EINSTEIGER_BLOECKE.has(b.type)) }
+        : eintrag)
+      .filter((eintrag) => !eintrag.contents || eintrag.contents.length > 0);
+  }
 
   // Jede Kategorie bekommt ihr Symbol (siehe „Kategorie-Symbole“ in styles.css).
   for (const eintrag of kopie.contents as { kind?: string; name?: string; cssconfig?: object }[]) {

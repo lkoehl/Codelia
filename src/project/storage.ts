@@ -19,6 +19,7 @@
 import { projektBereiche, type ProjektBereiche } from "./areas";
 import { lokalerSpeicher, type ProjektSpeicher } from "./speicher";
 import { migriereAufNeueste, NEUESTE_VERSION } from "./migrationen";
+import type { Stufe } from "../blocks/toolbox";
 
 /** Die Ablage, auf der alle Funktionen hier arbeiten; für Tests austauschbar. */
 let speicher: ProjektSpeicher = lokalerSpeicher;
@@ -42,6 +43,8 @@ export interface Projekt extends Partial<ProjektBereiche> {
    * Änderung aus einem anderen Fenster überschrieben.
    */
   rev?: number;
+  /** Wie viel der Werkzeugkasten zeigt (Einsteiger, Standard, Alles). */
+  stufe?: Stufe;
 }
 
 /** Das Projekt wurde in einem anderen Fenster geändert oder gelöscht. */

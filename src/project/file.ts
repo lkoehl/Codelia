@@ -9,6 +9,7 @@ import { projektBereiche } from "./areas";
 import { pruefeArbeitsraum, type PruefOptionen } from "./workspace";
 import { ladeDateiHerunter } from "./download";
 import { merkeSicherung } from "./sicherung";
+import { istStufe } from "../blocks/toolbox";
 import { kannMigrieren, migriereAufNeueste } from "./migrationen";
 
 export const DATEIENDUNG = ".codelia.json";
@@ -110,6 +111,7 @@ function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptione
     name: p.name,
     workspace,
     ...projektBereiche(workspace, p),
+    ...(istStufe(p.stufe) ? { stufe: p.stufe } : {}),
     geaendertAm: new Date().toISOString(),
   };
 }

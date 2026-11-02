@@ -18,6 +18,22 @@ export function letzteSicherung(): Date | null {
   }
 }
 
+const STUFE_SCHLUESSEL = "codelia.stufe";
+
+/** Die zuletzt gewählte Stufe; neue Projekte beginnen damit. */
+export function leseStandardStufe(): "einsteiger" | "standard" | "alles" {
+  try {
+    const wert = localStorage.getItem(STUFE_SCHLUESSEL);
+    return wert === "einsteiger" || wert === "alles" ? wert : "standard";
+  } catch {
+    return "standard";
+  }
+}
+
+export function speichereStandardStufe(stufe: string): void {
+  try { localStorage.setItem(STUFE_SCHLUESSEL, stufe); } catch { /* nur Komfort */ }
+}
+
 export function leseKuerzel(): string {
   try { return localStorage.getItem(KUERZEL_SCHLUESSEL) ?? ""; } catch { return ""; }
 }
