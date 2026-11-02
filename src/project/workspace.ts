@@ -48,7 +48,12 @@ export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; a
     return block;
   }
   if (objekt(kopie.blocks) && Array.isArray(kopie.blocks.blocks)) {
-    kopie.blocks.blocks = kopie.blocks.blocks.map(saeubere).filter(Boolean);
+    kopie.blocks.blocks = kopie.blocks.blocks.map((oben: unknown) => {
+      const neu = saeubere(oben);
+      // Rückt ein Folgeblock an die Stelle eines entfernten Blocks, behält er dessen Platz.
+      if (neu && neu !== oben && objekt(oben) && objekt(neu)) { neu.x = oben.x; neu.y = oben.y; }
+      return neu;
+    }).filter(Boolean);
   }
   return { workspace: kopie, anzahl };
 }

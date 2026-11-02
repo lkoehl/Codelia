@@ -125,12 +125,16 @@ function merkeNamen(namen: Record<string, string>): void {
 /** Schreibt ein Projekt in den Ordner; wurde es umbenannt, verschwindet die alte Datei. */
 export async function schreibeProjektInOrdner(projekt: Projekt, kuerzel = ""): Promise<boolean> {
   if (!handle || (await handle.queryPermission({ mode: "readwrite" })) !== "granted") return false;
-  const dateiname = dateinameFuer(projekt.name, kuerzel);
+  const namen = leseNamen();
+  let dateiname = dateinameFuer(projekt.name, kuerzel);
+  // Zwei verschiedene Projekte dürfen sich keine Datei teilen („Mein Programm“ und „Mein-Programm“).
+  if (Object.entries(namen).some(([id, name]) => id !== projekt.id && name === dateiname)) {
+    dateiname = dateiname.replace(DATEIENDUNG, `-${projekt.id.slice(0, 4)}${DATEIENDUNG}`);
+  }
   const datei = await handle.getFileHandle(dateiname, { create: true });
   const schreiber = await datei.createWritable();
   await schreiber.write(JSON.stringify(projekt, null, 2));
   await schreiber.close();
-  const namen = leseNamen();
   const alt = namen[projekt.id];
   if (alt && alt !== dateiname) {
     try { await handle.removeEntry(alt); } catch { /* war schon weg */ }

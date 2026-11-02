@@ -25,7 +25,10 @@ export interface ProjektSpeicher {
  * Bittet den Browser, die Projekte nicht von sich aus zu löschen (etwa bei
  * Speichermangel). Der Browser darf ablehnen; dann ändert sich nichts.
  */
+let persistenzGefragt = false;
 export async function bittePersistenz(): Promise<void> {
+  if (persistenzGefragt) return;
+  persistenzGefragt = true;
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
   } catch {

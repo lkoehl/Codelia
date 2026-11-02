@@ -88,7 +88,8 @@ function lies(id: string): Projekt | null {
     const wert: unknown = JSON.parse(roh);
     if (!istProjekt(wert)) return null;
     const aktuell = migriereAufNeueste(wert);
-    return aktuell ? { ...aktuell, ...projektBereiche(aktuell.workspace, aktuell) } : null;
+    // Ältere Einträge haben noch keine Versionsnummer: sie zählen als Stand 0.
+    return aktuell ? { ...aktuell, rev: aktuell.rev ?? 0, ...projektBereiche(aktuell.workspace, aktuell) } : null;
   } catch {
     return null;
   }

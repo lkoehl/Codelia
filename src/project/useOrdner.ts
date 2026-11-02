@@ -19,30 +19,41 @@ export function useOrdner() {
   const zustandRef = useRef(zustand);
   zustandRef.current = zustand;
   const timerRef = useRef<number | undefined>(undefined);
-  const wartendRef = useRef<Projekt | null>(null);
+  /** Je Projekt der jüngste Stand, der noch in den Ordner muss. */
+  const wartendRef = useRef(new Map<string, Projekt>());
+
+  const schreibe = useCallback(async () => {
+    const projekte = [...wartendRef.current.values()];
+    wartendRef.current.clear();
+    for (const projekt of projekte) {
+      try {
+        const geschrieben = await schreibeProjektInOrdner(projekt, leseKuerzel());
+        if (geschrieben) setZustand((z) => z.fehler ? { ...z, fehler: false } : z);
+        else setZustand((z) => ({ ...z, bereit: false }));
+      } catch {
+        setZustand((z) => ({ ...z, fehler: true }));
+      }
+    }
+  }, []);
 
   useEffect(() => {
     void ladeOrdnerZustand().then(setZustand);
-    return () => window.clearTimeout(timerRef.current);
-  }, []);
-
-  const schreibe = useCallback(async () => {
-    const projekt = wartendRef.current;
-    wartendRef.current = null;
-    if (!projekt) return;
-    try {
-      const geschrieben = await schreibeProjektInOrdner(projekt, leseKuerzel());
-      if (geschrieben) setZustand((z) => z.fehler ? { ...z, fehler: false } : z);
-      else setZustand((z) => ({ ...z, bereit: false }));
-    } catch {
-      setZustand((z) => ({ ...z, fehler: true }));
-    }
-  }, []);
+    // Beim Verlassen oder Wegwechseln sofort schreiben, statt die Pause abzuwarten.
+    const leere = () => { if (wartendRef.current.size) { window.clearTimeout(timerRef.current); void schreibe(); } };
+    const beiSichtbarkeit = () => { if (document.visibilityState === "hidden") leere(); };
+    window.addEventListener("pagehide", leere);
+    document.addEventListener("visibilitychange", beiSichtbarkeit);
+    return () => {
+      window.clearTimeout(timerRef.current);
+      window.removeEventListener("pagehide", leere);
+      document.removeEventListener("visibilitychange", beiSichtbarkeit);
+    };
+  }, [schreibe]);
 
   /** Merkt das Projekt vor; geschrieben wird nach einer kurzen Ruhepause. */
   const spiegle = useCallback((projekt: Projekt, sofort = false) => {
     if (!sofort && !zustandRef.current.bereit) return;
-    wartendRef.current = projekt;
+    wartendRef.current.set(projekt.id, projekt);
     window.clearTimeout(timerRef.current);
     if (sofort) void schreibe();
     else timerRef.current = window.setTimeout(() => void schreibe(), SCHREIB_VERZOEGERUNG_MS);

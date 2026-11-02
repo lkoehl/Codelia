@@ -186,6 +186,7 @@ export default function App() {
   /** In dieser Sitzung wurde etwas geändert. */
   const bearbeitetRef = useRef(false);
   const sicherungsTippGezeigtRef = useRef(false);
+  const startFallbackLaeuftRef = useRef(false);
   /** Versionsnummer des Projekts, wie dieses Fenster sie zuletzt gesehen hat. */
   const revRef = useRef<number | undefined>(undefined);
 
@@ -628,8 +629,9 @@ export default function App() {
       // Die gewählte Kategorie bleibt nach dem Hinzufügen aktuell.
       workspace.refreshToolboxSelection();
     }
-    scheduleAutosave();
-  }, [erweiterungen, zusatzbereiche, scheduleAutosave]);
+    // Kein Autosave hier: Dieser Effekt läuft auch beim bloßen Öffnen eines
+    // Projekts. Geändert wird die Auswahl nur in den Handlern unten.
+  }, [erweiterungen, zusatzbereiche]);
 
   // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
   // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
@@ -727,7 +729,10 @@ export default function App() {
     try {
       const vorbereitet = pruefeArbeitsraum(projekt.workspace);
       // Ein fehlgeschlagenes Speichern darf keine ungesicherten Änderungen verlassen.
-      if (dirtyRef.current && !speichereAktuell()) return false;
+      if (dirtyRef.current && !speichereAktuell()) {
+        setToast({ kind: "error", text: "Deine letzten Änderungen sind noch nicht gesichert. Schau auf die Meldung oben." });
+        return false;
+      }
       window.clearTimeout(refreshTimerRef.current);
       brichGeplantesSpeichernAb();
       wechseltRef.current = true;
@@ -783,11 +788,14 @@ export default function App() {
   async function belegeOderKopiere(beimStart = false) {
     const id = aktuellRef.current.id;
     if (await belegeProjekt(id)) {
-      if (aktuellRef.current.id === id) gibAlleFreiAusser(id);
+      // Auch wenn das Fenster inzwischen woanders ist: nur das aktuelle Projekt bleibt belegt.
+      gibAlleFreiAusser(aktuellRef.current.id);
       return;
     }
     if (aktuellRef.current.id !== id) return;
     if (beimStart) {
+      if (startFallbackLaeuftRef.current) return;
+      startFallbackLaeuftRef.current = true;
       // Ein zweites Fenster soll nicht dasselbe Projekt öffnen: das nächste
       // freie nehmen, sonst ein neues anlegen.
       for (const eintrag of listeProjekte()) {
@@ -861,7 +869,11 @@ export default function App() {
       return;
     }
     try {
-      loescheMitWechsel(id, aktuellRef.current.id, wechsleZu);
+      const belegt = new Set<string>();
+      for (const eintrag of listeProjekte()) {
+        if (eintrag.id !== id && eintrag.id !== aktuellRef.current.id && await istAnderswoOffen(eintrag.id)) belegt.add(eintrag.id);
+      }
+      loescheMitWechsel(id, aktuellRef.current.id, wechsleZu, belegt);
       setEintraege(listeProjekte());
     } catch {
       setToast({ kind: "error", text: "Das Projekt konnte nicht gelöscht werden. Der Browserspeicher ist nicht verfügbar." });
@@ -947,10 +959,9 @@ export default function App() {
       setToast({ kind: "error", text: "Dieses Projekt ist in einem anderen Fenster offen. Schließe es dort zuerst." });
       return;
     }
-    const vorhanden = ladeProjekt(projekt.id);
-    if (wechsleZu({ ...projekt, rev: vorhanden?.rev })) {
+    if (wechsleZu({ ...projekt, rev: undefined })) {
       dirtyRef.current = true;
-      speichereAktuell();
+      speichereAktuell({ ueberschreiben: true });
       setDialogOffen(false);
     }
   }
@@ -1007,11 +1018,13 @@ export default function App() {
     setErweiterungen((vorher) =>
       vorher.includes(id) ? vorher : [...vorher, id],
     );
+    scheduleAutosave();
   }
 
   function handleZusatzbereichToggle(id: ZusatzbereichId) {
     if (!zusatzbereiche.includes(id)) {
       setZusatzbereiche((vorher) => [...vorher, id]);
+      scheduleAutosave();
       return;
     }
 
@@ -1024,6 +1037,7 @@ export default function App() {
       return;
     }
     setZusatzbereiche((vorher) => vorher.filter((bereich) => bereich !== id));
+    scheduleAutosave();
     setToast({ kind: "ok", text: `${ZUSATZBEREICHE[id].name} wurde entfernt.` });
   }
 
@@ -1039,6 +1053,7 @@ export default function App() {
       return;
     }
     setErweiterungen((vorher) => vorher.filter((erweiterung) => erweiterung !== id));
+    scheduleAutosave();
     setToast({ kind: "ok", text: `${ERWEITERUNGEN[id].name} wurde entfernt.` });
   }
 

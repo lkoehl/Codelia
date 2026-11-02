@@ -8,9 +8,11 @@ export function loescheMitWechsel(
   id: string,
   aktuelleId: string,
   wechseln: (projekt: Wechselziel) => boolean,
+  /** Projekte, die in einem anderen Fenster offen sind und nicht Ziel des Wechsels sein sollen. */
+  belegt: ReadonlySet<string> = new Set(),
 ): boolean {
   if (id === aktuelleId) {
-    const rest = listeProjekte().filter((p) => p.id !== id);
+    const rest = listeProjekte().filter((p) => p.id !== id && !belegt.has(p.id));
     const ziel = (rest[0] && ladeProjekt(rest[0].id)) || {
       id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram,
     };
