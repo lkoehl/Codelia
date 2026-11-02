@@ -18,6 +18,15 @@ pythonGenerator.forBlock["codelia_on_start"] = () => {
   return null;
 };
 
+/**
+ * Zahlen, die an einen Platz für ganze Zahlen kommen (Wartezeit, Pixel, Index,
+ * Tonhöhe …), werden mit int() abgeschnitten. Das Board lehnt Kommazahlen dort
+ * mit einem Fehler ab; der Simulator schneidet genauso ab.
+ */
+function ganzzahl(code: string): string {
+  return /^-?\d+$/.test(code.trim()) ? code : `int(${code})`;
+}
+
 pythonGenerator.forBlock["codelia_forever"] = (block) => {
   const body = pythonGenerator.statementToCode(block, "DO") || "    pass\n";
   return "while True:\n" + body;
@@ -26,7 +35,7 @@ pythonGenerator.forBlock["codelia_forever"] = (block) => {
 pythonGenerator.forBlock["codelia_wait"] = (block) => {
   const time =
     pythonGenerator.valueToCode(block, "TIME", Order.NONE) || "1000";
-  return `sleep(${time})\n`;
+  return `sleep(${ganzzahl(time)})\n`;
 };
 
 pythonGenerator.forBlock["codelia_list_append"] = (block) => {
@@ -50,20 +59,20 @@ pythonGenerator.forBlock["codelia_list_is_empty"] = (block) => {
 pythonGenerator.forBlock["codelia_list_get"] = (block) => {
   const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
-  return [`${liste}[${index}]`, Order.MEMBER];
+  return [`${liste}[${ganzzahl(index)}]`, Order.MEMBER];
 };
 
 pythonGenerator.forBlock["codelia_list_set"] = (block) => {
   const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
   const wert = pythonGenerator.valueToCode(block, "WERT", Order.NONE) || "None";
-  return `${liste}[${index}] = ${wert}\n`;
+  return `${liste}[${ganzzahl(index)}] = ${wert}\n`;
 };
 
 pythonGenerator.forBlock["codelia_list_remove"] = (block) => {
   const liste = pythonGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
   const index = pythonGenerator.valueToCode(block, "INDEX", Order.NONE) || "0";
-  return `${liste}.pop(${index})\n`;
+  return `${liste}.pop(${ganzzahl(index)})\n`;
 };
 
 pythonGenerator.forBlock["codelia_display_image"] = (block) => {
@@ -83,7 +92,7 @@ pythonGenerator.forBlock["codelia_display_text"] = (block) => {
 
 pythonGenerator.forBlock["codelia_display_number"] = (block) => {
   const num = pythonGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
-  return `display.scroll(str(${num}))\n`;
+  return `display.scroll(text_von(${num}))\n`;
 };
 
 pythonGenerator.forBlock["codelia_display_clear"] = () => {
@@ -100,7 +109,7 @@ pythonGenerator.forBlock["codelia_set_pixel"] = (block) => {
   const x = pythonGenerator.valueToCode(block, "X", Order.NONE) || "0";
   const y = pythonGenerator.valueToCode(block, "Y", Order.NONE) || "0";
   const hell = block.getFieldValue("STATUS") === "AN" ? 9 : 0;
-  return `display.set_pixel(${x}, ${y}, ${hell})\n`;
+  return `display.set_pixel(${ganzzahl(x)}, ${ganzzahl(y)}, ${hell})\n`;
 };
 
 pythonGenerator.forBlock["codelia_button_pressed"] = (block) => {
@@ -169,12 +178,12 @@ pythonGenerator.forBlock["codelia_ultrasonic"] = () => {
 
 pythonGenerator.forBlock["codelia_radio_group"] = (block) => {
   const gruppe = pythonGenerator.valueToCode(block, "GRUPPE", Order.NONE) || "0";
-  return `radio.config(group=max(0, min(255, ${gruppe})))\n`;
+  return `radio.config(group=max(0, min(255, ${ganzzahl(gruppe)})))\n`;
 };
 
 pythonGenerator.forBlock["codelia_radio_send"] = (block) => {
   const nachricht = pythonGenerator.valueToCode(block, "NACHRICHT", Order.NONE) || "''";
-  return `radio.send(str(${nachricht}))\n`;
+  return `radio.send(text_von(${nachricht}))\n`;
 };
 
 pythonGenerator.forBlock["codelia_radio_available"] = () => [
@@ -196,7 +205,7 @@ pythonGenerator.forBlock["codelia_tone"] = (block) => {
     pythonGenerator.valueToCode(block, "FREQUENZ", Order.NONE) || "440";
   const dauer =
     pythonGenerator.valueToCode(block, "DAUER", Order.NONE) || "250";
-  return `music.pitch(${freq}, ${dauer})\n`;
+  return `music.pitch(${ganzzahl(freq)}, ${ganzzahl(dauer)})\n`;
 };
 
 pythonGenerator.forBlock["codelia_sound"] = (block) => {
@@ -216,13 +225,7 @@ function farbeZuRgb(feld: string): string {
 }
 
 function rgbFarbe(block: Blockly.Block): string {
-  const farbe =
-    pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "'#ff0000'";
-  // Der RGB-Block erzeugt bereits ein MicroPython-Farbtripel. Der
-  // Farbwähler hingegen liefert einen Hex-Text, der erst zerlegt werden muss.
-  return block.getInputTargetBlock("FARBE")?.type === "codelia_colour_rgb"
-    ? farbe
-    : `(${farbeZuRgb(farbe)})`;
+  return pythonGenerator.valueToCode(block, "FARBE", Order.NONE) || "(255, 0, 0)";
 }
 
 pythonGenerator.forBlock["codelia_rgb_one"] = (block) => {
@@ -266,7 +269,7 @@ pythonGenerator.forBlock["codelia_motor_stopp"] = (block) => {
 pythonGenerator.forBlock["codelia_servoboard_winkel"] = (block) => {
   const winkel =
     pythonGenerator.valueToCode(block, "WINKEL", Order.NONE) || "90";
-  return `servoboard.angle(${block.getFieldValue("PORT")}, ${winkel})\n`;
+  return `servoboard.angle(${block.getFieldValue("PORT")}, ${ganzzahl(winkel)})\n`;
 };
 
 pythonGenerator.forBlock["codelia_servoboard_drehen"] = (block) => {
@@ -297,7 +300,7 @@ pythonGenerator.forBlock["codelia_pin_write_digital"] = (block) => {
 pythonGenerator.forBlock["codelia_pin_write_analog"] = (block) => {
   const wert =
     pythonGenerator.valueToCode(block, "WERT", Order.NONE) || "0";
-  return `pin${block.getFieldValue("PIN")}.write_analog(${wert})\n`;
+  return `pin${block.getFieldValue("PIN")}.write_analog(${ganzzahl(wert)})\n`;
 };
 
 // Blocklys Standardgenerator schreibt für "ändere Variable um" einen
@@ -324,6 +327,45 @@ pythonGenerator.forBlock["codelia_var_text_set"] = (block) => {
   const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
   return `${name} = ${value}\n`;
 };
+pythonGenerator.forBlock["codelia_var_bool_get"] = pythonGenerator.forBlock["variables_get"];
+pythonGenerator.forBlock["codelia_var_colour_get"] = pythonGenerator.forBlock["variables_get"];
+pythonGenerator.forBlock["codelia_var_list_get"] = pythonGenerator.forBlock["variables_get"];
+pythonGenerator.forBlock["codelia_var_bool_set"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "False";
+  return `${name} = ${value}\n`;
+};
+pythonGenerator.forBlock["codelia_var_colour_set"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "(255, 0, 0)";
+  return `${name} = ${value}\n`;
+};
+pythonGenerator.forBlock["codelia_var_bool_declare"] = pythonGenerator.forBlock["codelia_var_bool_set"];
+pythonGenerator.forBlock["codelia_var_colour_declare"] = pythonGenerator.forBlock["codelia_var_colour_set"];
+
+// Umwandlung zwischen Zahl und Text; die Hilfsfunktionen stehen im Vorbau.
+pythonGenerator.forBlock["codelia_to_text"] = (block) => {
+  const wert = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
+  return [`text_von(${wert})`, Order.FUNCTION_CALL];
+};
+pythonGenerator.forBlock["codelia_to_number"] = (block) => {
+  const wert = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return [`zahl_aus_text(${wert})`, Order.FUNCTION_CALL];
+};
+
+// Zusammengesetzter Text: Zahlen laufen durch text_von, damit 6 / 2 auf dem
+// Board „3“ zeigt und nicht „3.0“ — genau wie im Simulator.
+pythonGenerator.forBlock["text_join"] = (block) => {
+  const teile = block.inputList
+    .filter((eingabe) => /^ADD\d+$/.test(eingabe.name))
+    .map((eingabe) => {
+      const code = pythonGenerator.valueToCode(block, eingabe.name, Order.NONE) || "''";
+      return block.getInputTargetBlock(eingabe.name)?.type === "text" ? code : `text_von(${code})`;
+    });
+  if (teile.length === 0) return ["''", Order.ATOMIC];
+  return [`''.join([${teile.join(", ")}])`, Order.FUNCTION_CALL];
+};
+
 pythonGenerator.forBlock["codelia_var_number_change"] = pythonGenerator.forBlock["math_change"];
 pythonGenerator.forBlock["codelia_var_number_declare"] = pythonGenerator.forBlock["codelia_var_number_set"];
 pythonGenerator.forBlock["codelia_var_text_declare"] = pythonGenerator.forBlock["codelia_var_text_set"];
@@ -333,8 +375,10 @@ pythonGenerator.forBlock["codelia_list_declare"] = (block) => {
   return `${name} = ${value}\n`;
 };
 
+// Farben sind auf dem Board immer ein Tripel (r, g, b) — auch wenn sie in einer
+// Variablen liegen.
 pythonGenerator.forBlock["colour_picker"] = (block) => {
-  return [`'${block.getFieldValue("COLOUR")}'`, Order.ATOMIC];
+  return [`(${farbeZuRgb(String(block.getFieldValue("COLOUR")))})`, Order.ATOMIC];
 };
 
 pythonGenerator.forBlock["codelia_colour_rgb"] = (block) => {
@@ -345,6 +389,24 @@ pythonGenerator.forBlock["codelia_colour_rgb"] = (block) => {
 };
 
 // ---------- Programmzusammenbau ----------
+
+/**
+ * Eine Zahl wird immer gleich zu Text: ganze Zahlen ohne „.0“, sonst auf
+ * vier Stellen gerundet. Der Simulator (machine.text) folgt derselben Regel.
+ */
+const ZAHLEN_HILFEN: [string, string][] = [
+  ["text_von(", "def text_von(x):\n" +
+    "    if isinstance(x, float) and x - x == 0:\n" +
+    "        x = round(x, 4)\n" +
+    "        if x == int(x):\n" +
+    "            return str(int(x))\n" +
+    "    return str(x)\n"],
+  ["zahl_aus_text(", "def zahl_aus_text(t):\n" +
+    "    try:\n" +
+    "        return int(t)\n" +
+    "    except ValueError:\n" +
+    "        return float(t)\n"],
+];
 
 // Blöcke, die zusätzliche Python-Module brauchen (im Blockkatalog mit
 // docs/hardware-mini3.md gegen den Firmware-Quellcode verifiziert:
@@ -425,7 +487,7 @@ export function generatePython(workspace: Blockly.Workspace): string {
       "pin_M_MODE.write_digital(1)\n" +
       "\n" +
       "def motor_tempo(pin, prozent):\n" +
-      "    pin.write_analog(max(0, min(100, prozent)) * 1023 // 100)\n";
+      "    pin.write_analog(int(max(0, min(100, prozent)) * 1023 // 100))\n";
   }
   if (alleBloecke.some((block) => FUNKBLOECKE.has(block.type))) {
     // radio.receive() nimmt eine Nachricht aus der Firmware-Warteschlange.
@@ -468,6 +530,10 @@ export function generatePython(workspace: Blockly.Workspace): string {
   // den Generator anschließend zurück.
   // Leerzeile zwischen Vorbau und eigentlichem Programm — sonst klebt etwa
   // die Motor-Hilfsfunktion direkt am ersten Block.
+  // Hilfsfunktionen für Text und Zahlen stehen nur im Programm, wenn es sie braucht.
+  for (const [aufruf, hilfe] of ZAHLEN_HILFEN) {
+    if (startCode.includes(aufruf)) prelude += (prelude ? "\n" : "") + hilfe;
+  }
   const fertig = pythonGenerator.finish(
     prelude ? prelude + "\n" + startCode : startCode,
   );

@@ -162,7 +162,7 @@ const basisWerkzeugkasten = {
     },
     {
       kind: "category", name: "Text", colour: COLOR_TEXT,
-      contents: [block("text"), block("text_join")],
+      contents: [block("text"), block("text_join"), block("codelia_to_text", { inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } } }), block("codelia_to_number", { inputs: { VALUE: { shadow: { type: "text", fields: { TEXT: "42" } } } } })],
     },
     {
       kind: "category", name: "LEDs", colour: COLOR_LEDS,

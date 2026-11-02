@@ -6,6 +6,7 @@ import { STANDARD_MUSTER } from "./matrix";
 import "./typedVariables";
 import "./declarations";
 import { BLOCK_FARBEN } from "./palette";
+import { typBloeckeDefinitionen } from "./typBloecke";
 
 const COLOR_AKTION = BLOCK_FARBEN.aktion;
 const COLOR_SENSOREN = BLOCK_FARBEN.sensoren;
@@ -956,3 +957,5 @@ export const blockDefinitions: BlockDefinition[] = [
       "Gibt eine Spannung zwischen 0 und 3,3 Volt aus — als Zahl von 0 bis 1023. Damit lassen z. B. LEDs dimmen.",
   },
 ];
+
+blockDefinitions.push(...(typBloeckeDefinitionen as unknown as BlockDefinition[]));

@@ -13,6 +13,7 @@
 // zusätzlich einen Atemzug (INFINITE_LOOP_TRAP). Das erzeugte Programm läuft
 // deshalb in einer async-Funktion, die jederzeit abgebrochen werden kann.
 
+import { Names } from "blockly";
 import type * as Blockly from "blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import { matrixAusBlock } from "../blocks/matrix";
@@ -49,6 +50,41 @@ javascriptGenerator.forBlock["codelia_var_text_set"] = (block) => {
   const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
   return `${name} = ${value};\n`;
 };
+javascriptGenerator.forBlock["codelia_var_bool_get"] = javascriptGenerator.forBlock["variables_get"];
+javascriptGenerator.forBlock["codelia_var_colour_get"] = javascriptGenerator.forBlock["variables_get"];
+javascriptGenerator.forBlock["codelia_var_list_get"] = javascriptGenerator.forBlock["variables_get"];
+javascriptGenerator.forBlock["codelia_var_bool_set"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "false";
+  return `${name} = ${value};\n`;
+};
+javascriptGenerator.forBlock["codelia_var_colour_set"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "'#ff0000'";
+  return `${name} = ${value};\n`;
+};
+javascriptGenerator.forBlock["codelia_var_bool_declare"] = javascriptGenerator.forBlock["codelia_var_bool_set"];
+javascriptGenerator.forBlock["codelia_var_colour_declare"] = javascriptGenerator.forBlock["codelia_var_colour_set"];
+
+javascriptGenerator.forBlock["codelia_to_text"] = (block) => {
+  const wert = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
+  return [`${M}.text(${wert})`, Order.FUNCTION_CALL];
+};
+javascriptGenerator.forBlock["codelia_to_number"] = (block) => {
+  const wert = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return [`${M}.zahlAusText(${wert})`, Order.FUNCTION_CALL];
+};
+
+// Wiederholungen: Die Anzahl wird einmal vorab zur ganzen Zahl abgeschnitten,
+// wie range(int(n)) in Python.
+javascriptGenerator.forBlock["controls_repeat_ext"] = (block) => {
+  const anzahl = javascriptGenerator.valueToCode(block, "TIMES", Order.ASSIGNMENT) || "0";
+  const rumpf = javascriptGenerator.addLoopTrap(javascriptGenerator.statementToCode(block, "DO"), block);
+  const zaehler = javascriptGenerator.nameDB_!.getDistinctName("count", Names.NameType.VARIABLE);
+  const ende = javascriptGenerator.nameDB_!.getDistinctName("repeat_end", Names.NameType.VARIABLE);
+  return `var ${ende} = ${M}.ganz(${anzahl});\nfor (var ${zaehler} = 0; ${zaehler} < ${ende}; ${zaehler}++) {\n${rumpf}}\n`;
+};
+
 javascriptGenerator.forBlock["codelia_var_number_change"] = javascriptGenerator.forBlock["math_change"];
 javascriptGenerator.forBlock["codelia_var_number_declare"] = javascriptGenerator.forBlock["codelia_var_number_set"];
 javascriptGenerator.forBlock["codelia_var_text_declare"] = javascriptGenerator.forBlock["codelia_var_text_set"];

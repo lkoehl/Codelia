@@ -36,10 +36,11 @@ const BLOECKE_DYNAMISCHER_KATEGORIEN = {
   CODELIA_VARIABLES: [
     "codelia_var_number_set", "codelia_var_number_get", "codelia_var_number_change",
     "codelia_var_text_set", "codelia_var_text_get",
+    "codelia_var_bool_set", "codelia_var_bool_get", "codelia_var_colour_set", "codelia_var_colour_get",
     "variables_set", "variables_get", "math_change",
   ],
   CODELIA_LISTS: [
-    "lists_create_empty", "lists_create_with",
+    "lists_create_empty", "lists_create_with", "codelia_var_list_get",
     "codelia_list_append", "codelia_list_length", "codelia_list_is_empty",
     "codelia_list_get", "codelia_list_set", "codelia_list_remove",
   ],
@@ -52,6 +53,7 @@ const BLOECKE_DYNAMISCHER_KATEGORIEN = {
 const ALLE_ZUSATZBEREICHE = ["listen", "funk", "ton", "pins"];
 const START_DEKLARATIONEN = new Set([
   "codelia_var_number_declare", "codelia_var_text_declare", "codelia_list_declare",
+  "codelia_var_bool_declare", "codelia_var_colour_declare",
 ]);
 
 function sammleTypen(knoten, hinein = []) {

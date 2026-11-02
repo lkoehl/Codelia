@@ -1,17 +1,28 @@
 import * as Blockly from "blockly";
 
-export type VariablenTyp = "Zahl" | "Text" | "Liste";
+export type VariablenTyp = "Zahl" | "Text" | "Wahrheitswert" | "Farbe" | "Liste";
 
 const DEKLARATION: Record<VariablenTyp, string> = {
   Zahl: "codelia_var_number_declare",
   Text: "codelia_var_text_declare",
+  Wahrheitswert: "codelia_var_bool_declare",
+  Farbe: "codelia_var_colour_declare",
   Liste: "codelia_list_declare",
 };
 
 const STARTWERT: Record<VariablenTyp, string> = {
   Zahl: "math_number",
   Text: "text",
+  Wahrheitswert: "logic_boolean",
+  Farbe: "colour_picker",
   Liste: "lists_create_empty",
+};
+
+const STARTFELDER: Partial<Record<VariablenTyp, Record<string, unknown>>> = {
+  Zahl: { NUM: 0 },
+  Text: { TEXT: "" },
+  Wahrheitswert: { BOOL: "FALSE" },
+  Farbe: { COLOUR: "#ff0000" },
 };
 
 Blockly.Extensions.registerMixin("codelia_declaration_menu", {
@@ -87,7 +98,7 @@ export function fuegeDeklarationHinzu(
   deklaration.setFieldValue(variableId, "VAR");
   deklaration.getInput("VALUE")?.connection?.setShadowState({
     type: STARTWERT[typ],
-    ...(typ === "Zahl" ? { fields: { NUM: 0 } } : typ === "Text" ? { fields: { TEXT: "" } } : {}),
+    ...(STARTFELDER[typ] ? { fields: STARTFELDER[typ] } : {}),
   });
   if (deklaration.previousConnection) {
     verbindung.connect(deklaration.previousConnection);

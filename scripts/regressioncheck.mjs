@@ -371,7 +371,7 @@ board.display=types.SimpleNamespace(scroll=lambda value: result.append(str(value
 board.pin_RGB=None
 board.pin_M0_SPEED=board.pin_M1_SPEED=types.SimpleNamespace(write_digital=lambda value:None)
 neopixel=types.ModuleType('neopixel')
-neopixel.NeoPixel=lambda *args: types.SimpleNamespace(clear=lambda:None, show=lambda:None)
+neopixel.NeoPixel=lambda *args: types.SimpleNamespace(clear=lambda:None, show=lambda:None, fill=lambda c:None)
 sys.modules['neopixel']=neopixel
 board.sleep=lambda value: None
 board.temperature=lambda: 24
@@ -392,7 +392,40 @@ function program(...blocks) {
   for (const b of [...blocks].reverse()) chain = {...b,...(chain?{next:{block:chain}}:{})};
   return {blocks:{blocks:[{type:'codelia_on_start',next:{block:chain}}]}};
 }
+const div = (a, b) => ({type:'math_arithmetic',fields:{OP:'DIVIDE'},inputs:{A:inp(num(a)),B:inp(num(b))}});
+const textBlock = t => ({type:'text',fields:{TEXT:t}});
+const zeigeText = block => ({type:'codelia_display_text',inputs:{TEXT:inp(block)}});
+const zuZahl = t => ({type:'codelia_to_number',inputs:{VALUE:inp(textBlock(t))}});
+const listeGet = (liste, index) => ({type:'codelia_list_get',inputs:{LISTE:inp(liste),INDEX:inp(index)}});
+function mitVariable(variable, deklaration, ...blocks) {
+  let chain;
+  for (const b of [...blocks].reverse()) chain = {...b,...(chain?{next:{block:chain}}:{})};
+  return {variables:[variable], blocks:{blocks:[{type:'codelia_on_start',
+    inputs:{DECLARATIONS:inp(deklaration)}, ...(chain?{next:{block:chain}}:{})}]}};
+}
+// Feste Erwartungen: Beide Seiten müssen nicht nur übereinstimmen, sondern das Richtige zeigen.
+const ERWARTET = {
+  'Division ohne .0': ['3'], 'Division mit Rest': ['3.5'], 'Drittel auf vier Stellen': ['0.3333'],
+  'Text mit Kommazahl': ['Wert: 3'], 'Text aus Zahl': ['2.5'], 'Zahl aus Text': ['42'], 'Kommazahl aus Text': ['7'],
+  'Listenindex mit Kommazahl': ['8'], 'Wiederholung mit Kommazahl': ['7', '7'], 'Wahrheitswert-Variable': ['9'],
+};
 const runtimeCases = [
+  ['Division ohne .0', program(show(div(6,2)))],
+  ['Division mit Rest', program(show(div(7,2)))],
+  ['Drittel auf vier Stellen', program(show(div(1,3)))],
+  ['Text mit Kommazahl', program(zeigeText({type:'text_join',extraState:{itemCount:2},inputs:{ADD0:inp(textBlock('Wert: ')),ADD1:inp(div(6,2))}}))],
+  ['Text aus Zahl', program(zeigeText({type:'codelia_to_text',inputs:{VALUE:inp(div(5,2))}}))],
+  ['Zahl aus Text', program(show({type:'math_arithmetic',fields:{OP:'ADD'},inputs:{A:inp(zuZahl('41')),B:inp(num(1))}}))],
+  ['Kommazahl aus Text', program(show({type:'math_arithmetic',fields:{OP:'MULTIPLY'},inputs:{A:inp(zuZahl('3.5')),B:inp(num(2))}}))],
+  ['Ungültiger Text als Zahl', program(show(zuZahl('abc')))],
+  ['Listenindex mit Kommazahl', program(show(listeGet(list(3,8), div(3,2))))],
+  ['Wiederholung mit Kommazahl', program({type:'controls_repeat_ext',inputs:{TIMES:inp(div(5,2)),DO:inp(show(num(7)))}})],
+  ['Wahrheitswert-Variable', mitVariable({name:'Fertig',id:'b1',type:'Wahrheitswert'},
+    {type:'codelia_var_bool_declare',fields:{VAR:{id:'b1'}},inputs:{VALUE:inp({type:'logic_boolean',fields:{BOOL:'TRUE'}})}},
+    {type:'controls_if',inputs:{IF0:inp({type:'codelia_var_bool_get',fields:{VAR:{id:'b1'}}}),DO0:inp(show(num(9)))}})],
+  ['Farb-Variable', mitVariable({name:'Farbe',id:'f1',type:'Farbe'},
+    {type:'codelia_var_colour_declare',fields:{VAR:{id:'f1'}},inputs:{VALUE:inp({type:'colour_picker',fields:{COLOUR:'#00ff00'}})}},
+    {type:'codelia_rgb_all',inputs:{FARBE:inp({type:'codelia_var_colour_get',fields:{VAR:{id:'f1'}}})}}, show(num(1)))],
   ['Rechnen', program(show({type:'math_arithmetic',fields:{OP:'MULTIPLY'},inputs:{A:inp(num(6)),B:inp(num(7))}}))],
   ['Division durch null', program(show({type:'math_arithmetic',fields:{OP:'DIVIDE'},inputs:{A:inp(num(3)),B:inp(num(0))}}))],
   ['Listenwert', program(show({type:'codelia_list_get',inputs:{LISTE:inp(list(3,8)),INDEX:inp(num(1))}}))],
@@ -421,6 +454,7 @@ for (const [name, p] of runtimeCases) {
     let error = null;
     try { await new AsyncFunction('m',generateSimJs(ws))(m); } catch(e) { error=e; }
     assert.deepEqual(result, python.result);
+    if (ERWARTET[name]) assert.deepEqual(python.result, ERWARTET[name]);
     assert.equal(!!error, !!python.error);
     if (error) assert.ok(error instanceof SimFehler, String(error));
     m.ausFunknetzEntfernen(); ws.dispose();

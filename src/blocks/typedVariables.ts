@@ -2,7 +2,7 @@ import * as Blockly from "blockly";
 
 /** Wählt bei neuen Blöcken eine vorhandene Variable des passenden Typs. */
 class TypisiertesVariablenFeld extends Blockly.FieldVariable {
-  constructor(private readonly typ: "Zahl" | "Text" | "Liste", deklaration = false) {
+  constructor(private readonly typ: "Zahl" | "Text" | "Liste" | "Wahrheitswert" | "Farbe", deklaration = false) {
     super(null, undefined, [typ], typ);
     if (deklaration) {
       // Eine Deklaration bleibt an die beim Anlegen gewählte Variable gebunden.
@@ -50,6 +50,36 @@ class ListenDeklarationsFeld extends TypisiertesVariablenFeld {
   static fromJson(): ListenDeklarationsFeld { return new ListenDeklarationsFeld(); }
 }
 
+class WahrheitsFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Wahrheitswert"); }
+  static fromJson(): WahrheitsFeld { return new WahrheitsFeld(); }
+}
+
+class FarbFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Farbe"); }
+  static fromJson(): FarbFeld { return new FarbFeld(); }
+}
+
+class ListenFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Liste"); }
+  static fromJson(): ListenFeld { return new ListenFeld(); }
+}
+
+class WahrheitsDeklarationsFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Wahrheitswert", true); }
+  static fromJson(): WahrheitsDeklarationsFeld { return new WahrheitsDeklarationsFeld(); }
+}
+
+class FarbDeklarationsFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Farbe", true); }
+  static fromJson(): FarbDeklarationsFeld { return new FarbDeklarationsFeld(); }
+}
+
+Blockly.fieldRegistry.register("field_codelia_bool_variable", WahrheitsFeld);
+Blockly.fieldRegistry.register("field_codelia_colour_variable", FarbFeld);
+Blockly.fieldRegistry.register("field_codelia_list_variable", ListenFeld);
+Blockly.fieldRegistry.register("field_codelia_bool_declaration", WahrheitsDeklarationsFeld);
+Blockly.fieldRegistry.register("field_codelia_colour_declaration", FarbDeklarationsFeld);
 Blockly.fieldRegistry.register("field_codelia_number_variable", ZahlenFeld);
 Blockly.fieldRegistry.register("field_codelia_text_variable", TextFeld);
 Blockly.fieldRegistry.register("field_codelia_number_declaration", ZahlenDeklarationsFeld);

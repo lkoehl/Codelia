@@ -2,10 +2,12 @@ import { SimFehler } from "./errors";
 
 function listenIndex(liste: unknown, index: unknown): { liste: unknown[]; index: number } {
   if (!Array.isArray(liste)) throw new SimFehler("Dieser Block braucht eine Liste.");
-  const zahl = typeof index === "boolean" ? Number(index) : index;
-  if (typeof zahl !== "number" || !Number.isInteger(zahl)) {
-    throw new SimFehler("Die Position in einer Liste muss eine ganze Zahl sein.");
+  // Wie int() in Python: 2.7 meint Position 2.
+  const roh = typeof index === "boolean" ? Number(index) : index;
+  if (typeof roh !== "number" || Number.isNaN(roh)) {
+    throw new SimFehler("Die Position in einer Liste muss eine Zahl sein.");
   }
+  const zahl = Math.trunc(roh);
   const position = zahl < 0 ? liste.length + zahl : zahl;
   if (position < 0 || position >= liste.length) {
     throw new SimFehler(liste.length === 0
@@ -28,6 +30,26 @@ export function listeSetzen(liste: unknown, index: unknown, wert: unknown): void
 export function listeEntfernen(liste: unknown, index: unknown): void {
   const ziel = listenIndex(liste, index);
   ziel.liste.splice(ziel.index, 1);
+}
+
+/**
+ * Eine Zahl als Text, so wie das Board sie ausgibt: ganze Zahlen ohne „.0“,
+ * sonst auf vier Stellen gerundet. Muss zu text_von() in blocks/generator.ts passen.
+ */
+export function zahlAlsText(zahl: number): string {
+  if (Number.isNaN(zahl)) return "nan";
+  if (!Number.isFinite(zahl)) return zahl < 0 ? "-inf" : "inf";
+  const gerundet = Math.round(zahl * 1e4) / 1e4;
+  return Number.isInteger(gerundet) ? String(Math.trunc(gerundet) || 0) : String(gerundet);
+}
+
+/** Text → Zahl wie int() und dann float() in Python; sonst ein erklärender Fehler. */
+export function zahlAusText(text: unknown): number {
+  if (typeof text !== "string") throw new SimFehler("Hier wird ein Text gebraucht.");
+  const kurz = text.trim();
+  if (/^[+-]?\d+$/.test(kurz)) return Number.parseInt(kurz, 10);
+  if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(kurz)) return Number(kurz);
+  throw new SimFehler(`„${text}“ ist keine Zahl und lässt sich nicht umwandeln.`);
 }
 
 export function rechne(operation: string, a: number | boolean, b: number | boolean): number {

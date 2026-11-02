@@ -166,6 +166,16 @@ interface Toast {
   text: string;
 }
 
+/** Die Variablentypen im Werkzeugkasten und im Anlegen-Fenster, in dieser Reihenfolge. */
+const VARIABLEN_ABSCHNITTE = [
+  { typ: "Zahl", titel: "Zahlen", hinweis: "Startwert 0", setzen: "codelia_var_number_set", lesen: "codelia_var_number_get", aendern: "codelia_var_number_change", vorgabe: { type: "math_number", fields: { NUM: 0 } } },
+  { typ: "Text", titel: "Texte", hinweis: "Startwert leer", setzen: "codelia_var_text_set", lesen: "codelia_var_text_get", aendern: null, vorgabe: { type: "text", fields: { TEXT: "" } } },
+  { typ: "Wahrheitswert", titel: "Wahrheitswerte", hinweis: "Startwert falsch", setzen: "codelia_var_bool_set", lesen: "codelia_var_bool_get", aendern: null, vorgabe: { type: "logic_boolean", fields: { BOOL: "FALSE" } } },
+  { typ: "Farbe", titel: "Farben", hinweis: "Startwert rot", setzen: "codelia_var_colour_set", lesen: "codelia_var_colour_get", aendern: null, vorgabe: { type: "colour_picker", fields: { COLOUR: "#ff0000" } } },
+] as const;
+
+type EinfacherTyp = (typeof VARIABLEN_ABSCHNITTE)[number]["typ"];
+
 export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const blocklyDivRef = useRef<HTMLDivElement>(null);
@@ -197,7 +207,7 @@ export default function App() {
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
   const [variablenArt, setVariablenArt] = useState<"variable" | "liste">("variable");
-  const [variablenTyp, setVariablenTyp] = useState<"Zahl" | "Text">("Zahl");
+  const [variablenTyp, setVariablenTyp] = useState<EinfacherTyp>("Zahl");
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
@@ -425,8 +435,6 @@ export default function App() {
 
     workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
       const variablen = workspace.getAllVariables();
-      const zahlen = variablen.filter((variable) => variable.type === "Zahl");
-      const texte = variablen.filter((variable) => variable.type === "Text");
       // Ältere Projekte verwendeten noch Variablen ohne festgelegten Typ.
       const alteVariablen = variablen.filter((variable) => variable.type === "");
       const inhalt: object[] = [
@@ -437,35 +445,24 @@ export default function App() {
         },
       ];
 
-      if (zahlen.length) {
-        const variableId = zahlen[0].getId();
-        inhalt.push({ kind: "label", text: "Zahlen" },
+      for (const abschnitt of VARIABLEN_ABSCHNITTE) {
+        const dieser = variablen.filter((variable) => variable.type === abschnitt.typ);
+        if (!dieser.length) continue;
+        const variableId = dieser[0].getId();
+        inhalt.push({ kind: "label", text: abschnitt.titel },
           {
-            kind: "block", type: "codelia_var_number_set",
+            kind: "block", type: abschnitt.setzen,
             fields: { VAR: { id: variableId } },
-            inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } },
-          },
-          {
-            kind: "block", type: "codelia_var_number_change",
-            fields: { VAR: { id: variableId } },
-            inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
+            inputs: { VALUE: { shadow: abschnitt.vorgabe } },
           },
         );
-        for (const variable of zahlen) inhalt.push({
-          kind: "block", type: "codelia_var_number_get", fields: { VAR: { id: variable.getId() } },
+        if (abschnitt.aendern) inhalt.push({
+          kind: "block", type: abschnitt.aendern,
+          fields: { VAR: { id: variableId } },
+          inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
         });
-      }
-      if (texte.length) {
-        const variableId = texte[0].getId();
-        inhalt.push({ kind: "label", text: "Texte" },
-          {
-            kind: "block", type: "codelia_var_text_set",
-            fields: { VAR: { id: variableId } },
-            inputs: { VALUE: { shadow: { type: "text", fields: { TEXT: "" } } } },
-          },
-        );
-        for (const variable of texte) inhalt.push({
-          kind: "block", type: "codelia_var_text_get", fields: { VAR: { id: variable.getId() } },
+        for (const variable of dieser) inhalt.push({
+          kind: "block", type: abschnitt.lesen, fields: { VAR: { id: variable.getId() } },
         });
       }
       if (alteVariablen.length) {
@@ -521,7 +518,7 @@ export default function App() {
         const listenId = listen[0].getId();
         const listeAlsEingabe = {
           block: {
-            type: "variables_get",
+            type: "codelia_var_list_get",
             fields: { VAR: { id: listenId } },
           },
         };
@@ -539,7 +536,7 @@ export default function App() {
         for (const liste of listen) {
           inhalt.push({
             kind: "block",
-            type: "variables_get",
+            type: "codelia_var_list_get",
             fields: { VAR: { id: liste.getId() } },
           });
         }
@@ -1572,18 +1569,14 @@ export default function App() {
             {variablenArt === "variable" && (
               <fieldset className="variablen-typwahl">
                 <legend className="form-label">Typ der Variable</legend>
-                <label>
-                  <input type="radio" name="variablen-typ" value="Zahl"
-                    checked={variablenTyp === "Zahl"}
-                    onChange={() => setVariablenTyp("Zahl")} />
-                  Zahl <span>Startwert 0</span>
-                </label>
-                <label>
-                  <input type="radio" name="variablen-typ" value="Text"
-                    checked={variablenTyp === "Text"}
-                    onChange={() => setVariablenTyp("Text")} />
-                  Text <span>Startwert leer</span>
-                </label>
+                {VARIABLEN_ABSCHNITTE.map((abschnitt) => (
+                  <label key={abschnitt.typ}>
+                    <input type="radio" name="variablen-typ" value={abschnitt.typ}
+                      checked={variablenTyp === abschnitt.typ}
+                      onChange={() => setVariablenTyp(abschnitt.typ)} />
+                    {abschnitt.typ} <span>{abschnitt.hinweis}</span>
+                  </label>
+                ))}
               </fieldset>
             )}
             <p className="variablen-startwert-hinweis">

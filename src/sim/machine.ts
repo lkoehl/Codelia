@@ -20,7 +20,7 @@ import {
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { SimFehler } from "./errors";
-import { listeLesen, listeSetzen, listeEntfernen, rechne } from "./values";
+import { listeLesen, listeSetzen, listeEntfernen, rechne, zahlAlsText, zahlAusText } from "./values";
 export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
@@ -360,7 +360,17 @@ export class Maschine implements FunkEmpfaenger {
   text(wert: unknown): string {
     if (typeof wert === "boolean") return wert ? "True" : "False";
     if (wert === null || wert === undefined) return "None";
+    if (typeof wert === "number") return zahlAlsText(wert);
     return String(wert);
+  }
+
+  readonly zahlAusText = zahlAusText;
+
+  /** Ganze Zahl wie int() in Python: Nachkommastellen fallen weg. */
+  ganz(wert: unknown): number {
+    const zahl = typeof wert === "boolean" ? Number(wert) : wert;
+    if (typeof zahl !== "number") throw new SimFehler("Hier wird eine Zahl gebraucht.");
+    return Math.trunc(zahl);
   }
 
   readonly listeLesen = listeLesen;
