@@ -27,6 +27,7 @@ import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { fehlertext, fuehreAus } from "./runner";
 import type { SimulatorEingaben } from "./inputs";
 import type { VariablenAnzeige } from "./values";
+import { InfoIcon } from "../ui/InfoIcon";
 
 interface Props {
   /** Das erzeugte JavaScript; null, wenn der Generator gerade scheitert. */
@@ -219,7 +220,13 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
                 <>
                   <NotenIcon className="sim-klang-icon" /> {maschine.klang}
                 </>
-              : `${status}. Tasten, Ringpads und der Schriftzug auf dem Bild sind anklickbar.`)}
+              : status)}
+        {!fehler && !leer && !maschine.klang && (
+          <InfoIcon thema="Simulator" ausrichtung="rechts">
+            <p>Tasten A und B, die Ringpads und der Schriftzug auf dem Bild sind anklickbar.</p>
+            <p>Ändern sich die Blöcke, startet das Programm von selbst neu.</p>
+          </InfoIcon>
+        )}
       </p>
 
       {(eingaben.schuetteln || eingaben.umdrehen || eingaben.freierFall) && (

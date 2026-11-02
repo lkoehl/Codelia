@@ -10,6 +10,7 @@ import type { ProjektEintrag } from "./storage";
 import { liesOrdnerDatei, listeOrdnerDateien, ORDNERNAME, type OrdnerDatei, type OrdnerZustand } from "./ordner";
 import { leseKuerzel, letzteSicherung, speichereKuerzel, vorZeit } from "./sicherung";
 import { SchliessenIcon } from "../icons";
+import { InfoIcon } from "../ui/InfoIcon";
 
 interface Props {
   eintraege: ProjektEintrag[];
@@ -148,7 +149,14 @@ export function ProjektDialog(props: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="dialog-kopf">
-          <h2>Projekte</h2>
+          <h2>
+            Projekte{" "}
+            <InfoIcon thema="Wo deine Projekte liegen">
+              <p>Alle Projekte liegen nur in diesem Browser. Es gibt kein Konto und keine Cloud.</p>
+              <p>Sichere wichtige Projekte zusätzlich als Datei oder im Ordner „Projekte“.</p>
+              <p>{sicherung ? `Zuletzt als Datei gesichert: ${vorZeit(sicherung)}.` : "Noch nicht als Datei gesichert."}</p>
+            </InfoIcon>
+          </h2>
           <button
             className="icon-btn"
             onClick={onSchliessen}
@@ -290,8 +298,7 @@ export function ProjektDialog(props: Props) {
           )}
 
           <details className="projekt-sicherung">
-            <summary>Projektsammlung sichern und wiederherstellen</summary>
-            <p>Sichere alle Projekte in einer Datei, um sie aufzubewahren oder auf einem anderen Gerät zu öffnen.</p>
+            <summary>Alle Projekte sichern</summary>
             <div className="dialog-aktionen">
               <button className="btn-secondary" onClick={onAlleSichern} disabled={eintraege.length === 0}>Alle Projekte sichern</button>
               <button className="btn-secondary" onClick={() => sammlungRef.current?.click()}>Sicherung wiederherstellen</button>
@@ -300,9 +307,11 @@ export function ProjektDialog(props: Props) {
         </section>
 
         <section className="beispiele" id="projekte-inhalt-1" role="tabpanel" aria-labelledby="projekte-reiter-1" hidden={reiter !== 1}>
-          <p>
-            Jedes Beispiel wird als neues Projekt angelegt. Dein offenes
-            Projekt bleibt unverändert.
+          <p className="beispiele-kopf">
+            Beispiele
+            <InfoIcon thema="Beispiele">
+              <p>Jedes Beispiel wird als neues Projekt angelegt. Dein offenes Projekt bleibt unverändert.</p>
+            </InfoIcon>
           </p>
           <ul className="beispielliste">
             {beispielprogramme.map((beispiel) => (
@@ -356,10 +365,7 @@ export function ProjektDialog(props: Props) {
           />
         </label>
 
-        <p className="dialog-fussnote">
-          Alle Projekte liegen nur in diesem Browser — kein Konto, keine Cloud.
-          {sicherung ? ` Zuletzt als Datei gesichert: ${vorZeit(sicherung)}.` : " Noch nicht als Datei gesichert."}
-        </p>
+
       </div>
     </div>
   );

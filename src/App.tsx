@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -54,7 +55,7 @@ import {
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
-import { leseKuerzel, letzteSicherung } from "./project/sicherung";
+import { leseKuerzel, letzteSicherung, vorZeit } from "./project/sicherung";
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
@@ -62,7 +63,8 @@ import { defaultProgram } from "./project/defaultProgram";
 import type { Beispielprogramm } from "./project/examples";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
-import { BluetoothIcon, DownloadIcon, HakenIcon, WarnIcon } from "./icons";
+import { BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
+import { InfoIcon } from "./ui/InfoIcon";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
@@ -233,9 +235,20 @@ export default function App() {
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const ordner = useOrdner();
+  // Bluetooth ist noch nicht am Gerät abgenommen: nur mit ?bluetooth in der Adresse
+  // oder dem gespeicherten Schalter „codelia.bluetooth“ sichtbar.
+  const bluetoothSichtbar = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).has("bluetooth") || localStorage.getItem("codelia.bluetooth") === "1";
+    } catch { return false; }
+  }, []);
   const ordnerSpiegelRef = useRef(ordner.spiegle);
   ordnerSpiegelRef.current = ordner.spiegle;
   const mini = useCalliope();
+  const sicherungZeit = letzteSicherung();
+  const speicherTitel = speicherstatus === "fehler"
+    ? "Nicht gespeichert · bitte als Datei sichern"
+    : `Auf diesem Gerät gespeichert. ${sicherungZeit ? `Zuletzt als Datei gesichert: ${vorZeit(sicherungZeit)}.` : "Noch nicht als Datei gesichert."}`;
   const bluetooth = useCalliopeBluetooth();
 
   const refresh = useCallback(() => {
@@ -1199,8 +1212,18 @@ export default function App() {
               placeholder="Projektname"
               aria-label="Projektname"
             />
-            <span className={`save-status save-status-${speicherstatus}`} role="status">
-              {speicherstatus === "gespeichert" ? "Auf Gerät gespeichert" : speicherstatus === "fehler" ? "Nicht gespeichert · bitte als Datei sichern" : "Wird gespeichert …"}
+            <span
+              className={`save-status save-status-${speicherstatus}`}
+              role="status"
+              title={speicherTitel}
+            >
+              {speicherstatus === "gespeichert" ? (
+                <><HakenIcon className="save-status-icon" /><span className="sr-only">Gespeichert</span></>
+              ) : speicherstatus === "fehler" ? (
+                <><WarnIcon className="save-status-icon" /> Nicht gespeichert</>
+              ) : (
+                <><span className="save-status-punkte" aria-hidden="true">…</span><span className="sr-only">Wird gespeichert</span></>
+              )}
             </span>
           </div>
           <button
@@ -1272,74 +1295,103 @@ export default function App() {
               </svg>
             </button>
           </div>
-          <div className="topbar-device" role="group" aria-label="Calliope mini verbinden und übertragen">
+          <div className="topbar-device" role="group" aria-label="Auf den Calliope mini laden">
             {mini.unterstuetzt && mini.status === "getrennt" && bluetooth.status === "getrennt" && (
-            <button className="btn-secondary topbar-usb" onClick={mini.verbinden} title="Calliope mini per USB-Kabel verbinden">
-              Per Kabel verbinden
-            </button>
+              <button className="btn-primary topbar-transfer" onClick={mini.verbinden} title="Calliope mini per USB-Kabel verbinden">
+                <UsbIcon className="btn-icon" /> Calliope verbinden
+              </button>
             )}
             {mini.status === "verbindet" && (
-            <span className="verbindung-status">USB verbindet …</span>
+              <button className="btn-primary topbar-transfer" disabled>Verbinde …</button>
             )}
             {(mini.status === "verbunden" || mini.status === "uebertraegt") && (
-            <>
-              <button
-                className="btn-quiet connection-connected"
-                onClick={mini.trennen}
-                title="USB-Verbindung zum Calliope mini trennen"
-              >
-                USB verbunden
-              </button>
-              <button
-                className="btn-primary topbar-transfer"
-                onClick={handleUebertragen}
-                disabled={mini.status === "uebertraegt"}
-                title="Programm auf den Calliope mini übertragen"
-              >
-                {mini.status !== "uebertraegt"
-                  ? "Übertragen"
-                  : mini.fortschritt > 0
-                    ? `Überträgt … ${Math.round(mini.fortschritt * 100)} %`
-                    : "Überträgt …"}
-              </button>
-            </>
+              <>
+                <button
+                  className="btn-primary topbar-transfer"
+                  onClick={handleUebertragen}
+                  disabled={mini.status === "uebertraegt"}
+                  title="Programm auf den Calliope mini übertragen"
+                >
+                  <PfeilHochIcon className="btn-icon" />
+                  {mini.status !== "uebertraegt"
+                    ? " Übertragen"
+                    : mini.fortschritt > 0
+                      ? ` Überträgt … ${Math.round(mini.fortschritt * 100)} %`
+                      : " Überträgt …"}
+                </button>
+                <button
+                  className="icon-btn connection-connected"
+                  onClick={mini.trennen}
+                  title="USB verbunden · Verbindung trennen"
+                  aria-label="USB-Verbindung trennen"
+                >
+                  <UsbIcon />
+                </button>
+              </>
             )}
-            {bluetooth.unterstuetzt && bluetooth.status === "getrennt" &&
+            {!mini.unterstuetzt && (
+              <button className="btn-primary topbar-transfer" onClick={handleDownload} title="Programm als .hex-Datei herunterladen">
+                <DownloadIcon className="btn-icon" /> .hex laden
+              </button>
+            )}
+            {mini.unterstuetzt && (
+              <button
+                className="icon-btn topbar-download"
+                onClick={handleDownload}
+                title="Programm als .hex-Datei herunterladen"
+                aria-label="Programm als .hex-Datei herunterladen"
+              >
+                <DownloadIcon />
+              </button>
+            )}
+            {bluetoothSichtbar && bluetooth.unterstuetzt && bluetooth.status === "getrennt" &&
             (mini.status === "getrennt" || mini.status === "nicht-unterstuetzt") && (
-            <button className="icon-btn bluetooth-btn" onClick={bluetooth.verbinden} title="Calliope mini 3 per Bluetooth verbinden" aria-label="Bluetooth verbinden">
-              <BluetoothIcon />
-            </button>
+              <button className="icon-btn bluetooth-btn" onClick={bluetooth.verbinden} title="Calliope mini 3 per Bluetooth verbinden (Test)" aria-label="Bluetooth verbinden">
+                <BluetoothIcon />
+              </button>
             )}
             {bluetooth.status === "verbindet" && <span className="verbindung-status">Bluetooth verbindet …</span>}
             {(bluetooth.status === "verbunden" || bluetooth.status === "uebertraegt") && (
-            <>
-              <button className="icon-btn bluetooth-btn connection-connected" onClick={bluetooth.trennen} title="Bluetooth verbunden · Verbindung trennen" aria-label="Bluetooth-Verbindung trennen">
-                <BluetoothIcon />
-              </button>
-              <button className="btn-primary topbar-transfer" onClick={handleBluetoothUebertragen} disabled={bluetooth.status === "uebertraegt"} title="Programm per Bluetooth auf den Calliope mini übertragen">
-                {bluetooth.status === "uebertraegt"
-                  ? `Bluetooth … ${Math.round(bluetooth.fortschritt * 100)} %`
-                  : "Übertragen"}
-              </button>
-            </>
+              <>
+                <button className="icon-btn bluetooth-btn connection-connected" onClick={bluetooth.trennen} title="Bluetooth verbunden · Verbindung trennen" aria-label="Bluetooth-Verbindung trennen">
+                  <BluetoothIcon />
+                </button>
+                <button className="btn-primary topbar-transfer" onClick={handleBluetoothUebertragen} disabled={bluetooth.status === "uebertraegt"} title="Programm per Bluetooth auf den Calliope mini übertragen">
+                  {bluetooth.status === "uebertraegt"
+                    ? `Bluetooth … ${Math.round(bluetooth.fortschritt * 100)} %`
+                    : "Übertragen"}
+                </button>
+              </>
             )}
+            <InfoIcon thema="Auf den Calliope laden" ausrichtung="rechts">
+              {mini.unterstuetzt ? (
+                <>
+                  <ol>
+                    <li>Calliope mini 3 per USB anschließen und auf „Calliope verbinden“ klicken.</li>
+                    <li>Im Browserfenster den Calliope auswählen.</li>
+                    <li>„Übertragen“ klicken. Danach genügt für jede Änderung ein Klick.</li>
+                  </ol>
+                  <p>Ohne Verbinden: den Pfeil nach unten klicken und die .hex-Datei auf das Laufwerk „MINI“ kopieren.</p>
+                </>
+              ) : (
+                <>
+                  <ol>
+                    <li>„.hex laden“ antippen.</li>
+                    <li>Calliope mini 3 per USB anschließen. In der Dateien-App erscheint das Laufwerk „MINI“.</li>
+                    <li>Die Datei dorthin kopieren. Die gelbe LED blinkt kurz, dann startet dein Programm.</li>
+                  </ol>
+                  <p>Direkt übertragen geht nur in Chrome oder Edge am Computer.</p>
+                </>
+              )}
+            </InfoIcon>
           </div>
           <button
-            className="btn-quiet topbar-download"
-            onClick={handleDownload}
-            title="Programm als .hex-Datei für den Calliope mini herunterladen"
-            aria-label="Programm als .hex-Datei herunterladen"
-          >
-            <DownloadIcon />
-            <span>.hex laden</span>
-          </button>
-          <button
-            className="icon-btn"
+            className="btn-quiet"
             title="Datenschutz, Lizenzen und Versionsstand"
-            aria-label="Datenschutz, Lizenzen und Versionsstand"
+            aria-label="Über Codelia: Datenschutz, Lizenzen und Versionsstand"
             onClick={() => setInfoDialogOffen(true)}
           >
-            i
+            Über
           </button>
         </div>
       </header>
@@ -1379,14 +1431,7 @@ export default function App() {
           )}
           {isEmpty && !erweiterungenOffen && (
             <div className="empty-hint">
-              <p>
-                Ziehe Blöcke aus dem Werkzeugkasten hierher, um dein Programm zu
-                bauen.
-              </p>
-              <p className="empty-hint-sub">
-                Baue dein Programm mit Blöcken und lade es anschließend auf den
-                Calliope mini.
-              </p>
+              <p>Ziehe Blöcke hierher.</p>
             </div>
           )}
         </div>
@@ -1409,73 +1454,6 @@ export default function App() {
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
           {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} />}
 
-          <section className="panel help-panel">
-            <h2>Auf den Calliope mini laden</h2>
-            {mini.unterstuetzt ? (
-              <>
-                <ol>
-                  <li>
-                    Calliope mini 3 per USB anschließen und oben auf{" "}
-                    <strong>„Per Kabel verbinden“</strong> klicken.
-                  </li>
-                  <li>
-                    Im Fenster des Browsers den Calliope auswählen und
-                    bestätigen.
-                  </li>
-                  <li>
-                    <strong>„Übertragen“</strong> — fertig.
-                    Danach genügt für jede Änderung ein Klick.
-                  </li>
-                </ol>
-                <p className="help-alt">
-                  Geht auch ohne Verbinden: <strong>„.hex laden“</strong>{" "}
-                  und die Datei auf das Laufwerk <strong>„MINI“</strong>{" "}
-                  kopieren.
-                </p>
-              </>
-            ) : (
-              <>
-                <ol>
-                  <li>
-                    Auf <strong>„.hex laden“</strong> tippen — die Datei
-                    wird gespeichert.
-                  </li>
-                  <li>
-                    Calliope mini 3 per USB anschließen. In der Dateien-App
-                    erscheint das Laufwerk <strong>„MINI“</strong>.
-                  </li>
-                  <li>
-                    Die Datei dorthin kopieren. Die gelbe LED blinkt kurz,
-                    danach startet dein Programm von selbst.
-                  </li>
-                </ol>
-                <p className="help-alt">
-                  Direktes Übertragen kann dieser Browser nicht — das geht nur
-                  in Chrome oder Edge am Computer. Auf dem iPad ist der Weg über
-                  die Dateien-App der richtige.
-                </p>
-              </>
-            )}
-            {bluetooth.unterstuetzt ? (
-              <p className="help-alt">
-                <strong>Bluetooth am Computer:</strong> Drücke dreimal Reset am Calliope mini 3,
-                dann oben auf das <strong>Bluetooth-Symbol</strong>. Diese Übertragung wird
-                derzeit am echten Gerät geprüft. Nach jeder Übertragung
-                startet das Programm und Bluetooth muss mit dreimal Reset erneut eingeschaltet werden.
-                Wenn die Firmware nicht passt, lade die HEX-Datei zuerst einmal per USB oder mit der Calliope-App auf das Gerät.
-              </p>
-            ) : (
-              <p className="help-alt">
-                Für Bluetooth direkt von dieser Website brauchst du Chrome oder Edge auf einem
-                Computer mit Bluetooth. Auf dem iPad nutze die Calliope-App.
-              </p>
-            )}
-            <p className="help-alt">
-              <strong>iPad:</strong> Lade die HEX-Datei in Safari herunter und öffne sie über
-              „Teilen“ in der offiziellen Calliope-App. Dort kannst du das gespeicherte
-              Programm per Bluetooth auf den mini 3 übertragen.
-            </p>
-          </section>
         </aside>
       </main>
 
@@ -1549,11 +1527,8 @@ export default function App() {
                 {variablenArt === "liste" ? "Neue Liste" : "Neue Variable"}
               </h2>
             </div>
-            <p className="dialog-einleitung">
-              Gib deiner {variablenArt === "liste" ? "Liste" : "Variable"} einen kurzen, eindeutigen Namen.
-            </p>
             <label className="form-label" htmlFor="variablen-name">
-              Name der {variablenArt === "liste" ? "Liste" : "Variable"}
+              Name
             </label>
             <input
               id="variablen-name"
@@ -1568,20 +1543,23 @@ export default function App() {
             />
             {variablenArt === "variable" && (
               <fieldset className="variablen-typwahl">
-                <legend className="form-label">Typ der Variable</legend>
+                <legend className="form-label">
+                  Typ{" "}
+                  <InfoIcon thema="Typen von Variablen">
+                    <p><strong>Zahl</strong> zum Rechnen, <strong>Text</strong> für Wörter, <strong>Wahrheitswert</strong> für wahr oder falsch, <strong>Farbe</strong> für LEDs.</p>
+                    <p>Den Startwert änderst du später im Variablenbereich von „Beim Start“.</p>
+                  </InfoIcon>
+                </legend>
                 {VARIABLEN_ABSCHNITTE.map((abschnitt) => (
                   <label key={abschnitt.typ}>
                     <input type="radio" name="variablen-typ" value={abschnitt.typ}
                       checked={variablenTyp === abschnitt.typ}
                       onChange={() => setVariablenTyp(abschnitt.typ)} />
-                    {abschnitt.typ} <span>{abschnitt.hinweis}</span>
+                    {abschnitt.typ}
                   </label>
                 ))}
               </fieldset>
             )}
-            <p className="variablen-startwert-hinweis">
-              Den Startwert kannst du direkt im Variablenbereich von „Beim Start“ ändern.
-            </p>
             {variablenFehler && <p className="form-fehler" role="alert">{variablenFehler}</p>}
             <div className="dialog-aktionen dialog-aktionen-rechts">
               <button

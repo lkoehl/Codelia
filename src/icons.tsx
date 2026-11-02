@@ -111,3 +111,51 @@ export function DownloadIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function InfoSymbol(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5" />
+      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
+    </Svg>
+  );
+}
+
+export function UsbIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v14" />
+      <circle cx="12" cy="19" r="2" />
+      <path d="M12 9l-4 3v3M12 11l4-2v3" />
+      <rect x="6.5" y="15" width="3" height="3" rx="0.5" />
+      <path d="M16 12h0.01" />
+    </Svg>
+  );
+}
+
+export function PfeilHochIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </Svg>
+  );
+}
+
+export function SpeichernIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 4h11l3 3v13H5z" />
+      <path d="M8 4v5h7V4M8 20v-6h8v6" />
+    </Svg>
+  );
+}
+
+export function BeamerIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="5" width="18" height="12" rx="1.5" />
+      <path d="M8 21h8M12 17v4" />
+    </Svg>
+  );
+}

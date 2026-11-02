@@ -193,6 +193,13 @@ const basisWerkzeugkasten = {
   ],
 };
 
+const KATEGORIE_SYMBOL: Record<string, string> = {
+  Anzeige: "anzeige", Sensoren: "sensoren", Kontrolle: "kontrolle", Logik: "logik",
+  Mathematik: "mathematik", Text: "text", LEDs: "leds", Variablen: "variablen",
+  Erweiterungen: "erweiterungen", Listen: "listen", Funk: "funk", Ton: "ton", Pins: "pins",
+  Bodenfeuchtigkeit: "zubehoer", "Ultraschall-Sensor": "zubehoer", "CO₂-Sensor": "zubehoer", ServoBoard: "zubehoer",
+};
+
 /** Baut den Werkzeugkasten passend zu den aktivierten Zusatzbereichen. */
 export function baueWerkzeugkasten(
   erweiterungen: Iterable<ErweiterungId> = [],
@@ -301,6 +308,12 @@ export function baueWerkzeugkasten(
     });
   }
   kopie.contents.splice(erweiterungenIndex, 0, ...erweiterungsKategorien);
+
+  // Jede Kategorie bekommt ihr Symbol (siehe „Kategorie-Symbole“ in styles.css).
+  for (const eintrag of kopie.contents as { kind?: string; name?: string; cssconfig?: object }[]) {
+    const symbol = eintrag.kind === "category" && eintrag.name ? KATEGORIE_SYMBOL[eintrag.name] : undefined;
+    if (symbol) eintrag.cssconfig = { icon: `tb-${symbol}` };
+  }
 
   return kopie as unknown as Blockly.utils.toolbox.ToolboxDefinition;
 }

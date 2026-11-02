@@ -1733,3 +1733,149 @@ button:focus-visible, summary:focus-visible {
   border: 1px solid var(--line);
   border-radius: 50%;
 }
+
+/* ---------- Info-Zeichen (i) mit aufklappbarer Erklärung ---------- */
+
+.info-icon {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.info-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.info-icon-btn svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.info-icon-btn:hover,
+.info-icon-btn[aria-expanded="true"] {
+  color: var(--accent-ink);
+  background: var(--paper-deep);
+}
+
+.info-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .info-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+.info-popover {
+  position: fixed;
+  z-index: 200;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+}
+
+.info-popover ol,
+.info-popover ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.info-popover p {
+  margin: 0 0 0.4rem;
+}
+
+.info-popover p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Kopfleiste: ein Hauptknopf, Rest leise ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.save-status-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.save-status-gespeichert { color: var(--ok); }
+
+.icon-btn.connection-connected::before {
+  display: none;
+}
+
+.topbar-device .topbar-transfer {
+  min-height: 2.6rem;
+  padding-inline: 1rem;
+}
+
+/* ---------- Kategorie-Symbole im Werkzeugkasten ---------- */
+
+.blocklyTreeRowContentContainer > span[class^="tb-"] {
+  display: inline-block !important;
+  visibility: visible !important;
+  flex: none;
+  width: 1.2rem !important;
+  height: 1.2rem !important;
+  margin: 0 0.55rem 0 0 !important;
+  background-color: currentColor;
+  color: var(--ink-soft);
+  -webkit-mask: var(--tb-icon) center / contain no-repeat;
+  mask: var(--tb-icon) center / contain no-repeat;
+}
+
+.blocklyTreeSelected .blocklyTreeRowContentContainer > span[class^="tb-"] {
+  color: var(--accent-ink);
+}
+
+.tb-anzeige { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%226%22 cy=%226%22 r=%221.8%22/%3E%3Ccircle cx=%2212%22 cy=%226%22 r=%221.8%22/%3E%3Ccircle cx=%2218%22 cy=%226%22 r=%221.8%22/%3E%3Ccircle cx=%226%22 cy=%2212%22 r=%221.8%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%221.8%22/%3E%3Ccircle cx=%2218%22 cy=%2212%22 r=%221.8%22/%3E%3Ccircle cx=%226%22 cy=%2218%22 r=%221.8%22/%3E%3Ccircle cx=%2212%22 cy=%2218%22 r=%221.8%22/%3E%3Ccircle cx=%2218%22 cy=%2218%22 r=%221.8%22/%3E%3C/svg%3E"); }
+.tb-sensoren { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M2 12c3-7 5-7 8 0s5 7 8 0c1.2-2.8 2.4-4 4-4%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-kontrolle { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M17 3l4 4-4 4M21 7H8a5 5 0 0 0-5 5M7 21l-4-4 4-4M3 17h13a5 5 0 0 0 5-5%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tb-logik { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M6 3v12M18 9a9 9 0 0 1-9 9%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%226%22 cy=%2218%22 r=%222.6%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3Ccircle cx=%2218%22 cy=%226%22 r=%222.6%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3C/svg%3E"); }
+.tb-mathematik { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M6 8h8M10 4v8M6 18h8M16 15l4 4M20 15l-4 4%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-text { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M5 6h14M12 6v13M8.5 19h7%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222.2%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-leds { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tb-variablen { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"); }
+.tb-erweiterungen { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3Cpath d=%22M12 7.5v9M7.5 12h9%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-listen { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M9 6h11M9 12h11M9 18h11%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%224.5%22 cy=%226%22 r=%221.5%22/%3E%3Ccircle cx=%224.5%22 cy=%2212%22 r=%221.5%22/%3E%3Ccircle cx=%224.5%22 cy=%2218%22 r=%221.5%22/%3E%3C/svg%3E"); }
+.tb-funk { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2212%22 cy=%2213%22 r=%221.8%22/%3E%3Cpath d=%22M12 15v5%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-ton { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M9 18V5l10-2v13%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%226.5%22 cy=%2218%22 r=%222.8%22/%3E%3Ccircle cx=%2216.5%22 cy=%2216%22 r=%222.8%22/%3E%3C/svg%3E"); }
+.tb-pins { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M7 3v8M12 3v8M17 3v8M5 11h14v4a7 7 0 0 1-14 0z%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
+.tb-zubehoer { --tb-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%226%22 y=%226%22 width=%2212%22 height=%2212%22 rx=%222%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22/%3E%3Cpath d=%22M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"); }
