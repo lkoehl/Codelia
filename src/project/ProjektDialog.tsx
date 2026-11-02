@@ -7,6 +7,8 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState }
 import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
 import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
+import { liesOrdnerDatei, listeOrdnerDateien, ORDNERNAME, type OrdnerDatei, type OrdnerZustand } from "./ordner";
+import { leseKuerzel, letzteSicherung, speichereKuerzel, vorZeit } from "./sicherung";
 import { SchliessenIcon } from "../icons";
 
 interface Props {
@@ -21,6 +23,10 @@ interface Props {
   onAlleSichern: () => void;
   onSammlungImportieren: (datei: File) => void;
   onBeispielOeffnen: (beispiel: Beispielprogramm) => void;
+  ordner: OrdnerZustand;
+  onOrdnerVerbinden: () => void;
+  onOrdnerErlaubnis: () => void;
+  onOrdnerTrennen: () => void;
   onSchliessen: () => void;
 }
 
@@ -49,6 +55,10 @@ export function ProjektDialog(props: Props) {
     onAlleSichern,
     onSammlungImportieren,
     onBeispielOeffnen,
+    ordner,
+    onOrdnerVerbinden,
+    onOrdnerErlaubnis,
+    onOrdnerTrennen,
     onSchliessen,
   } = props;
 
@@ -59,6 +69,17 @@ export function ProjektDialog(props: Props) {
   const dateiRef = useRef<HTMLInputElement>(null);
   const sammlungRef = useRef<HTMLInputElement>(null);
   const [loeschKandidat, setLoeschKandidat] = useState<string | null>(null);
+  const [ordnerDateien, setOrdnerDateien] = useState<OrdnerDatei[] | null>(null);
+  const [kuerzel, setKuerzel] = useState(leseKuerzel);
+  const sicherung = letzteSicherung();
+
+  async function zeigeOrdnerDateien() {
+    try { setOrdnerDateien(await listeOrdnerDateien()); } catch { setOrdnerDateien([]); }
+  }
+
+  async function oeffneOrdnerDatei(name: string) {
+    try { onImportieren(await liesOrdnerDatei(name)); } catch { setOrdnerDateien([]); }
+  }
 
   useEffect(() => {
     const vorherigerFokus = document.activeElement;
@@ -215,6 +236,49 @@ export function ProjektDialog(props: Props) {
             </ul>
           )}
 
+          {ordner.unterstuetzt && (
+            <section className="projekt-ordner" aria-label={`Ordner „${ORDNERNAME}“`}>
+              <div className="dialog-aktionen">
+                {!ordner.verbunden && (
+                  <button
+                    className="btn-secondary"
+                    onClick={onOrdnerVerbinden}
+                    title={`Sichert deine Projekte zusätzlich als Dateien in einem Ordner „${ORDNERNAME}“.`}
+                  >
+                    Ordner „{ORDNERNAME}“ wählen
+                  </button>
+                )}
+                {ordner.verbunden && !ordner.bereit && (
+                  <button className="btn-secondary" onClick={onOrdnerErlaubnis} title="Der Browser fragt nach jedem Neustart erneut.">
+                    Ordner „{ORDNERNAME}“ freigeben
+                  </button>
+                )}
+                {ordner.verbunden && ordner.bereit && (
+                  <>
+                    <span className="ordner-status" role="status">Ordner „{ORDNERNAME}“ ✓</span>
+                    <button className="btn-secondary" onClick={zeigeOrdnerDateien}>Aus Ordner öffnen</button>
+                    <button className="text-btn" onClick={onOrdnerTrennen}>Trennen</button>
+                  </>
+                )}
+              </div>
+              {ordner.fehler && <p className="dialog-leer" role="alert">Der Ordner lässt sich gerade nicht beschreiben.</p>}
+              {ordnerDateien && (ordnerDateien.length === 0 ? (
+                <p className="dialog-leer">Keine Projektdateien im Ordner.</p>
+              ) : (
+                <ul className="projektliste">
+                  {ordnerDateien.map((datei) => (
+                    <li key={datei.name}>
+                      <button className="projekt-oeffnen" onClick={() => oeffneOrdnerDatei(datei.name)}>
+                        <span className="projekt-name">{datei.name.replace(DATEIENDUNG, "")}</span>
+                        <span className="projekt-zeit">{zeitpunkt(new Date(datei.geaendert).toISOString())}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </section>
+          )}
+
           {aktuellesProjekt && (
             <section className="projekt-werkzeuge" aria-labelledby="aktuelles-projekt-titel">
               <h3 id="aktuelles-projekt-titel">Geöffnetes Projekt: {aktuellesProjekt.name}</h3>
@@ -282,8 +346,19 @@ export function ProjektDialog(props: Props) {
           }}
         />
 
+        <label className="projekt-kuerzel" title="Wird vor den Dateinamen gesetzt, damit auf gemeinsamen Geräten nichts verwechselt wird.">
+          Dein Kürzel{" "}
+          <input
+            value={kuerzel}
+            maxLength={12}
+            onChange={(e) => { setKuerzel(e.target.value); speichereKuerzel(e.target.value); }}
+            placeholder="z. B. AB"
+          />
+        </label>
+
         <p className="dialog-fussnote">
           Alle Projekte liegen nur in diesem Browser — kein Konto, keine Cloud.
+          {sicherung ? ` Zuletzt als Datei gesichert: ${vorZeit(sicherung)}.` : " Noch nicht als Datei gesichert."}
         </p>
       </div>
     </div>

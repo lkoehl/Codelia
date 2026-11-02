@@ -53,6 +53,8 @@ import {
   importiereProjektsammlung,
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
+import { useOrdner } from "./project/useOrdner";
+import { leseKuerzel } from "./project/sicherung";
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
@@ -214,6 +216,9 @@ export default function App() {
 
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const ordner = useOrdner();
+  const ordnerSpiegelRef = useRef(ordner.spiegle);
+  ordnerSpiegelRef.current = ordner.spiegle;
   const mini = useCalliope();
   const bluetooth = useCalliopeBluetooth();
 
@@ -237,7 +242,7 @@ export default function App() {
     const { id, name: aktuellerName } = aktuellRef.current;
     if (!ws || !id) return false;
     try {
-      revRef.current = speichereProjekt({
+      const projekt: Projekt = {
         id,
         formatVersion: FORMAT_VERSION,
         name: aktuellerName,
@@ -245,7 +250,9 @@ export default function App() {
         geaendertAm: new Date().toISOString(),
         rev: revRef.current,
         ...bereicheRef.current,
-      }, optionen);
+      };
+      revRef.current = speichereProjekt(projekt, optionen);
+      ordnerSpiegelRef.current({ ...projekt, rev: revRef.current });
       dirtyRef.current = false;
       setKonflikt(null);
       setSpeicherstatus("gespeichert");
@@ -387,7 +394,7 @@ export default function App() {
     updateOrphanBlocks(workspace);
     refresh();
     speichereWennNeu();
-    void belegeOderKopiere();
+    void belegeOderKopiere(true);
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -739,13 +746,25 @@ export default function App() {
    * Belegt das offene Projekt für dieses Fenster. Ist es schon in einem
    * anderen Fenster offen, geht die Arbeit hier an einer Kopie weiter.
    */
-  async function belegeOderKopiere() {
+  async function belegeOderKopiere(beimStart = false) {
     const id = aktuellRef.current.id;
     if (await belegeProjekt(id)) {
       if (aktuellRef.current.id === id) gibAlleFreiAusser(id);
       return;
     }
     if (aktuellRef.current.id !== id) return;
+    if (beimStart) {
+      // Ein zweites Fenster soll nicht dasselbe Projekt öffnen: das nächste
+      // freie nehmen, sonst ein neues anlegen.
+      for (const eintrag of listeProjekte()) {
+        if (eintrag.id === id || await istAnderswoOffen(eintrag.id)) continue;
+        const frei = ladeProjekt(eintrag.id);
+        if (frei && wechsleZu(frei)) return;
+      }
+      wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram });
+      setToast({ kind: "ok", text: "Dein letztes Projekt ist in einem anderen Fenster offen. Hier ist ein neues." });
+      return;
+    }
     alsKopieWeiterarbeiten();
     setToast({ kind: "ok", text: "Dieses Projekt ist in einem anderen Fenster offen. Hier arbeitest du an einer Kopie." });
   }
@@ -788,7 +807,11 @@ export default function App() {
     }
   }
 
-  function handleOeffnen(id: string) {
+  async function handleOeffnen(id: string) {
+    if (await istAnderswoOffen(id)) {
+      setToast({ kind: "error", text: "Dieses Projekt ist in einem anderen Fenster offen." });
+      return;
+    }
     const projekt = ladeProjekt(id);
     if (!projekt) {
       setToast({ kind: "error", text: "Dieses Projekt lässt sich nicht öffnen." });
@@ -823,7 +846,24 @@ export default function App() {
 
   function handleExportieren() {
     const projekt = aktuellesProjekt();
-    if (projekt) exportiereProjekt(projekt);
+    if (projekt) exportiereProjekt(projekt, leseKuerzel());
+  }
+
+  async function handleOrdnerVerbinden() {
+    const fehler = await ordner.verbinden();
+    if (fehler) {
+      setToast({ kind: "error", text: fehler });
+      return;
+    }
+    const projekt = aktuellesProjekt();
+    if (projekt) ordner.spiegle({ ...projekt, rev: revRef.current }, true);
+    setToast({ kind: "ok", text: "Deine Projekte werden jetzt auch im Ordner „Projekte“ gesichert." });
+  }
+
+  async function handleOrdnerErlaubnis() {
+    await ordner.erlaubnisErneuern();
+    const projekt = aktuellesProjekt();
+    if (projekt) ordner.spiegle({ ...projekt, rev: revRef.current }, true);
   }
 
   function handleAlleSichern() {
@@ -1369,6 +1409,10 @@ export default function App() {
           onAlleSichern={handleAlleSichern}
           onSammlungImportieren={handleSammlungImportieren}
           onBeispielOeffnen={handleBeispielOeffnen}
+          ordner={ordner.zustand}
+          onOrdnerVerbinden={handleOrdnerVerbinden}
+          onOrdnerErlaubnis={handleOrdnerErlaubnis}
+          onOrdnerTrennen={ordner.trennen}
           onSchliessen={() => setDialogOffen(false)}
         />
       )}

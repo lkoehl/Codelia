@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  KEIN_ORDNER,
+  erneuereErlaubnis,
+  ladeOrdnerZustand,
+  schreibeProjektInOrdner,
+  trenneOrdner,
+  waehleOrdner,
+  type OrdnerZustand,
+} from "./ordner";
+import { leseKuerzel } from "./sicherung";
+import type { Projekt } from "./storage";
+
+/** Verzögerung, damit eine Folge schneller Änderungen nur einmal in den Ordner geschrieben wird. */
+const SCHREIB_VERZOEGERUNG_MS = 2500;
+
+export function useOrdner() {
+  const [zustand, setZustand] = useState<OrdnerZustand>(KEIN_ORDNER);
+  const zustandRef = useRef(zustand);
+  zustandRef.current = zustand;
+  const timerRef = useRef<number | undefined>(undefined);
+  const wartendRef = useRef<Projekt | null>(null);
+
+  useEffect(() => {
+    void ladeOrdnerZustand().then(setZustand);
+    return () => window.clearTimeout(timerRef.current);
+  }, []);
+
+  const schreibe = useCallback(async () => {
+    const projekt = wartendRef.current;
+    wartendRef.current = null;
+    if (!projekt) return;
+    try {
+      const geschrieben = await schreibeProjektInOrdner(projekt, leseKuerzel());
+      if (geschrieben) setZustand((z) => z.fehler ? { ...z, fehler: false } : z);
+      else setZustand((z) => ({ ...z, bereit: false }));
+    } catch {
+      setZustand((z) => ({ ...z, fehler: true }));
+    }
+  }, []);
+
+  /** Merkt das Projekt vor; geschrieben wird nach einer kurzen Ruhepause. */
+  const spiegle = useCallback((projekt: Projekt, sofort = false) => {
+    if (!sofort && !zustandRef.current.bereit) return;
+    wartendRef.current = projekt;
+    window.clearTimeout(timerRef.current);
+    if (sofort) void schreibe();
+    else timerRef.current = window.setTimeout(() => void schreibe(), SCHREIB_VERZOEGERUNG_MS);
+  }, [schreibe]);
+
+  /** Antwort: Fehlertext oder null. Muss aus einem Klick kommen. */
+  const verbinden = useCallback(async (): Promise<string | null> => {
+    try {
+      setZustand(await waehleOrdner());
+      return null;
+    } catch (fehler) {
+      if (fehler instanceof DOMException && fehler.name === "AbortError") return null;
+      return "Der Ordner lässt sich nicht verwenden. Wähle einen anderen.";
+    }
+  }, []);
+
+  const erlaubnisErneuern = useCallback(async () => setZustand(await erneuereErlaubnis()), []);
+  const trennen = useCallback(async () => setZustand(await trenneOrdner()), []);
+
+  return { zustand, spiegle, verbinden, erlaubnisErneuern, trennen };
+}

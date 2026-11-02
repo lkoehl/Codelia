@@ -8,22 +8,25 @@ import {
 import { projektBereiche } from "./areas";
 import { pruefeArbeitsraum } from "./workspace";
 import { ladeDateiHerunter } from "./download";
+import { merkeSicherung } from "./sicherung";
 
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
 const SAMMLUNG_FORMAT = "codelia-projektsammlung";
 
 /** Macht aus einem Projektnamen einen brauchbaren Dateinamen. */
-export function dateinameFuer(name: string): string {
-  const sauber = name
+export function dateinameFuer(name: string, kuerzel = ""): string {
+  const bereinige = (text: string) => text
     .trim()
     .replace(/[^\p{L}\p{N}_-]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-  return (sauber || "projekt") + DATEIENDUNG;
+  const vorne = bereinige(kuerzel);
+  return (vorne ? `${vorne}-` : "") + (bereinige(name) || "projekt") + DATEIENDUNG;
 }
 
-export function exportiereProjekt(projekt: Projekt): void {
-  ladeDateiHerunter(JSON.stringify(projekt, null, 2), dateinameFuer(projekt.name));
+export function exportiereProjekt(projekt: Projekt, kuerzel = ""): void {
+  ladeDateiHerunter(JSON.stringify(projekt, null, 2), dateinameFuer(projekt.name, kuerzel));
+  merkeSicherung();
 }
 
 /** Sichert alle lokalen Projekte in einer einzigen, portablen Datei. */
@@ -35,6 +38,7 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
     projekte,
   };
   ladeDateiHerunter(JSON.stringify(inhalt, null, 2), `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`);
+  merkeSicherung();
 }
 
 /**

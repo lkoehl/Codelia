@@ -940,6 +940,7 @@ body {
   outline-offset: 3px;
 }
 
+.projekt-ordner,
 .projekt-werkzeuge,
 .projekt-sicherung {
   margin-top: 1.15rem;
@@ -953,6 +954,7 @@ body {
   overflow-wrap: anywhere;
 }
 
+.projekt-ordner .dialog-aktionen,
 .projekt-werkzeuge .dialog-aktionen,
 .projekt-sicherung .dialog-aktionen {
   margin-bottom: 0;
@@ -1146,6 +1148,29 @@ body {
 .text-btn-warnung {
   color: var(--danger);
   font-weight: 700;
+}
+
+.ordner-status {
+  align-self: center;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.projekt-kuerzel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.projekt-kuerzel input {
+  width: 6rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  font: inherit;
 }
 
 .dialog-fussnote {
