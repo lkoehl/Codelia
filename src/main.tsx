@@ -1,10 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/atkinson-hyperlegible/400.css";
-import "@fontsource/atkinson-hyperlegible/700.css";
-import "@fontsource/baloo-2/600.css";
-import "@fontsource/baloo-2/700.css";
-import "@fontsource/jetbrains-mono/400.css";
+// Nur der lateinische Zeichensatz: Er enthält Umlaute und ß. Die anderen
+// Schriftschnitte (Devanagari, Kyrillisch …) blähten den Offline-Speicher nur auf.
+import "@fontsource/atkinson-hyperlegible/latin-400.css";
+import "@fontsource/atkinson-hyperlegible/latin-700.css";
+import "@fontsource/baloo-2/latin-600.css";
+import "@fontsource/baloo-2/latin-700.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
 // Das Farbfeld ist in Blockly 11 kein Bestandteil mehr, sondern ein Plugin.
 // Bewusst nur registerFieldColour und nicht installAllBlocks: Letzteres bringt
 // zusätzlich einen eigenen Block namens „colour_picker“ mit, den unsere

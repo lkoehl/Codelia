@@ -25,7 +25,8 @@ export default defineConfig({
         // über 2 MB groß ist — Workbox überginge es sonst stillschweigend, und
         // ausgerechnet der Offline-Betrieb wäre kaputt. Siehe docs/PLAN.md.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        globPatterns: ["**/*.{js,css,html,woff,woff2,png,svg}"],
+        // woff2 genügt: Jeder Browser, der WebUSB oder Service Worker kann, versteht es.
+        globPatterns: ["**/*.{js,css,html,woff2,png,svg}"],
       },
       manifest: {
         name: "Codelia — Calliope mini 3 programmieren",

@@ -1113,20 +1113,21 @@ export default function App() {
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
   // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
   // dann schon als Hinweis auf dem Bildschirm.
-  async function erzeugeHex(): Promise<{ hex: string; python: string } | null> {
+  async function erzeugeHex(): Promise<{ hex: string; python: string; dateien: Record<string, string> } | null> {
     const ws = workspaceRef.current;
     if (!ws) return null;
     try {
       const python = generatePython(ws);
       const { buildHex } = await ladeHexBuilder();
-      const { hex, storageRemaining } = buildHex(python);
-      if (storageRemaining < 1024) {
+      const { hex, dateien, storageRemaining, storageSize } = buildHex(python);
+      const belegt = Math.round(100 * (1 - storageRemaining / storageSize));
+      if (storageRemaining < 2048) {
         setToast({
           kind: "error",
-          text: `Das Programm ist fast zu groß für das Board — es bleiben nur ${storageRemaining} Bytes frei. Kürze es besser etwas.`,
+          text: `Das Programm füllt ${belegt} % des Speichers auf dem Calliope. Kürze es besser etwas.`,
         });
       }
-      return { hex, python };
+      return { hex, python, dateien };
     } catch (error) {
       setToast({
         kind: "error",
@@ -1142,7 +1143,7 @@ export default function App() {
   async function handleUebertragen() {
     const ergebnis = await erzeugeHex();
     if (!ergebnis) return;
-    const weg = await mini.uebertragen(ergebnis.hex, ergebnis.python);
+    const weg = await mini.uebertragen(ergebnis.hex, ergebnis.dateien);
     if (weg === "schnell") {
       setToast({
         kind: "ok",

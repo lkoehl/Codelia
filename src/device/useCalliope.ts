@@ -29,7 +29,7 @@ export interface CalliopeSteuerung {
   fehler: string | null;
   verbinden: () => Promise<void>;
   trennen: () => Promise<void>;
-  uebertragen: (hex: string, python: string) => Promise<Uebertragungsweg>;
+  uebertragen: (hex: string, dateien: Record<string, string>) => Promise<Uebertragungsweg>;
   ausgabeLeeren: () => void;
   fehlerSchliessen: () => void;
 }
@@ -71,9 +71,9 @@ export function useCalliope(): CalliopeSteuerung {
     await verbindungRef.current?.trennen();
   }, []);
 
-  const uebertragen = useCallback(async (hex: string, python: string) => {
+  const uebertragen = useCallback(async (hex: string, dateien: Record<string, string>) => {
     setFehler(null);
-    return (await verbindungRef.current?.uebertragen(hex, python)) ?? false;
+    return (await verbindungRef.current?.uebertragen(hex, dateien)) ?? false;
   }, []);
 
   const ausgabeLeeren = useCallback(() => setAusgabe(""), []);

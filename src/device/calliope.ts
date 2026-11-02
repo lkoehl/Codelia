@@ -289,14 +289,14 @@ export class CalliopeVerbindung {
    * Zwischen zwei Programmen ändern sich gemessen rund 260 Bytes von 1,2 MB.
    * Deshalb lohnt der Umweg über die REPL so deutlich.
    */
-  async uebertragen(hex: string, python: string): Promise<Uebertragungsweg> {
+  async uebertragen(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     if (!this.link) return false;
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
 
     if (this.seriellLaeuft && !this.replUnbrauchbar) {
       try {
-        await this.ueberRepl(python);
+        await this.ueberRepl(dateien);
         protokoll("über die REPL übertragen");
         this.callbacks.onFortschritt(1);
         this.callbacks.onStatus("verbunden");
@@ -314,7 +314,7 @@ export class CalliopeVerbindung {
    * Legt main.py über die rohe REPL auf dem Board ab und startet es neu.
    * Wirft, wenn das Board nicht wie erwartet antwortet — der Aufrufer flasht dann.
    */
-  private async ueberRepl(python: string): Promise<void> {
+  private async ueberRepl(dateien: Record<string, string>): Promise<void> {
     const link = this.link;
     if (!link) throw new Error("Nicht verbunden");
 
@@ -332,7 +332,11 @@ export class CalliopeVerbindung {
       await link.serialWrite(ROH_EIN);
       await this.warteAufAntwort("raw REPL", 2500);
 
-      const programm = dateiSchreibProgramm("main.py", python);
+      // main.py und alle mitgelieferten Treiber: Ein Programm mit ServoBoard oder
+      // Sensor braucht seine Treiberdatei auf dem Board, nicht nur main.py.
+      const programm = Object.entries(dateien)
+        .map(([name, inhalt]) => dateiSchreibProgramm(name, inhalt))
+        .join("\r\n");
       this.replPuffer = "";
       for (const haeppchen of inHaeppchen(programm)) {
         await link.serialWrite(haeppchen);
