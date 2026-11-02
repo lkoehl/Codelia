@@ -35,11 +35,13 @@ interface Props {
   /** Hat das Programm überhaupt Blöcke am Startblock? */
   leer: boolean;
   eingaben: SimulatorEingaben;
+  /** Ist der Simulator gerade nicht zu sehen, hält er an (kein Ton im Hintergrund). */
+  pausiert?: boolean;
 }
 
 type Lage = { x: number; y: number };
 
-export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props) {
+export const Simulator = memo(function Simulator({ code, leer, eingaben, pausiert = false }: Props) {
   const funknetz = useMemo(() => new Funknetz(), []);
   const maschine = useMemo(() => new Maschine(funknetz), [funknetz]);
   const maschinenVersion = useSyncExternalStore(
@@ -55,6 +57,9 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
   const [stumm, setStumm] = useState(false);
   const [lage, setLage] = useState<Lage>({ x: 0, y: 0 });
   const protokollRef = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (pausiert) maschine.anhalten();
+  }, [pausiert, maschine]);
   const [variablen, setVariablen] = useState<VariablenAnzeige[]>([]);
   // Die Werte ändern sich im laufenden Programm ohne Ereignis; ein kurzer Takt reicht zum Mitlesen.
   useEffect(() => {
@@ -209,6 +214,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
         </ul>
       )}
 
+      <div className="sim-status-zeile">
       <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
         {fehler ??
           (leer
@@ -221,13 +227,12 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
                   <NotenIcon className="sim-klang-icon" /> {maschine.klang}
                 </>
               : status)}
-        {!fehler && !leer && !maschine.klang && (
-          <InfoIcon thema="Simulator" ausrichtung="rechts">
-            <p>Tasten A und B, die Ringpads und der Schriftzug auf dem Bild sind anklickbar.</p>
-            <p>Ändern sich die Blöcke, startet das Programm von selbst neu.</p>
-          </InfoIcon>
-        )}
       </p>
+      <InfoIcon thema="Simulator" ausrichtung="rechts">
+        <p>Tasten A und B, die Ringpads und der Schriftzug auf dem Bild sind anklickbar.</p>
+        <p>Ändern sich die Blöcke, startet das Programm von selbst neu.</p>
+      </InfoIcon>
+      </div>
 
       {(eingaben.schuetteln || eingaben.umdrehen || eingaben.freierFall) && (
         <div className="sim-knopfreihe">

@@ -223,6 +223,14 @@ export default function App() {
   const [beamer, setBeamer] = useState(() => {
     try { return localStorage.getItem("codelia.beamer") === "1"; } catch { return false; }
   });
+  // Auf schmalen Bildschirmen ist der Simulator im Editor-Reiter unsichtbar und soll dann ruhen.
+  const [schmal, setSchmal] = useState(() => window.matchMedia("(max-width: 52rem)").matches);
+  useEffect(() => {
+    const abfrage = window.matchMedia("(max-width: 52rem)");
+    const aendern = () => setSchmal(abfrage.matches);
+    abfrage.addEventListener("change", aendern);
+    return () => abfrage.removeEventListener("change", aendern);
+  }, []);
   const [stufe, setStufe] = useState<Stufe>("standard");
   const stufeRef = useRef<Stufe>("standard");
   stufeRef.current = stufe;
@@ -887,7 +895,7 @@ export default function App() {
     const beispielName = freierName(`Beispiel — ${beispiel.name}`);
     if (wechsleZu({
       id: neueId(), name: beispielName, workspace: beispiel.workspace,
-      erweiterungen: [...(beispiel.erweiterungen ?? [])], stufe: "standard",
+      erweiterungen: [...(beispiel.erweiterungen ?? [])], stufe: stufeRef.current,
     })) {
       setDialogOffen(false);
       setToast({ kind: "ok", text: `„${beispielName}“ ist bereit.` });
@@ -1438,11 +1446,15 @@ export default function App() {
                 <>
                   <ol>
                     <li>„.hex laden“ antippen.</li>
-                    <li>Calliope mini 3 per USB anschließen. In der Dateien-App erscheint das Laufwerk „MINI“.</li>
+                    <li>Calliope mini 3 per USB anschließen. Das Laufwerk „MINI“ erscheint (am iPad in der Dateien-App).</li>
                     <li>Die Datei dorthin kopieren. Die gelbe LED blinkt kurz, dann startet dein Programm.</li>
                   </ol>
                   <p>Direkt übertragen geht nur in Chrome oder Edge am Computer.</p>
+                  <p>Am iPad geht auch: .hex in Safari laden und über „Teilen“ in der Calliope-App öffnen.</p>
                 </>
+              )}
+              {bluetoothSichtbar && bluetooth.unterstuetzt && (
+                <p>Bluetooth (Test): Am Calliope dreimal Reset drücken, dann auf das Bluetooth-Symbol klicken. Nach jeder Übertragung muss Bluetooth mit dreimal Reset neu eingeschaltet werden.</p>
               )}
             </InfoIcon>
           </div>
@@ -1471,20 +1483,18 @@ export default function App() {
         <button className="text-btn" onClick={() => speichereAktuell()}>Erneut speichern</button>
       </div>}
 
-      <div className="ansicht-umschalter" role="tablist" aria-label="Ansicht">
+      <div className="ansicht-umschalter" role="group" aria-label="Ansicht">
         <button
-          role="tab"
-          aria-selected={ansicht === "editor"}
+          aria-pressed={ansicht === "editor"}
           className={ansicht === "editor" ? "ist-aktiv" : undefined}
           onClick={() => setAnsicht("editor")}
         >
           Blöcke
         </button>
         <button
-          role="tab"
-          aria-selected={ansicht === "simulator"}
+          aria-pressed={ansicht === "simulator"}
           className={ansicht === "simulator" ? "ist-aktiv" : undefined}
-          onClick={() => { setSeitenleisteOffen(true); setAnsicht("simulator"); }}
+          onClick={() => setAnsicht("simulator")}
         >
           Simulator
         </button>
@@ -1533,7 +1543,7 @@ export default function App() {
         )}
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
-          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} />}
+          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} />}
 
         </aside>
       </main>

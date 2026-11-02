@@ -18,6 +18,9 @@ interface Props {
   className?: string;
 }
 
+/** Es ist immer nur eine Erklärung offen; ein neuer Aufruf schließt die vorige. */
+let offeneErklaerung: (() => void) | null = null;
+
 export function InfoIcon({ thema, children, ausrichtung = "links", className }: Props) {
   const [offen, setOffen] = useState(false);
   const id = useId();
@@ -55,13 +58,31 @@ export function InfoIcon({ thema, children, ausrichtung = "links", className }: 
       // Ein umgebendes Fenster soll von diesem Escape nichts mitbekommen.
       e.stopPropagation();
       setOffen(false);
-      knopfRef.current?.focus();
+      const aktiv = document.activeElement;
+      if (!aktiv || aktiv === document.body || aktiv === knopfRef.current || blaseRef.current?.contains(aktiv)) {
+        knopfRef.current?.focus();
+      }
+    };
+    // Die Erklärung steht fest an einer Stelle; Scrollen oder Drehen schließt sie.
+    const schliessen = () => setOffen(false);
+    const beiFokus = (e: FocusEvent) => {
+      const ziel = e.target as Node | null;
+      if (ziel && !huelleRef.current?.contains(ziel) && !blaseRef.current?.contains(ziel)) setOffen(false);
     };
     document.addEventListener("pointerdown", beiKlick);
     document.addEventListener("keydown", beiTaste);
+    document.addEventListener("focusin", beiFokus);
+    window.addEventListener("scroll", schliessen, true);
+    window.addEventListener("resize", schliessen);
+    offeneErklaerung?.();
+    offeneErklaerung = schliessen;
     return () => {
       document.removeEventListener("pointerdown", beiKlick);
       document.removeEventListener("keydown", beiTaste);
+      document.removeEventListener("focusin", beiFokus);
+      window.removeEventListener("scroll", schliessen, true);
+      window.removeEventListener("resize", schliessen);
+      if (offeneErklaerung === schliessen) offeneErklaerung = null;
     };
   }, [offen]);
 
@@ -73,7 +94,7 @@ export function InfoIcon({ thema, children, ausrichtung = "links", className }: 
         className="info-icon-btn"
         aria-label={`Mehr Infos: ${thema}`}
         aria-expanded={offen}
-        aria-controls={offen ? id : undefined}
+        aria-describedby={offen ? id : undefined}
         onClick={() => setOffen((o) => !o)}
       >
         <InfoSymbol />
@@ -88,7 +109,8 @@ export function InfoIcon({ thema, children, ausrichtung = "links", className }: 
         >
           {children}
         </span>,
-        document.body,
+        // Innerhalb eines Fensters bleibt die Erklärung im Fenster, damit Screenreader sie finden.
+        knopfRef.current?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? document.body,
       )}
     </span>
   );

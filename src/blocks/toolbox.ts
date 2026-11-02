@@ -337,6 +337,11 @@ export function baueWerkzeugkasten(
   }
   kopie.contents.splice(erweiterungenIndex, 0, ...erweiterungsKategorien);
 
+  if (stufe === "alles") {
+    // Alles ist schon da: Der Reiter zum Hinzufügen wäre wirkungslos.
+    kopie.contents = (kopie.contents as { custom?: string }[]).filter((eintrag) => eintrag.custom !== "CODELIA_EXTENSIONS");
+  }
+
   if (stufe === "einsteiger") {
     // Nur ausgewählte Blöcke, keine leeren Kategorien, keine Erweiterungen.
     kopie.contents = (kopie.contents as { kind?: string; custom?: string; contents?: { type?: string }[] }[])

@@ -1938,18 +1938,58 @@ button:focus-visible, summary:focus-visible {
 
 /* ---------- Beamer-Ansicht ---------- */
 
-html.beamer {
-  font-size: 118.75%;
-  --ink-soft: #4d3a33;
-  --line: #d9c5bb;
+/* Nur auf breiten Bildschirmen: Die Umbruchstellen (rem) wandern mit der Schrift nicht mit. */
+@media (min-width: 70rem) {
+  html.beamer {
+    font-size: 118.75%;
+    --ink-soft: #4d3a33;
+    --line: #d9c5bb;
+  }
+
+  html.beamer .board {
+    max-width: 34rem;
+  }
 }
 
-html.beamer .board {
-  max-width: 34rem;
-}
 
 @media (max-width: 52rem) {
   .ansicht-umschalter {
     display: flex;
+  }
+}
+
+.sim-status-zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sim-status-zeile .sim-status {
+  flex: 1;
+  margin: 0;
+}
+
+@media (max-width: 52rem) {
+  .sidebar-toggle {
+    display: none;
+  }
+
+  /* Im Simulator-Reiter ist die Seitenleiste immer da, egal was der Schalter sagt. */
+  .main[data-ansicht="simulator"] .side[hidden] {
+    display: flex;
+  }
+}
+
+@media (pointer: coarse) {
+  .stufe-wahl {
+    min-height: 2.75rem;
+  }
+}
+
+/* Windows-Kontrastmodus: Die Kategorie-Symbole behalten ihre Farbe. */
+@media (forced-colors: active) {
+  .blocklyTreeRowContentContainer > span[class^="tb-"] {
+    forced-color-adjust: none;
+    background-color: CanvasText;
   }
 }
