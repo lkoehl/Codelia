@@ -51,6 +51,7 @@ import {
   importiereProjekt,
   importiereProjektsammlung,
 } from "./project/file";
+import { bittePersistenz } from "./project/speicher";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
@@ -176,6 +177,8 @@ export default function App() {
   const aktuellRef = useRef({ id: "", name: "Mein Programm" });
   /** Während eines Projektwechsels darf das Autosave nicht dazwischenfunken. */
   const wechseltRef = useRef(false);
+  /** Es gibt Änderungen, die noch nicht gespeichert sind. */
+  const dirtyRef = useRef(false);
 
   const [projektId, setProjektId] = useState<string>("");
   const [name, setName] = useState("Mein Programm");
@@ -237,7 +240,9 @@ export default function App() {
         geaendertAm: new Date().toISOString(),
         ...bereicheRef.current,
       });
+      dirtyRef.current = false;
       setSpeicherstatus("gespeichert");
+      void bittePersistenz();
       return true;
     } catch {
       setSpeicherstatus("fehler");
@@ -249,6 +254,12 @@ export default function App() {
       return false;
     }
   }, []);
+
+  /** Beim bloßen Öffnen eines vorhandenen Projekts wird nichts neu geschrieben. */
+  const speichereWennNeu = useCallback(() => {
+    if (ladeProjekt(aktuellRef.current.id)) setSpeicherstatus("gespeichert");
+    else speichereAktuell();
+  }, [speichereAktuell]);
 
   const scheduleCodeRefresh = useCallback(() => {
     window.clearTimeout(refreshTimerRef.current);
@@ -281,6 +292,7 @@ export default function App() {
   }, []);
 
   const scheduleAutosave = useCallback(() => {
+    dirtyRef.current = true;
     setSpeicherstatus((vorher) => vorher === "fehler" ? vorher : "offen");
     brichGeplantesSpeichernAb();
     saveTimerRef.current = window.setTimeout(() => {
@@ -362,7 +374,7 @@ export default function App() {
     sichereStartblock(workspace);
     updateOrphanBlocks(workspace);
     refresh();
-    speichereAktuell();
+    speichereWennNeu();
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -620,7 +632,7 @@ export default function App() {
   // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen.
   useEffect(() => {
     const beimVerlassenSpeichern = () => {
-      if (!wechseltRef.current) speichereAktuell();
+      if (!wechseltRef.current && dirtyRef.current) speichereAktuell();
     };
     window.addEventListener("pagehide", beimVerlassenSpeichern);
     return () => window.removeEventListener("pagehide", beimVerlassenSpeichern);
@@ -677,7 +689,7 @@ export default function App() {
       merkeAktuelleId(projekt.id);
       updateOrphanBlocks(ws);
       refresh();
-      speichereAktuell();
+      speichereWennNeu();
       setEintraege(listeProjekte());
       return true;
     } catch (error) {

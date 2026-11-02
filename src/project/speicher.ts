@@ -21,6 +21,18 @@ export interface ProjektSpeicher {
   entferneAltbestand(): void;
 }
 
+/**
+ * Bittet den Browser, die Projekte nicht von sich aus zu löschen (etwa bei
+ * Speichermangel). Der Browser darf ablehnen; dann ändert sich nichts.
+ */
+export async function bittePersistenz(): Promise<void> {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    /* Nicht schlimm: ohne Zusage gilt der normale Browserspeicher. */
+  }
+}
+
 const PROJEKT_PRAEFIX = "codelia.projekt.";
 const AKTUELL_SCHLUESSEL = "codelia.aktuell";
 const ALT_SCHLUESSEL = "codelia.project.current";

@@ -7,6 +7,7 @@ import {
 } from "./storage";
 import { projektBereiche } from "./areas";
 import { pruefeArbeitsraum } from "./workspace";
+import { ladeDateiHerunter } from "./download";
 
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
@@ -22,18 +23,7 @@ export function dateinameFuer(name: string): string {
 }
 
 export function exportiereProjekt(projekt: Projekt): void {
-  ladeDatei(JSON.stringify(projekt, null, 2), dateinameFuer(projekt.name));
-}
-
-function ladeDatei(inhalt: string, dateiname: string): void {
-  const url = URL.createObjectURL(
-    new Blob([inhalt], { type: "application/json" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = dateiname;
-  link.click();
-  URL.revokeObjectURL(url);
+  ladeDateiHerunter(JSON.stringify(projekt, null, 2), dateinameFuer(projekt.name));
 }
 
 /** Sichert alle lokalen Projekte in einer einzigen, portablen Datei. */
@@ -44,7 +34,7 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
     erstelltAm: new Date().toISOString(),
     projekte,
   };
-  ladeDatei(JSON.stringify(inhalt, null, 2), `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`);
+  ladeDateiHerunter(JSON.stringify(inhalt, null, 2), `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`);
 }
 
 /**
