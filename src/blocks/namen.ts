@@ -11,13 +11,11 @@
 // 2. Umlaute und Leerzeichen sollen lesbar bleiben (`Größe` → `Groesse`)
 //    statt zu `Gr_C3_B6_C3_9Fe` zu werden.
 
-import type { Workspace } from "blockly";
+import { Names } from "blockly";
 
 /** Der Teil eines Blockly-Generators, den die Namensregeln brauchen. */
 interface NamensGenerator {
   addReservedWords(woerter: string): void;
-  init(workspace: Workspace): void;
-  nameDB_?: unknown;
 }
 
 /** Namen, die auf dem Calliope bereits belegt sind (Module, Pins, Hilfsfunktionen). */
@@ -61,20 +59,15 @@ export function sichererName(name: string): string {
 }
 
 /**
- * Hängt die Namensregeln an einen Blockly-Generator: reservierte Namen
- * einmalig, die Umschreibung nach jedem `init()`, weil dort die
- * Namensdatenbank neu entsteht.
+ * Hängt die Namensregeln an Blockly: reservierte Namen je Generator, die
+ * Umschreibung für alle. Blockly legt die Namen schon in `init()` an, deshalb
+ * wird `safeName` auf der Klasse ersetzt und nicht erst auf der Datenbank.
+ * (`safeName` ist in Blockly privat, aber genau die Stelle, die Namen in
+ * Bezeichner verwandelt.)
  */
 export function installiereNamensregeln(generator: NamensGenerator, reserviert: string[]): void {
   generator.addReservedWords(reserviert.join(","));
-  const urspruenglichesInit = generator.init.bind(generator);
-  generator.init = (workspace) => {
-    urspruenglichesInit(workspace);
-    // `safeName` ist in Blockly privat, aber genau die Stelle, die Namen
-    // in Bezeichner verwandelt; sie wird je Namensdatenbank überschrieben.
-    const datenbank = generator.nameDB_ as { safeName?: (name: string) => string } | undefined;
-    if (datenbank) datenbank.safeName = sichererName;
-  };
+  (Names.prototype as unknown as { safeName: (name: string) => string }).safeName = sichererName;
 }
 
 export const RESERVIERT_PYTHON = BOARD_NAMEN;

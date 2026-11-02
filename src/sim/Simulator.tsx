@@ -26,6 +26,7 @@ import {
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { fehlertext, fuehreAus } from "./runner";
 import type { SimulatorEingaben } from "./inputs";
+import type { VariablenAnzeige } from "./values";
 
 interface Props {
   /** Das erzeugte JavaScript; null, wenn der Generator gerade scheitert. */
@@ -53,6 +54,17 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
   const [stumm, setStumm] = useState(false);
   const [lage, setLage] = useState<Lage>({ x: 0, y: 0 });
   const protokollRef = useRef<HTMLPreElement>(null);
+  const [variablen, setVariablen] = useState<VariablenAnzeige[]>([]);
+  // Die Werte ändern sich im laufenden Programm ohne Ereignis; ein kurzer Takt reicht zum Mitlesen.
+  useEffect(() => {
+    const lies = () => setVariablen((alt) => {
+      const neu = maschine.variablenStand();
+      return JSON.stringify(neu) === JSON.stringify(alt) ? alt : neu;
+    });
+    lies();
+    const takt = window.setInterval(lies, 250);
+    return () => window.clearInterval(takt);
+  }, [maschine]);
   const protokoll = maschine.protokoll;
 
   // Starten, neu starten und anhalten. Ändert sich das Programm, während es
@@ -180,6 +192,21 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben }: Props
       </div>
 
       <Board m={maschine} version={maschinenVersion} servoBoardAktiv={eingaben.servoBoard} />
+
+      {variablen.length > 0 && (
+        <ul className="sim-variablen" aria-label="Variablen" title="Die aktuellen Werte deiner Variablen. „–“ heißt: noch nicht gesetzt.">
+          {variablen.map((v) => (
+            <li key={v.name}>
+              <span className="sim-variable-name">{v.name}</span>
+              <span className="sim-variable-typ">{v.typ}</span>
+              <span className="sim-variable-wert">
+                {v.farbe && <span className="sim-variable-farbe" style={{ background: v.farbe }} aria-hidden="true" />}
+                {v.text}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className={`sim-status${fehler ? " sim-status-fehler" : ""}`} role="status">
         {fehler ??

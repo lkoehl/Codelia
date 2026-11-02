@@ -20,7 +20,7 @@ import {
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { SimFehler } from "./errors";
-import { listeLesen, listeSetzen, listeEntfernen, rechne, zahlAlsText, zahlAusText } from "./values";
+import { listeLesen, listeSetzen, listeEntfernen, rechne, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
 export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
@@ -205,6 +205,24 @@ export class Maschine implements FunkEmpfaenger {
     for (const fn of this.zuhoerer) fn();
   }
 
+  // ---------- Variablen ----------
+
+  private variablen: { name: string; typ: string; lies: () => unknown }[] = [];
+
+  /** Das erzeugte Programm meldet seine Variablen an, damit der Simulator sie anzeigen kann. */
+  beobachte(variablen: [string, string, () => unknown][]): void {
+    this.variablen = variablen.map(([name, typ, lies]) => ({ name, typ, lies }));
+  }
+
+  /** Aktuelle Werte; noch nicht gesetzte Variablen zeigen „–“. */
+  variablenStand(): VariablenAnzeige[] {
+    return this.variablen.map(({ name, typ, lies }) => {
+      let wert: unknown;
+      try { wert = lies(); } catch { wert = undefined; }
+      return zeigeVariable(name, typ, wert);
+    });
+  }
+
   // ---------- Start und Stopp ----------
 
   /** Setzt das Gerät auf den Einschaltzustand zurück. Sensoren bleiben. */
@@ -219,6 +237,7 @@ export class Maschine implements FunkEmpfaenger {
     this.servos = SERVO_PORTS.map(() => ({ ...SERVO_ANFANG }));
     for (const pin of this.pins) pin.ausgabe = null;
     this.klang = null;
+    this.variablen = [];
     this.protokoll = [];
     this.gestenSpeicher.clear();
     this.funkWarteschlange = [];

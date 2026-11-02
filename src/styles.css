@@ -1687,3 +1687,49 @@ button:focus-visible, summary:focus-visible {
 @media (pointer: coarse) {
   .icon-btn, .btn-klein { min-width: 44px; min-height: 44px; }
 }
+
+/* Variablenleiste unter dem Simulator */
+.sim-variablen {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.6rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+
+.sim-variablen li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.sim-variable-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sim-variable-typ {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.sim-variable-wert {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: "JetBrains Mono", monospace;
+  min-width: 3rem;
+  justify-content: flex-end;
+}
+
+.sim-variable-farbe {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}

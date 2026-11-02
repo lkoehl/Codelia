@@ -52,6 +52,39 @@ export function zahlAusText(text: unknown): number {
   throw new SimFehler(`„${text}“ ist keine Zahl und lässt sich nicht umwandeln.`);
 }
 
+export interface VariablenAnzeige {
+  name: string;
+  typ: string;
+  text: string;
+  /** Bei Farben: die Farbe als #rrggbb für einen Farbfleck. */
+  farbe?: string;
+}
+
+function alsHex(wert: unknown): string | undefined {
+  if (typeof wert === "string" && /^#[0-9a-fA-F]{6}$/.test(wert)) return wert.toLowerCase();
+  if (Array.isArray(wert) && wert.length === 3 && wert.every((t) => typeof t === "number")) {
+    return `#${wert.map((t) => Math.max(0, Math.min(255, Math.round(t))).toString(16).padStart(2, "0")).join("")}`;
+  }
+  return undefined;
+}
+
+/** Ein Variablenwert in lesbarer Form für die Variablenleiste. */
+export function zeigeVariable(name: string, typ: string, wert: unknown): VariablenAnzeige {
+  const rein = (w: unknown): string => {
+    if (w === undefined) return "–";
+    if (typeof w === "boolean") return w ? "wahr" : "falsch";
+    if (typeof w === "number") return zahlAlsText(w);
+    if (typeof w === "string") return `„${w}“`;
+    if (Array.isArray(w)) return `[${w.map(rein).join(", ")}]`;
+    return "–";
+  };
+  if (typ === "Farbe") {
+    const farbe = alsHex(wert);
+    return { name, typ, text: farbe ?? rein(wert), farbe };
+  }
+  return { name, typ, text: rein(wert) };
+}
+
 export function rechne(operation: string, a: number | boolean, b: number | boolean): number {
   // In Python sind True und False beim Rechnen 1 und 0.
   if (typeof a === "boolean") a = Number(a);

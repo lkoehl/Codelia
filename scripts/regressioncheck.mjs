@@ -533,6 +533,9 @@ for (const name of ['m', 'display', 'sleep', 'Größe', 'Zähler', 'Punkte 2', '
     m.laufschrift = async value => {result.push(String(value));};
     m.atme = async () => {};
     await new AsyncFunction('m',generateSimJs(ws))(m);
+    const erwartetPy = { 'Größe': 'Groesse', 'Zähler': 'Zaehler', 'Punkte 2': 'Punkte_2', '2Spieler': 'v_2Spieler', display: 'display2', sleep: 'sleep2' }[name];
+    if (erwartetPy) assert.match(generatePython(ws), new RegExp(`\\b${erwartetPy} = 5`), `Python-Name für „${name}“`);
+    if (name === 'm') assert.match(generateSimJs(ws), /\bm2 = 5/, 'Simulatorname für „m“');
     assert.equal(python.error, null);
     assert.deepEqual(python.result, ['5']);
     assert.deepEqual(result, ['5']);
