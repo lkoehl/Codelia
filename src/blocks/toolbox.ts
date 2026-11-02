@@ -34,7 +34,7 @@ export function istStufe(wert: unknown): wert is Stufe {
 
 /** Die Blöcke der Stufe „Einsteiger“: Anzeige, Tasten, Ablauf, Rechnen und Variablen. */
 const EINSTEIGER_BLOECKE = new Set([
-  "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear",
+  "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear", "codelia_print",
   "codelia_button_pressed", "codelia_temperature",
   "codelia_forever", "codelia_wait", "controls_repeat_ext", "controls_if", "controls_ifelse",
   "logic_compare", "logic_boolean",
@@ -141,6 +141,7 @@ const basisWerkzeugkasten = {
         block("codelia_display_pattern"),
         block("codelia_set_pixel", mitZahlvorgaben({ X: 0, Y: 0 })),
         block("codelia_display_clear"),
+        block("codelia_print", { inputs: { VALUE: { shadow: { type: "text", fields: { TEXT: "Hallo!" } } } } }),
         block("codelia_display_on_off"),
       ],
     },

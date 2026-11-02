@@ -68,6 +68,7 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
+import { SerialMonitor } from "./device/SerialMonitor";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 
@@ -1498,6 +1499,18 @@ export default function App() {
         </div>
       )}
 
+      {mini.boardFehler && (
+        <div className="save-recovery" role="alert">
+          <span>Fehler auf dem Calliope: {mini.boardFehler.text}</span>
+          <InfoIcon thema="Fehlermeldung des Calliope">
+            <p>Originalmeldung (für die Lehrkraft):</p>
+            <pre className="fehler-roh">{mini.boardFehler.roh}</pre>
+            {mini.boardFehler.zeile !== null && <p>Zeile {mini.boardFehler.zeile} im erzeugten Python-Programm.</p>}
+          </InfoIcon>
+          <button className="text-btn" onClick={mini.boardFehlerSchliessen}>Schließen</button>
+        </div>
+      )}
+
       {konflikt && <div className="save-recovery" role="alert">
         <span>{konflikt === "geloescht"
           ? "Dieses Projekt wurde in einem anderen Fenster gelöscht."
@@ -1573,6 +1586,15 @@ export default function App() {
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
           {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} />}
+
+          {mini.unterstuetzt && (mini.status === "verbunden" || mini.status === "uebertraegt") && (
+            <SerialMonitor
+              ausgabe={mini.ausgabe}
+              verbunden
+              nichtVerfuegbar={mini.seriellNichtVerfuegbar}
+              onLeeren={mini.ausgabeLeeren}
+            />
+          )}
 
         </aside>
       </main>

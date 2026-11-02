@@ -9,6 +9,7 @@ import { importiereProjekt, importiereProjektsammlung } from '../src/project/fil
 import { FORMAT_VERSION, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
+import { findeBoardFehler } from '../src/device/boardFehler.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
 import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
@@ -530,6 +531,32 @@ await pruefung('Stufen: Einsteiger zeigt wenig, Alles zeigt jede Erweiterung, St
   assert.ok(!standard.includes('codelia_scd40'));
   const kasten = baueWerkzeugkasten([], [], 'einsteiger');
   assert.ok(kasten.contents.some(k => k.custom === 'CODELIA_VARIABLES'), 'Variablen bleiben in der Stufe Einsteiger');
+});
+await pruefung('Abstürze des Boards werden auf Deutsch erklärt; unser eigenes Strg-C zählt nicht', () => {
+  const trace = (zeilen, fehler) => `Traceback (most recent call last):\r\n${zeilen.map(z => `  File "main.py", line ${z}, in <module>\r\n`).join('')}${fehler}\r\n`;
+  const name = findeBoardFehler(trace([12], "NameError: name 'Punkte' isn't defined"));
+  assert.match(name.text, /„Punkte“/); assert.equal(name.zeile, 12);
+  assert.match(findeBoardFehler(trace([3, 7], 'ZeroDivisionError: divide by zero')).text, /Durch 0/);
+  assert.equal(findeBoardFehler(trace([3, 7], 'ZeroDivisionError: divide by zero')).zeile, 7);
+  assert.match(findeBoardFehler(trace([1], 'IndexError: list index out of range')).text, /bei 0/);
+  assert.match(findeBoardFehler(trace([1], 'MemoryError: memory allocation failed')).text, /Speicher/);
+  assert.match(findeBoardFehler(trace([1], 'OSError: [Errno 19] ENODEV')).text, /Sensor/);
+  assert.match(findeBoardFehler(trace([1], 'FooBarError: etwas')).text, /FooBarError/);
+  assert.equal(findeBoardFehler(trace([], 'KeyboardInterrupt:')), null);
+  assert.equal(findeBoardFehler('Hallo\r\n42\r\n'), null);
+  // Die Fehlerzeile ist noch unterwegs: erst melden, wenn sie vollständig ist.
+  assert.equal(findeBoardFehler('Traceback (most recent call last):\r\n  File "main.py", line 2, in <module>\r\nNameErr'), null);
+});
+await pruefung('Gib aus: Board schreibt mit print(), Simulator ins Protokoll', async () => {
+  const p = program({type:'codelia_print',inputs:{VALUE:inp(div(7,2))}});
+  const ws = arbeitsraum(p);
+  const python = generatePython(ws);
+  assert.match(python, /print\(text_von\(7 \/ 2\)\)/);
+  assert.match(python, /def text_von/);
+  const m = new Maschine();
+  await new AsyncFunction('m', generateSimJs(ws))(m);
+  assert.deepEqual(m.protokoll, ['3.5']);
+  m.ausFunknetzEntfernen(); ws.dispose();
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({

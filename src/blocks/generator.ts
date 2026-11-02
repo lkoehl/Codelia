@@ -344,6 +344,11 @@ pythonGenerator.forBlock["codelia_var_bool_declare"] = pythonGenerator.forBlock[
 pythonGenerator.forBlock["codelia_var_colour_declare"] = pythonGenerator.forBlock["codelia_var_colour_set"];
 
 // Umwandlung zwischen Zahl und Text; die Hilfsfunktionen stehen im Vorbau.
+pythonGenerator.forBlock["codelia_print"] = (block) => {
+  const wert = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return `print(text_von(${wert}))\n`;
+};
+
 pythonGenerator.forBlock["codelia_to_text"] = (block) => {
   const wert = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
   return [`text_von(${wert})`, Order.FUNCTION_CALL];

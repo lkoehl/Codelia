@@ -66,6 +66,11 @@ javascriptGenerator.forBlock["codelia_var_colour_set"] = (block) => {
 javascriptGenerator.forBlock["codelia_var_bool_declare"] = javascriptGenerator.forBlock["codelia_var_bool_set"];
 javascriptGenerator.forBlock["codelia_var_colour_declare"] = javascriptGenerator.forBlock["codelia_var_colour_set"];
 
+javascriptGenerator.forBlock["codelia_print"] = (block) => {
+  const wert = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
+  return `${M}.melde(${M}.text(${wert}));\n`;
+};
+
 javascriptGenerator.forBlock["codelia_to_text"] = (block) => {
   const wert = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "0";
   return [`${M}.text(${wert})`, Order.FUNCTION_CALL];

@@ -1,5 +1,6 @@
 // React-Anbindung für die WebUSB-Verbindung zum Calliope mini 3.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { findeBoardFehler, type BoardFehler } from "./boardFehler";
 import {
   CalliopeVerbindung,
   webUsbUnterstuetzt,
@@ -27,6 +28,9 @@ export interface CalliopeSteuerung {
   /** Verbindung steht, aber dieses Board lässt sich nicht mitlesen. */
   seriellNichtVerfuegbar: boolean;
   fehler: string | null;
+  /** Das Programm auf dem Board ist abgestürzt (übersetzt). */
+  boardFehler: BoardFehler | null;
+  boardFehlerSchliessen: () => void;
   verbinden: () => Promise<void>;
   trennen: () => Promise<void>;
   uebertragen: (hex: string, dateien: Record<string, string>) => Promise<Uebertragungsweg>;
@@ -43,6 +47,9 @@ export function useCalliope(): CalliopeSteuerung {
   const [ausgabe, setAusgabe] = useState("");
   const [seriellNichtVerfuegbar, setSeriellNichtVerfuegbar] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [boardFehler, setBoardFehler] = useState<BoardFehler | null>(null);
+  // Nur die Ausgabe seit der letzten Übertragung zählt für Abstürze.
+  const seitStartRef = useRef("");
   const verbindungRef = useRef<CalliopeVerbindung | null>(null);
 
   useEffect(() => {
@@ -50,7 +57,12 @@ export function useCalliope(): CalliopeSteuerung {
     const verbindung = new CalliopeVerbindung({
       onStatus: setStatus,
       onFortschritt: setFortschritt,
-      onSeriell: (text) => setAusgabe((vorher) => kuerzeAusgabe(vorher + text)),
+      onSeriell: (text) => {
+        setAusgabe((vorher) => kuerzeAusgabe(vorher + text));
+        seitStartRef.current = kuerzeAusgabe(seitStartRef.current + text);
+        const gefunden = findeBoardFehler(seitStartRef.current);
+        setBoardFehler((vorher) => gefunden && vorher?.roh !== gefunden.roh ? gefunden : vorher);
+      },
       onSeriellNichtVerfuegbar: () => setSeriellNichtVerfuegbar(true),
       onFehler: setFehler,
     });
@@ -73,11 +85,14 @@ export function useCalliope(): CalliopeSteuerung {
 
   const uebertragen = useCallback(async (hex: string, dateien: Record<string, string>) => {
     setFehler(null);
+    setBoardFehler(null);
+    seitStartRef.current = "";
     return (await verbindungRef.current?.uebertragen(hex, dateien)) ?? false;
   }, []);
 
   const ausgabeLeeren = useCallback(() => setAusgabe(""), []);
   const fehlerSchliessen = useCallback(() => setFehler(null), []);
+  const boardFehlerSchliessen = useCallback(() => setBoardFehler(null), []);
 
   return {
     unterstuetzt,
@@ -86,6 +101,8 @@ export function useCalliope(): CalliopeSteuerung {
     ausgabe,
     seriellNichtVerfuegbar,
     fehler,
+    boardFehler,
+    boardFehlerSchliessen,
     verbinden,
     trennen,
     uebertragen,

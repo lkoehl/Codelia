@@ -64,6 +64,17 @@ function blockeFuer(typ: Typ): Definition[] {
 }
 
 export const typBloeckeDefinitionen: Definition[] = [
+  {
+    // Schreibt auf dem Calliope in die serielle Ausgabe, im Simulator ins Protokoll.
+    type: "codelia_print",
+    message0: "gib aus %1",
+    args0: [{ type: "input_value", name: "VALUE" }],
+    previousStatement: null,
+    nextStatement: null,
+    inputsInline: true,
+    colour: BLOCK_FARBEN.aktion,
+    tooltip: "Schreibt einen Wert in die Ausgabe. Am Calliope siehst du ihn im Feld „Ausgabe“, im Simulator im Protokoll.",
+  },
   ...TYPEN.flatMap(blockeFuer),
   {
     // Der Leseblock für Listen hat einen eigenen Ausgabetyp. Ältere Projekte

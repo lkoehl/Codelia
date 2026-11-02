@@ -36,7 +36,7 @@ export function SerialMonitor({
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>Ausgabe vom Board</h2>
+        <h2>Ausgabe vom Calliope</h2>
         <button className="text-btn" onClick={onLeeren} disabled={!ausgabe}>
           Leeren
         </button>
@@ -44,9 +44,9 @@ export function SerialMonitor({
       <pre className="serial-out" ref={boxRef} onScroll={beiScroll}>
         {ausgabe ||
           (nichtVerfuegbar
-            ? "Dieses Board lässt sich nicht mitlesen — die Übertragung funktioniert trotzdem."
+            ? "Dieser Calliope lässt sich nicht mitlesen. Übertragen geht trotzdem."
             : verbunden
-              ? "Verbunden. Hier erscheint, was dein Programm mit print() ausgibt — und Fehlermeldungen."
+              ? "Hier erscheint, was „gib aus“ schreibt."
               : "Noch nicht verbunden.")}
       </pre>
     </section>
