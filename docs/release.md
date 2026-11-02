@@ -31,3 +31,18 @@ ohne sie darf kein Release erfolgen.
 Asset-Dateien älterer Releases werden während des Deployments nicht gelöscht,
 damit bereits offene Seiten ihre Firmware weiterhin nachladen können. Eine
 Bereinigung braucht eine getrennte Aufbewahrungsregel für alte Releases.
+
+## Eigene Adresse und Unterordner (Schulserver)
+
+- Codelia benutzt relative Adressen (`base: "./"`). Es läuft unter der Hauptadresse einer Domain
+  genauso wie in einem Unterordner, ohne Einstellung.
+- Die Vorschauangaben (`canonical`, Open Graph) kommen aus der Umgebungsvariable
+  `CODELIA_SITE_URL` beim Bauen. Ohne Angabe gilt `https://codelia.lukaskoehl.de/`. Ein leerer Wert
+  (`CODELIA_SITE_URL="" npm run build`) lässt diese Zeilen ganz weg, das passt für eine
+  Schulinstanz. `public/sitemap.xml` und `public/robots.txt` nennen die Adresse noch fest; für
+  eine eigene Adresse dort anpassen oder löschen.
+- Neue Versionen übernimmt Codelia nur auf Nachfrage („Jetzt aktualisieren“) oder beim nächsten
+  Start, nie mitten in der Stunde. Nach dem ersten Aufruf meldet es „läuft jetzt auch ohne
+  Internet“. Für Schulgeräte genügt es, die Seite einmal online zu öffnen.
+- Für `sw.js`, `index.html` und `manifest.webmanifest` am besten `Cache-Control: no-cache` setzen,
+  damit Geräte eine neue Version zeitnah bemerken.

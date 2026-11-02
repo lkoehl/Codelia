@@ -68,6 +68,8 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
+import { useAktualisierung } from "./pwa/useAktualisierung";
+import { useInstallation } from "./pwa/useInstallation";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
@@ -255,6 +257,8 @@ export default function App() {
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const ordner = useOrdner();
+  const aktualisierung = useAktualisierung();
+  const installation = useInstallation();
   // Bluetooth ist noch nicht am Gerät abgenommen: nur mit ?bluetooth in der Adresse
   // oder dem gespeicherten Schalter „codelia.bluetooth“ sichtbar.
   const bluetoothSichtbar = useMemo(() => {
@@ -650,6 +654,13 @@ export default function App() {
     // Absichtlich nur beim Mounten/Unmounten — Blockly lebt eigenständig.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!aktualisierung.offlineBereit) return;
+    setToast({ kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." });
+    aktualisierung.offlineQuittieren();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aktualisierung.offlineBereit]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("beamer", beamer);
@@ -1441,6 +1452,7 @@ export default function App() {
                     <li>Im Browserfenster den Calliope auswählen.</li>
                     <li>„Übertragen“ klicken. Danach genügt für jede Änderung ein Klick.</li>
                   </ol>
+                  <p>Codelia ist für den Calliope mini 3 gemacht (nicht für mini 1 oder 2).</p>
                   <p>Ohne Verbinden: den Pfeil nach unten klicken und die .hex-Datei auf das Laufwerk „MINI“ kopieren.</p>
                 </>
               ) : (
@@ -1450,7 +1462,7 @@ export default function App() {
                     <li>Calliope mini 3 per USB anschließen. Das Laufwerk „MINI“ erscheint (am iPad in der Dateien-App).</li>
                     <li>Die Datei dorthin kopieren. Die gelbe LED blinkt kurz, dann startet dein Programm.</li>
                   </ol>
-                  <p>Direkt übertragen geht nur in Chrome oder Edge am Computer.</p>
+                  <p>Direkt übertragen geht nur in Chrome oder Edge am Computer. Codelia ist für den Calliope mini 3 gemacht.</p>
                   <p>Am iPad geht auch: .hex in Safari laden und über „Teilen“ in der Calliope-App öffnen.</p>
                 </>
               )}
@@ -1469,6 +1481,22 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {aktualisierung.neueVersion && (
+        <div className="update-banner" role="status">
+          <span>Eine neue Version von Codelia ist bereit.</span>
+          <button
+            className="text-btn"
+            onClick={() => {
+              // Erst sichern, dann neu laden: Nichts geht verloren.
+              if (speichereAktuell()) void aktualisierung.aktualisieren();
+            }}
+          >
+            Jetzt aktualisieren
+          </button>
+          <button className="text-btn" onClick={aktualisierung.spaeter}>Später</button>
+        </div>
+      )}
 
       {konflikt && <div className="save-recovery" role="alert">
         <span>{konflikt === "geloescht"
@@ -1570,7 +1598,13 @@ export default function App() {
         />
       )}
 
-      {infoDialogOffen && <InfoDialog onSchliessen={() => setInfoDialogOffen(false)} />}
+      {infoDialogOffen && (
+        <InfoDialog
+          onSchliessen={() => setInfoDialogOffen(false)}
+          installieren={installation.kannInstallieren ? () => void installation.installieren() : undefined}
+          zeigeAppleHinweis={installation.zeigeAppleHinweis}
+        />
+      )}
 
       {unbekanntFrage && (
         <div className="dialog-hintergrund" role="presentation">

@@ -4,10 +4,14 @@ import { DATENHINWEIS, LIZENZEN, VERSION } from "../release";
 
 interface Props {
   onSchliessen: () => void;
+  /** Installation, falls der Browser sie anbietet. */
+  installieren?: () => void;
+  /** Auf iPad und iPhone: Hinweis auf „Zum Home-Bildschirm“. */
+  zeigeAppleHinweis?: boolean;
 }
 
 /** Die rechtlichen und Release-Informationen bleiben offline mit der PWA verfügbar. */
-export function InfoDialog({ onSchliessen }: Props) {
+export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis }: Props) {
   useEffect(() => {
     const beiTaste = (event: KeyboardEvent) => {
       if (event.key === "Escape") onSchliessen();
@@ -34,6 +38,21 @@ export function InfoDialog({ onSchliessen }: Props) {
             <SchliessenIcon />
           </button>
         </div>
+
+        {(installieren || zeigeAppleHinweis) && (
+          <section aria-labelledby="installieren-titel">
+            <h3 id="installieren-titel">Als App installieren</h3>
+            {installieren && (
+              <p>
+                <button className="btn-secondary" onClick={installieren}>Codelia installieren</button>
+                {" "}Dann startet es wie eine App und funktioniert auch ohne Internet.
+              </p>
+            )}
+            {zeigeAppleHinweis && (
+              <p>Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.</p>
+            )}
+          </section>
+        )}
 
         <section aria-labelledby="datenschutz-titel">
           <h3 id="datenschutz-titel">Datenschutz</h3>

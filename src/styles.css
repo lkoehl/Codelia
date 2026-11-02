@@ -1993,3 +1993,15 @@ button:focus-visible, summary:focus-visible {
     background-color: CanvasText;
   }
 }
+
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem clamp(0.75rem, 2vw, 1.5rem);
+  background: color-mix(in oklab, var(--ok) 10%, var(--paper-deep));
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
