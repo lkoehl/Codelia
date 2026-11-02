@@ -17,14 +17,16 @@
 // dran statt in einem Rahmen-Input.
 // Version 3: mehrere Projekte nebeneinander, jedes mit eigener id.
 import { projektBereiche, type ProjektBereiche } from "./areas";
+import { lokalerSpeicher, type ProjektSpeicher } from "./speicher";
+
+/** Die Ablage, auf der alle Funktionen hier arbeiten; für Tests austauschbar. */
+let speicher: ProjektSpeicher = lokalerSpeicher;
+export function setzeProjektSpeicher(neu: ProjektSpeicher = lokalerSpeicher): void {
+  speicher = neu;
+}
 
 // Version 4: Die Werkzeugauswahl reist mit dem Projekt mit.
 export const FORMAT_VERSION = 4;
-
-const PROJEKT_PRAEFIX = "codelia.projekt.";
-const AKTUELL_SCHLUESSEL = "codelia.aktuell";
-/** Ablage der Einzelprojekt-Fassung, aus der migriert wird. */
-const ALT_SCHLUESSEL = "codelia.project.current";
 
 export interface Projekt extends Partial<ProjektBereiche> {
   id: string;
@@ -65,7 +67,7 @@ export function istProjekt(wert: unknown): wert is Projekt {
 
 function lies(id: string): Projekt | null {
   try {
-    const roh = localStorage.getItem(PROJEKT_PRAEFIX + id);
+    const roh = speicher.lies(id);
     if (!roh) return null;
     const wert: unknown = JSON.parse(roh);
     return istProjekt(wert) ? {
@@ -82,10 +84,8 @@ function lies(id: string): Projekt | null {
 export function listeProjekte(): ProjektEintrag[] {
   const eintraege: ProjektEintrag[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const schluessel = localStorage.key(i);
-      if (!schluessel?.startsWith(PROJEKT_PRAEFIX)) continue;
-      const projekt = lies(schluessel.slice(PROJEKT_PRAEFIX.length));
+    for (const id of speicher.ids()) {
+      const projekt = lies(id);
       if (projekt) {
         eintraege.push({
           id: projekt.id,
@@ -115,15 +115,12 @@ export function speichereProjekt(projekt: Projekt): void {
     formatVersion: FORMAT_VERSION,
     geaendertAm: new Date().toISOString(),
   };
-  localStorage.setItem(
-    PROJEKT_PRAEFIX + projekt.id,
-    JSON.stringify(vollstaendig),
-  );
+  speicher.schreibe(projekt.id, JSON.stringify(vollstaendig));
 }
 
 export function loescheProjekt(id: string): void {
-  localStorage.removeItem(PROJEKT_PRAEFIX + id);
-  if (leseAktuelleId() === id) localStorage.removeItem(AKTUELL_SCHLUESSEL);
+  speicher.entferne(id);
+  if (leseAktuelleId() === id) speicher.schreibeAktuell(null);
 }
 
 /** Importierte Projekte sind neue IDs; bei Platzmangel alle wieder entfernen. */
@@ -131,7 +128,7 @@ export function speichereNeueProjekte(projekte: Projekt[]): void {
   const geschrieben: string[] = [];
   try {
     for (const projekt of projekte) {
-      if (localStorage.getItem(PROJEKT_PRAEFIX + projekt.id) !== null) {
+      if (speicher.lies(projekt.id) !== null) {
         throw new Error("Dieses Projekt existiert bereits.");
       }
       projekt.name = freierName(projekt.name);
@@ -139,14 +136,14 @@ export function speichereNeueProjekte(projekte: Projekt[]): void {
       geschrieben.push(projekt.id);
     }
   } catch {
-    for (const id of geschrieben) localStorage.removeItem(PROJEKT_PRAEFIX + id);
+    for (const id of geschrieben) speicher.entferne(id);
     throw new Error("Die Sicherung konnte nicht vollständig gespeichert werden. Es wurden keine Projekte hinzugefügt. Schaffe Platz im Browserspeicher und versuche es erneut.");
   }
 }
 
 export function leseAktuelleId(): string | null {
   try {
-    return localStorage.getItem(AKTUELL_SCHLUESSEL);
+    return speicher.leseAktuell();
   } catch {
     return null;
   }
@@ -154,7 +151,7 @@ export function leseAktuelleId(): string | null {
 
 export function merkeAktuelleId(id: string): void {
   try {
-    localStorage.setItem(AKTUELL_SCHLUESSEL, id);
+    speicher.schreibeAktuell(id);
   } catch {
     /* Nicht schlimm: dann startet der Editor beim nächsten Mal beim jüngsten. */
   }
@@ -167,7 +164,7 @@ export function merkeAktuelleId(id: string): void {
 function migriereAltbestand(): void {
   let roh: string | null = null;
   try {
-    roh = localStorage.getItem(ALT_SCHLUESSEL);
+    roh = speicher.leseAltbestand();
   } catch {
     return;
   }
@@ -189,7 +186,7 @@ function migriereAltbestand(): void {
         geaendertAm: new Date().toISOString(),
       });
       merkeAktuelleId(id);
-      localStorage.removeItem(ALT_SCHLUESSEL);
+      speicher.entferneAltbestand();
     }
   } catch {
     // Das Original bleibt erhalten, auch wenn der Speicher vorübergehend voll ist.

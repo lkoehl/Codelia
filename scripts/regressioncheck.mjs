@@ -6,7 +6,7 @@ import { blockDefinitions } from '../src/blocks/definitions.ts';
 import { defaultProgram } from '../src/project/defaultProgram.ts';
 import { beispielprogramme } from '../src/project/examples.ts';
 import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
-import { FORMAT_VERSION, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
+import { FORMAT_VERSION, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher } from '../src/project/workspace.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
@@ -418,6 +418,20 @@ for (const [name, p] of runtimeCases) {
     m.ausFunknetzEntfernen(); ws.dispose();
   });
 }
+await pruefung('Projektablage ist austauschbar und verhält sich wie die lokale', () => {
+  const daten = new Map(); let aktuell = null;
+  setzeProjektSpeicher({
+    ids: () => [...daten.keys()], lies: id => daten.get(id) ?? null, schreibe: (id, roh) => daten.set(id, roh),
+    entferne: id => daten.delete(id), leseAktuell: () => aktuell, schreibeAktuell: id => { aktuell = id; },
+    leseAltbestand: () => null, entferneAltbestand: () => {},
+  });
+  try {
+    speichereProjekt(projekt('ablage-1'));
+    assert.deepEqual(listeProjekte().map(p => p.id), ['ablage-1']);
+    assert.equal(ladeProjekt('ablage-1')?.name, 'ablage-1');
+    assert.equal(oeffneStartprojekt()?.id, 'ablage-1');
+  } finally { setzeProjektSpeicher(); }
+});
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({
   variables: [{ name, id: 'v1', type: 'Zahl' }],
