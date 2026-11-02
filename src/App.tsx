@@ -42,6 +42,7 @@ import {
   oeffneStartprojekt,
   speichereProjekt,
   speichereNeueProjekte,
+  SpeicherKonflikt,
   type Projekt,
   type ProjektEintrag,
 } from "./project/storage";
@@ -51,7 +52,8 @@ import {
   importiereProjekt,
   importiereProjektsammlung,
 } from "./project/file";
-import { bittePersistenz } from "./project/speicher";
+import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
+import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
@@ -179,6 +181,8 @@ export default function App() {
   const wechseltRef = useRef(false);
   /** Es gibt Änderungen, die noch nicht gespeichert sind. */
   const dirtyRef = useRef(false);
+  /** Versionsnummer des Projekts, wie dieses Fenster sie zuletzt gesehen hat. */
+  const revRef = useRef<number | undefined>(undefined);
 
   const [projektId, setProjektId] = useState<string>("");
   const [name, setName] = useState("Mein Programm");
@@ -203,6 +207,7 @@ export default function App() {
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
+  const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
   const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
   const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
   bereicheRef.current = { erweiterungen, zusatzbereiche };
@@ -227,25 +232,31 @@ export default function App() {
     setEingaben((vorher) => JSON.stringify(vorher) === JSON.stringify(neueEingaben) ? vorher : neueEingaben);
   }, []);
 
-  const speichereAktuell = useCallback(() => {
+  const speichereAktuell = useCallback((optionen: { ueberschreiben?: boolean } = {}) => {
     const ws = workspaceRef.current;
     const { id, name: aktuellerName } = aktuellRef.current;
     if (!ws || !id) return false;
     try {
-      speichereProjekt({
+      revRef.current = speichereProjekt({
         id,
         formatVersion: FORMAT_VERSION,
         name: aktuellerName,
         workspace: Blockly.serialization.workspaces.save(ws),
         geaendertAm: new Date().toISOString(),
+        rev: revRef.current,
         ...bereicheRef.current,
-      });
+      }, optionen);
       dirtyRef.current = false;
+      setKonflikt(null);
       setSpeicherstatus("gespeichert");
       void bittePersistenz();
       return true;
-    } catch {
+    } catch (fehler) {
       setSpeicherstatus("fehler");
+      if (fehler instanceof SpeicherKonflikt) {
+        setKonflikt(fehler.grund);
+        return false;
+      }
       setToast({
         kind: "error",
         text:
@@ -358,6 +369,7 @@ export default function App() {
         setProjektId(start.id);
         setName(start.name);
         aktuellRef.current = { id: start.id, name: start.name };
+        revRef.current = start.rev;
         geladen = true;
       } catch {
         setToast({ kind: "error", text: "Das letzte Projekt lässt sich nicht öffnen. Sein gespeichertes Original bleibt erhalten." });
@@ -375,6 +387,7 @@ export default function App() {
     updateOrphanBlocks(workspace);
     refresh();
     speichereWennNeu();
+    void belegeOderKopiere();
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -629,6 +642,26 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, []);
 
+  // Andere Fenster schreiben in denselben Browserspeicher: Liste auffrischen
+  // und merken, wenn das offene Projekt dort geändert oder gelöscht wurde.
+  useEffect(() => {
+    const beiAenderung = (event: StorageEvent) => {
+      if (!event.key?.startsWith(PROJEKT_PRAEFIX)) return;
+      setEintraege(listeProjekte());
+      if (event.key !== PROJEKT_PRAEFIX + aktuellRef.current.id) return;
+      if (event.newValue === null) {
+        setKonflikt("geloescht");
+        return;
+      }
+      try {
+        const rev = (JSON.parse(event.newValue) as { rev?: unknown }).rev;
+        if (rev !== revRef.current) setKonflikt("geaendert");
+      } catch { /* beschädigter Eintrag: der nächste Speicherversuch meldet es */ }
+    };
+    window.addEventListener("storage", beiAenderung);
+    return () => window.removeEventListener("storage", beiAenderung);
+  }, []);
+
   // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen.
   useEffect(() => {
     const beimVerlassenSpeichern = () => {
@@ -663,13 +696,13 @@ export default function App() {
    * Autosave stillgelegt — sonst schriebe der Änderungs-Zuhörer den geleerten
    * Arbeitsraum in das Projekt, das gerade verlassen wird.
    */
-  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche>): boolean {
+  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche> & Pick<Partial<Projekt>, "rev">): boolean {
     const ws = workspaceRef.current;
     if (!ws) return false;
     try {
       const vorbereitet = pruefeArbeitsraum(projekt.workspace);
       // Ein fehlgeschlagenes Speichern darf keine ungesicherten Änderungen verlassen.
-      if (!speichereAktuell()) return false;
+      if (dirtyRef.current && !speichereAktuell()) return false;
       window.clearTimeout(refreshTimerRef.current);
       brichGeplantesSpeichernAb();
       wechseltRef.current = true;
@@ -686,16 +719,49 @@ export default function App() {
       setProjektId(projekt.id);
       setName(projekt.name);
       aktuellRef.current = { id: projekt.id, name: projekt.name };
+      revRef.current = projekt.rev;
+      dirtyRef.current = false;
+      setKonflikt(null);
       merkeAktuelleId(projekt.id);
       updateOrphanBlocks(ws);
       refresh();
       speichereWennNeu();
       setEintraege(listeProjekte());
+      void belegeOderKopiere();
       return true;
     } catch (error) {
       setToast({ kind: "error", text: error instanceof Error ? error.message : "Dieses Projekt lässt sich nicht öffnen." });
       return false;
     }
+  }
+
+  /**
+   * Belegt das offene Projekt für dieses Fenster. Ist es schon in einem
+   * anderen Fenster offen, geht die Arbeit hier an einer Kopie weiter.
+   */
+  async function belegeOderKopiere() {
+    const id = aktuellRef.current.id;
+    if (await belegeProjekt(id)) {
+      if (aktuellRef.current.id === id) gibAlleFreiAusser(id);
+      return;
+    }
+    if (aktuellRef.current.id !== id) return;
+    alsKopieWeiterarbeiten();
+    setToast({ kind: "ok", text: "Dieses Projekt ist in einem anderen Fenster offen. Hier arbeitest du an einer Kopie." });
+  }
+
+  /** Gibt dem offenen Stand eine neue Identität, ohne den Arbeitsraum neu zu laden. */
+  function alsKopieWeiterarbeiten() {
+    const neueProjektId = neueId();
+    const neuerName = freierName(`${aktuellRef.current.name} Kopie`);
+    aktuellRef.current = { id: neueProjektId, name: neuerName };
+    revRef.current = undefined;
+    setProjektId(neueProjektId);
+    setName(neuerName);
+    merkeAktuelleId(neueProjektId);
+    dirtyRef.current = true;
+    setKonflikt(null);
+    if (speichereAktuell()) void belegeOderKopiere();
   }
 
   function handleNeu() {
@@ -732,7 +798,11 @@ export default function App() {
     if (wechsleZu(projekt)) setDialogOffen(false);
   }
 
-  function handleLoeschen(id: string) {
+  async function handleLoeschen(id: string) {
+    if (id !== aktuellRef.current.id && await istAnderswoOffen(id)) {
+      setToast({ kind: "error", text: "Dieses Projekt ist in einem anderen Fenster offen. Schließe es dort zuerst." });
+      return;
+    }
     try {
       loescheMitWechsel(id, aktuellRef.current.id, wechsleZu);
       setEintraege(listeProjekte());
@@ -1151,10 +1221,18 @@ export default function App() {
         </div>
       </header>
 
-      {speicherstatus === "fehler" && <div className="save-recovery" role="alert">
+      {konflikt && <div className="save-recovery" role="alert">
+        <span>{konflikt === "geloescht"
+          ? "Dieses Projekt wurde in einem anderen Fenster gelöscht."
+          : "Dieses Projekt wurde in einem anderen Fenster geändert."}</span>
+        <button className="text-btn" onClick={() => speichereAktuell({ ueberschreiben: true })}>Meine Version behalten</button>
+        <button className="text-btn" onClick={alsKopieWeiterarbeiten}>Als Kopie speichern</button>
+      </div>}
+
+      {speicherstatus === "fehler" && !konflikt && <div className="save-recovery" role="alert">
         <span>Deine letzten Änderungen sind noch nicht gesichert.</span>
         <button className="text-btn" onClick={handleExportieren}>Projektdatei sichern</button>
-        <button className="text-btn" onClick={speichereAktuell}>Erneut speichern</button>
+        <button className="text-btn" onClick={() => speichereAktuell()}>Erneut speichern</button>
       </div>}
 
       <main

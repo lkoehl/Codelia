@@ -35,6 +35,21 @@ export interface Projekt extends Partial<ProjektBereiche> {
   /** Blockly-Arbeitsraum als JSON (Blockly.serialization.workspaces.save). */
   workspace: object;
   geaendertAm: string;
+  /**
+   * Zählt mit, wie oft das Projekt geschrieben wurde. Wer mit einer anderen
+   * Nummer speichern will, als gerade abgelegt ist, hätte sonst eine
+   * Änderung aus einem anderen Fenster überschrieben.
+   */
+  rev?: number;
+}
+
+/** Das Projekt wurde in einem anderen Fenster geändert oder gelöscht. */
+export class SpeicherKonflikt extends Error {
+  constructor(readonly grund: "geaendert" | "geloescht") {
+    super(grund === "geloescht"
+      ? "Dieses Projekt wurde in einem anderen Fenster gelöscht."
+      : "Dieses Projekt wurde in einem anderen Fenster geändert.");
+  }
 }
 
 /** Kurzfassung für die Liste im Auswahlfenster. */
@@ -108,14 +123,33 @@ export function ladeProjekt(id: string): Projekt | null {
  * Schreibt ein Projekt. Wirft, wenn der Speicher voll ist — der Aufrufer muss
  * das dem Kind sagen, statt still nicht zu speichern.
  */
-export function speichereProjekt(projekt: Projekt): void {
+export function speichereProjekt(projekt: Projekt, optionen: { ueberschreiben?: boolean } = {}): number {
+  let abgelegt: number | null | undefined;
+  const bisher = speicher.lies(projekt.id);
+  if (bisher !== null) {
+    try {
+      const alt = JSON.parse(bisher) as { rev?: unknown };
+      abgelegt = typeof alt.rev === "number" ? alt.rev : 0;
+    } catch {
+      abgelegt = undefined; // beschädigter Eintrag: wird einfach ersetzt
+    }
+  } else {
+    abgelegt = null;
+  }
+  if (!optionen.ueberschreiben && projekt.rev !== undefined && abgelegt !== undefined) {
+    if (abgelegt === null) throw new SpeicherKonflikt("geloescht");
+    if (abgelegt !== projekt.rev) throw new SpeicherKonflikt("geaendert");
+  }
+  const rev = (abgelegt ?? projekt.rev ?? 0) + 1;
   const vollstaendig: Projekt = {
     ...projekt,
     ...projektBereiche(projekt.workspace, projekt),
     formatVersion: FORMAT_VERSION,
     geaendertAm: new Date().toISOString(),
+    rev,
   };
   speicher.schreibe(projekt.id, JSON.stringify(vollstaendig));
+  return rev;
 }
 
 export function loescheProjekt(id: string): void {

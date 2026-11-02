@@ -33,7 +33,7 @@ export async function bittePersistenz(): Promise<void> {
   }
 }
 
-const PROJEKT_PRAEFIX = "codelia.projekt.";
+export const PROJEKT_PRAEFIX = "codelia.projekt.";
 const AKTUELL_SCHLUESSEL = "codelia.aktuell";
 const ALT_SCHLUESSEL = "codelia.project.current";
 

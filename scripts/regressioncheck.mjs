@@ -6,7 +6,7 @@ import { blockDefinitions } from '../src/blocks/definitions.ts';
 import { defaultProgram } from '../src/project/defaultProgram.ts';
 import { beispielprogramme } from '../src/project/examples.ts';
 import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
-import { FORMAT_VERSION, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
+import { FORMAT_VERSION, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher } from '../src/project/workspace.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
@@ -430,6 +430,30 @@ await pruefung('Projektablage ist austauschbar und verhält sich wie die lokale'
     assert.deepEqual(listeProjekte().map(p => p.id), ['ablage-1']);
     assert.equal(ladeProjekt('ablage-1')?.name, 'ablage-1');
     assert.equal(oeffneStartprojekt()?.id, 'ablage-1');
+  } finally { setzeProjektSpeicher(); }
+});
+await pruefung('Zwei Fenster überschreiben sich nicht still (Versionsnummer)', () => {
+  const daten = new Map(); let aktuell = null;
+  setzeProjektSpeicher({
+    ids: () => [...daten.keys()], lies: id => daten.get(id) ?? null, schreibe: (id, roh) => daten.set(id, roh),
+    entferne: id => daten.delete(id), leseAktuell: () => aktuell, schreibeAktuell: id => { aktuell = id; },
+    leseAltbestand: () => null, entferneAltbestand: () => {},
+  });
+  try {
+    const erste = speichereProjekt(projekt('rev-1'));
+    assert.equal(erste, 1);
+    const zweite = speichereProjekt(projekt('rev-1', defaultProgram, { rev: erste }));
+    assert.equal(zweite, 2);
+    // Fenster B hat zwischendurch gespeichert; Fenster A kennt nur Stand 2.
+    const von_b = speichereProjekt(projekt('rev-1', defaultProgram, { rev: zweite }));
+    assert.throws(() => speichereProjekt(projekt('rev-1', defaultProgram, { rev: zweite })), e => e instanceof SpeicherKonflikt && e.grund === 'geaendert');
+    assert.equal(speichereProjekt(projekt('rev-1', defaultProgram, { rev: zweite }), { ueberschreiben: true }), von_b + 1);
+    // In einem anderen Fenster gelöscht: das Speichern darf es nicht wieder anlegen.
+    loescheProjekt('rev-1');
+    assert.throws(() => speichereProjekt(projekt('rev-1', defaultProgram, { rev: 4 })), e => e instanceof SpeicherKonflikt && e.grund === 'geloescht');
+    assert.equal(listeProjekte().length, 0);
+    // Neue und importierte Projekte haben noch keine Nummer und werden nie abgelehnt.
+    assert.equal(speichereProjekt(projekt('rev-neu')), 1);
   } finally { setzeProjektSpeicher(); }
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
