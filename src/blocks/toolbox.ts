@@ -21,10 +21,10 @@ export const ERWEITERUNGEN: Record<ErweiterungId, {
   beschreibung: string;
   farbe: string;
 }> = {
-  bodenfeuchte: { name: "Bodenfeuchtigkeit", beschreibung: "Misst, wie trocken oder feucht die Erde ist.", farbe: "#6F9C3A" },
-  ultraschall: { name: "Ultraschall-Sensor", beschreibung: "Misst Abstände mit einem Ultraschallimpuls.", farbe: "#467EC1" },
-  co2: { name: "CO₂-Sensor", beschreibung: "Misst CO₂, Temperatur und Luftfeuchtigkeit.", farbe: "#D86A45" },
-  servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: "#5E4E94" },
+  bodenfeuchte: { name: "Bodenfeuchtigkeit", beschreibung: "Misst, wie trocken oder feucht die Erde ist.", farbe: BLOCK_FARBEN.bodenfeuchte },
+  ultraschall: { name: "Ultraschall-Sensor", beschreibung: "Misst Abstände mit einem Ultraschallimpuls.", farbe: BLOCK_FARBEN.ultraschall },
+  co2: { name: "CO₂-Sensor", beschreibung: "Misst CO₂, Temperatur und Luftfeuchtigkeit.", farbe: BLOCK_FARBEN.co2 },
+  servoboard: { name: "ServoBoard", beschreibung: "Steuert bis zu vier Servos und zwei Gleichstrommotoren.", farbe: BLOCK_FARBEN.servoboard },
 };
 
 /** Bereiche, die erst auf Wunsch als eigener Reiter eingeblendet werden. */
@@ -33,9 +33,9 @@ export const ZUSATZBEREICHE: Record<ZusatzbereichId, {
   farbe: string;
 }> = {
   listen: { name: "Listen", farbe: BLOCK_FARBEN.listen },
-  funk: { name: "Funk", farbe: "#8EA600" },
-  ton: { name: "Ton", farbe: "#9B6AA8" },
-  pins: { name: "Pins", farbe: "#6B7E9F" },
+  funk: { name: "Funk", farbe: BLOCK_FARBEN.funk },
+  ton: { name: "Ton", farbe: BLOCK_FARBEN.ton },
+  pins: { name: "Pins", farbe: BLOCK_FARBEN.pins },
 };
 
 /** Prüft, ob ein Blocktyp zu einem optionalen Werkzeugkastenbereich gehört. */
