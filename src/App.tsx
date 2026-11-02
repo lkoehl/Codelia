@@ -66,7 +66,7 @@ import { defaultProgram } from "./project/defaultProgram";
 import type { Beispielprogramm } from "./project/examples";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
-import { BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
+import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
@@ -217,6 +217,12 @@ export default function App() {
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
   const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
+  // Auf schmalen Bildschirmen zeigt die Seite entweder die Blöcke oder den Simulator.
+  const [ansicht, setAnsicht] = useState<"editor" | "simulator">("editor");
+  // Beamer-Ansicht: größere Oberfläche und Blöcke für die Projektion im Klassenraum.
+  const [beamer, setBeamer] = useState(() => {
+    try { return localStorage.getItem("codelia.beamer") === "1"; } catch { return false; }
+  });
   const [stufe, setStufe] = useState<Stufe>("standard");
   const stufeRef = useRef<Stufe>("standard");
   stufeRef.current = stufe;
@@ -636,6 +642,22 @@ export default function App() {
     // Absichtlich nur beim Mounten/Unmounten — Blockly lebt eigenständig.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("beamer", beamer);
+    try { localStorage.setItem("codelia.beamer", beamer ? "1" : "0"); } catch { /* nur Komfort */ }
+    const workspace = workspaceRef.current;
+    if (workspace) {
+      workspace.setScale(beamer ? 1.35 : 0.95);
+      Blockly.svgResize(workspace);
+    }
+  }, [beamer]);
+
+  // Nach dem Umschalten der schmalen Ansicht braucht Blockly die neue Größe.
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (workspace) window.requestAnimationFrame(() => Blockly.svgResize(workspace));
+  }, [ansicht]);
 
   // Die Werkzeugauswahl gehört zum Projekt, auch beim Import auf einem anderen Gerät.
   useEffect(() => {
@@ -1288,6 +1310,15 @@ export default function App() {
                 />
               </svg>
             </button>
+            <button
+              className={`icon-btn${beamer ? " ist-aktiv" : ""}`}
+              title={beamer ? "Beamer-Ansicht ausschalten" : "Beamer-Ansicht: alles größer"}
+              aria-label="Beamer-Ansicht"
+              aria-pressed={beamer}
+              onClick={() => setBeamer((an) => !an)}
+            >
+              <BeamerIcon />
+            </button>
             <select
               className="stufe-wahl"
               value={stufe}
@@ -1440,8 +1471,28 @@ export default function App() {
         <button className="text-btn" onClick={() => speichereAktuell()}>Erneut speichern</button>
       </div>}
 
+      <div className="ansicht-umschalter" role="tablist" aria-label="Ansicht">
+        <button
+          role="tab"
+          aria-selected={ansicht === "editor"}
+          className={ansicht === "editor" ? "ist-aktiv" : undefined}
+          onClick={() => setAnsicht("editor")}
+        >
+          Blöcke
+        </button>
+        <button
+          role="tab"
+          aria-selected={ansicht === "simulator"}
+          className={ansicht === "simulator" ? "ist-aktiv" : undefined}
+          onClick={() => { setSeitenleisteOffen(true); setAnsicht("simulator"); }}
+        >
+          Simulator
+        </button>
+      </div>
+
       <main
         ref={mainRef}
+        data-ansicht={ansicht}
         className={`main${seitenleistenResizeAktiv ? " ist-am-resizen" : ""}`}
         style={{ "--seitenleisten-breite": `${seitenleistenBreite}px` } as CSSProperties}
       >

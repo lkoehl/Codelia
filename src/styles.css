@@ -751,14 +751,24 @@ body {
     overflow-y: auto;
   }
 
+  /* Statt untereinander: ein Umschalter zeigt entweder Blöcke oder Simulator. */
   .workspace-pane {
-    min-height: 60vh;
-    flex: none;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .main[data-ansicht="editor"] .side {
+    display: none;
+  }
+
+  .main[data-ansicht="simulator"] .workspace-pane {
+    display: none;
   }
 
   .side {
     width: auto;
     min-width: 0;
+    flex: 1;
     border-left: none;
   }
 
@@ -1889,4 +1899,57 @@ button:focus-visible, summary:focus-visible {
   color: var(--ink);
   font: inherit;
   font-size: 0.9rem;
+}
+
+/* ---------- Umschalter Blöcke | Simulator (nur schmale Bildschirme) ---------- */
+
+.ansicht-umschalter {
+  display: none;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  padding: 0.35rem clamp(0.75rem, 2vw, 1.5rem);
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--line);
+}
+
+.ansicht-umschalter button {
+  flex: 1;
+  min-height: 2.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ansicht-umschalter button.ist-aktiv {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.icon-btn.ist-aktiv {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: color-mix(in oklab, var(--accent) 12%, var(--panel));
+}
+
+/* ---------- Beamer-Ansicht ---------- */
+
+html.beamer {
+  font-size: 118.75%;
+  --ink-soft: #4d3a33;
+  --line: #d9c5bb;
+}
+
+html.beamer .board {
+  max-width: 34rem;
+}
+
+@media (max-width: 52rem) {
+  .ansicht-umschalter {
+    display: flex;
+  }
 }
