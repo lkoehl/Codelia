@@ -16,6 +16,9 @@
 import type * as Blockly from "blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import { matrixAusBlock } from "../blocks/matrix";
+import { installiereNamensregeln, RESERVIERT_SIMULATOR } from "../blocks/namen";
+
+installiereNamensregeln(javascriptGenerator, RESERVIERT_SIMULATOR);
 
 /** Name des Maschinenobjekts im erzeugten Code. */
 const M = "m";

@@ -5,6 +5,9 @@ import type * as Blockly from "blockly";
 import { pythonGenerator, Order } from "blockly/python";
 import { matrixAusBlock } from "./matrix";
 import { aktiveBloecke } from "./program";
+import { installiereNamensregeln, RESERVIERT_PYTHON } from "./namen";
+
+installiereNamensregeln(pythonGenerator, RESERVIERT_PYTHON);
 
 // ---------- Registrierung der Generatorfunktionen ----------
 

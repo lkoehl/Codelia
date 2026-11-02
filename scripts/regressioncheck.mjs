@@ -418,4 +418,26 @@ for (const [name, p] of runtimeCases) {
     m.ausFunknetzEntfernen(); ws.dispose();
   });
 }
+// Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
+const variablenProgramm = (name, wert) => ({
+  variables: [{ name, id: 'v1', type: 'Zahl' }],
+  blocks: {blocks:[{type:'codelia_on_start',
+    inputs:{DECLARATIONS:inp({type:'codelia_var_number_declare',fields:{VAR:{id:'v1'}},inputs:{VALUE:inp(num(wert))}})},
+    next:{block:show({type:'codelia_var_number_get',fields:{VAR:{id:'v1'}}})}}]},
+});
+for (const name of ['m', 'display', 'sleep', 'Größe', 'Zähler', 'Punkte 2', '2Spieler', 'window']) {
+  await pruefung(`Variablenname „${name}“ läuft in Python und Simulator`, async () => {
+    const ws = arbeitsraum(variablenProgramm(name, 5));
+    const python = JSON.parse(execFileSync('python3',['-c',pythonRunner],{input:generatePython(ws),encoding:'utf8',timeout:5000}));
+    const m = new Maschine();
+    const result = [];
+    m.laufschrift = async value => {result.push(String(value));};
+    m.atme = async () => {};
+    await new AsyncFunction('m',generateSimJs(ws))(m);
+    assert.equal(python.error, null);
+    assert.deepEqual(python.result, ['5']);
+    assert.deepEqual(result, ['5']);
+    m.ausFunknetzEntfernen(); ws.dispose();
+  });
+}
 console.log(`${bestanden} Regressionen erfolgreich geprüft.`);
