@@ -48,6 +48,8 @@ export function zahlAusText(text: unknown): number {
   if (typeof text !== "string") throw new SimFehler("Hier wird ein Text gebraucht.");
   const kurz = text.trim();
   if (/^[+-]?\d+$/.test(kurz)) return Number.parseInt(kurz, 10);
+  const sonder = /^([+-]?)(nan|inf|infinity)$/i.exec(kurz);
+  if (sonder) return sonder[2].toLowerCase() === "nan" ? Number.NaN : sonder[1] === "-" ? -Infinity : Infinity;
   if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(kurz)) return Number(kurz);
   throw new SimFehler(`„${text}“ ist keine Zahl und lässt sich nicht umwandeln.`);
 }
@@ -75,7 +77,11 @@ export function zeigeVariable(name: string, typ: string, wert: unknown): Variabl
     if (typeof w === "boolean") return w ? "wahr" : "falsch";
     if (typeof w === "number") return zahlAlsText(w);
     if (typeof w === "string") return `„${w}“`;
-    if (Array.isArray(w)) return `[${w.map(rein).join(", ")}]`;
+    if (Array.isArray(w)) {
+      // Lange Listen (etwa in einer Endlosschleife gefüllt) werden gekürzt.
+      const teile = w.slice(0, 12).map(rein);
+      return `[${teile.join(", ")}${w.length > 12 ? `, … (${w.length})` : ""}]`;
+    }
     return "–";
   };
   if (typ === "Farbe") {

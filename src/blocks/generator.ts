@@ -183,7 +183,7 @@ pythonGenerator.forBlock["codelia_radio_group"] = (block) => {
 
 pythonGenerator.forBlock["codelia_radio_send"] = (block) => {
   const nachricht = pythonGenerator.valueToCode(block, "NACHRICHT", Order.NONE) || "''";
-  return `radio.send(text_von(${nachricht}))\n`;
+  return `radio.send(${nachricht})\n`;
 };
 
 pythonGenerator.forBlock["codelia_radio_available"] = () => [

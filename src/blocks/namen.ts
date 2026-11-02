@@ -28,7 +28,7 @@ const BOARD_NAMEN = [
   "pin_M1_SPEED", "pin_A1_RX", "pin_touched", "pin_read_digital",
   "pin_read_analog", "pin_write_digital", "pin_write_analog",
   "rgb_leds", "motor_tempo", "funk_nachricht_aktualisieren",
-  "funk_nachricht_lesen", "text_von", "zahl_aus_text", "Number", "calliopemini", "microbit",
+  "funk_nachricht_lesen", "funk_nachricht", "servoboard", "scd40", "ultraschallsensor", "bodenfeuchte", "text_von", "zahl_aus_text", "Number", "calliopemini", "microbit",
 ];
 
 /** Namen, die im Simulator (Browser, async-Funktion) tabu sind. */

@@ -78,7 +78,7 @@ export const typBloeckeDefinitionen: Definition[] = [
   {
     type: "codelia_to_text",
     message0: "Text aus %1",
-    args0: [{ type: "input_value", name: "VALUE" }],
+    args0: [{ type: "input_value", name: "VALUE", check: ["Number", "Boolean", "String"] }],
     output: "String",
     inputsInline: true,
     colour: BLOCK_FARBEN.text,

@@ -524,7 +524,7 @@ const variablenProgramm = (name, wert) => ({
     inputs:{DECLARATIONS:inp({type:'codelia_var_number_declare',fields:{VAR:{id:'v1'}},inputs:{VALUE:inp(num(wert))}})},
     next:{block:show({type:'codelia_var_number_get',fields:{VAR:{id:'v1'}}})}}]},
 });
-for (const name of ['m', 'display', 'sleep', 'Größe', 'Zähler', 'Punkte 2', '2Spieler', 'window']) {
+for (const name of ['m', 'display', 'sleep', 'funk_nachricht', 'servoboard', 'Größe', 'Zähler', 'Punkte 2', '2Spieler', 'window']) {
   await pruefung(`Variablenname „${name}“ läuft in Python und Simulator`, async () => {
     const ws = arbeitsraum(variablenProgramm(name, 5));
     const python = JSON.parse(execFileSync('python3',['-c',pythonRunner],{input:generatePython(ws),encoding:'utf8',timeout:5000}));
@@ -533,7 +533,7 @@ for (const name of ['m', 'display', 'sleep', 'Größe', 'Zähler', 'Punkte 2', '
     m.laufschrift = async value => {result.push(String(value));};
     m.atme = async () => {};
     await new AsyncFunction('m',generateSimJs(ws))(m);
-    const erwartetPy = { 'Größe': 'Groesse', 'Zähler': 'Zaehler', 'Punkte 2': 'Punkte_2', '2Spieler': 'v_2Spieler', display: 'display2', sleep: 'sleep2' }[name];
+    const erwartetPy = { 'Größe': 'Groesse', 'Zähler': 'Zaehler', 'Punkte 2': 'Punkte_2', '2Spieler': 'v_2Spieler', display: 'display2', sleep: 'sleep2', funk_nachricht: 'funk_nachricht2', servoboard: 'servoboard2' }[name];
     if (erwartetPy) assert.match(generatePython(ws), new RegExp(`\\b${erwartetPy} = 5`), `Python-Name für „${name}“`);
     if (name === 'm') assert.match(generateSimJs(ws), /\bm2 = 5/, 'Simulatorname für „m“');
     assert.equal(python.error, null);

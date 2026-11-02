@@ -380,6 +380,8 @@ export class Maschine implements FunkEmpfaenger {
     if (typeof wert === "boolean") return wert ? "True" : "False";
     if (wert === null || wert === undefined) return "None";
     if (typeof wert === "number") return zahlAlsText(wert);
+    // Listen so, wie Python sie schreibt: [1, 'a'].
+    if (Array.isArray(wert)) return `[${wert.map((t) => typeof t === "string" ? `'${t}'` : this.text(t)).join(", ")}]`;
     return String(wert);
   }
 
@@ -501,7 +503,7 @@ export class Maschine implements FunkEmpfaenger {
   // ---------- Funk ----------
 
   funkGruppe(gruppe: number): void {
-    const neu = Math.max(0, Math.min(255, Math.round(Number(gruppe)) || 0));
+    const neu = Math.max(0, Math.min(255, Math.trunc(Number(gruppe)) || 0));
     this.funkGruppeWert = neu;
     this.melde(`⌁ Funkgruppe ${neu}`);
     this.geaendert();
@@ -556,7 +558,7 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   async ton(hz: number, ms: number): Promise<void> {
-    this.klang = `${Math.round(Number(hz))} Hz`;
+    this.klang = `${Math.trunc(Number(hz))} Hz`;
     this.geaendert();
     try {
       this.lautsprecher.an(Number(hz));
@@ -671,7 +673,7 @@ export class Maschine implements FunkEmpfaenger {
 
   servoWinkel(anschluss: number, winkel: number): void {
     const index = this.servoIndex(anschluss);
-    const begrenzt = Math.max(0, Math.min(180, Math.round(Number(winkel))));
+    const begrenzt = Math.max(0, Math.min(180, Math.trunc(Number(winkel))));
     this.servos = this.servos.map((servo, i) =>
       i === index ? { ...servo, winkel: begrenzt, tempo: 0, art: "winkel" } : servo,
     );
@@ -714,7 +716,7 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   pinSchreibeAnalog(nummer: number, wert: number): void {
-    const zahl = Math.round(Number(wert));
+    const zahl = Math.trunc(Number(wert));
     if (!(zahl >= 0 && zahl <= 1023)) {
       throw new SimFehler(
         `${zahl} ist als Pin-Wert nicht erlaubt — er muss zwischen 0 und 1023 liegen.`,

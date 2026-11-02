@@ -364,7 +364,9 @@ export function generateSimJs(workspace: Blockly.Workspace): string {
   javascriptGenerator.INFINITE_LOOP_TRAP = `await ${M}.atme();\n`;
 
   // Die Variablen melden sich beim Simulator an; er zeigt ihre Werte neben dem Board.
-  const variablen = workspace.getAllVariables().map((variable) =>
+  const variablen = workspace.getAllVariables()
+    .filter((variable) => workspace.getVariableUsesById(variable.getId()).length > 0)
+    .map((variable) =>
     `[${JSON.stringify(variable.name)}, ${JSON.stringify(variable.type || "Zahl")}, () => ${javascriptGenerator.getVariableName(variable.getId())}]`);
   let code = variablen.length ? `${M}.beobachte([${variablen.join(", ")}]);\n` : "";
   for (const hut of workspace.getBlocksByType("codelia_on_start")) {

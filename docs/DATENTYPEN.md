@@ -35,3 +35,12 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
   `scripts/blockcheck.mjs` und einen Laufzeitfall in `scripts/regressioncheck.mjs`.
 - Noch nicht umgesetzt: den Typ einer vorhandenen Variablen ändern (heute: neue Variable anlegen),
   Runden und Rest als eigene Blöcke.
+
+## Bekannte Abweichungen zwischen Board und Simulator
+
+- Das Board rechnet mit 32-Bit-Kommazahlen und zeigt etwa sieben Stellen; der Simulator rechnet
+  genauer. Bei Zahlen mit sehr vielen Nachkommastellen oder über 1e21 können sich die Texte
+  unterscheiden.
+- Farben im Vergleich (`=`) und Farben in „Text verbinden“: das Board kennt Tripel `(r, g, b)`,
+  der Simulator teils Hex-Text. Farben deshalb nur an LED-Blöcke geben.
+- Listen in „Text verbinden“ werden wie in Python geschrieben (`[1, 2]`); Farben in Listen nicht.
