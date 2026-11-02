@@ -6,9 +6,10 @@ import {
   type Projekt,
 } from "./storage";
 import { projektBereiche } from "./areas";
-import { pruefeArbeitsraum } from "./workspace";
+import { pruefeArbeitsraum, type PruefOptionen } from "./workspace";
 import { ladeDateiHerunter } from "./download";
 import { merkeSicherung } from "./sicherung";
+import { kannMigrieren, migriereAufNeueste } from "./migrationen";
 
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
@@ -50,8 +51,8 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
  *
  * Wirft mit erklärendem Text, wenn die Datei nicht passt.
  */
-export async function importiereProjekt(datei: File): Promise<Projekt> {
-  return projektAusWert(await liesJson(datei), true);
+export async function importiereProjekt(datei: File, optionen: PruefOptionen = {}): Promise<Projekt> {
+  return projektAusWert(await liesJson(datei), true, optionen);
 }
 
 /**
@@ -68,7 +69,7 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
   if (
     !sammlung ||
     sammlung.typ !== SAMMLUNG_FORMAT ||
-    (sammlung.formatVersion !== 3 && sammlung.formatVersion !== FORMAT_VERSION) ||
+    !kannMigrieren(sammlung.formatVersion) || sammlung.formatVersion < 3 ||
     !Array.isArray(sammlung.projekte)
   ) {
     throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
@@ -89,19 +90,20 @@ async function liesJson(datei: File): Promise<unknown> {
 }
 
 /** Sammlungen bekommen frische ids: Eine Wiederherstellung soll nie still etwas überschreiben. */
-function projektAusWert(wert: unknown, behalteId = false): Projekt {
+function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptionen = {}): Projekt {
   const p = wert as Partial<Projekt> | null;
   if (!p || !p.workspace || typeof p.name !== "string") {
     throw new Error("In dieser Datei steckt kein Codelia-Projekt.");
   }
-  if (p.formatVersion !== 2 && p.formatVersion !== 3 && p.formatVersion !== FORMAT_VERSION) {
+  const aktuell = migriereAufNeueste(p);
+  if (!aktuell) {
     throw new Error(
       `Diese Datei stammt aus einer anderen Fassung von Codelia (Format ${
         p.formatVersion ?? "unbekannt"
       }, erwartet ${FORMAT_VERSION}) und lässt sich nicht öffnen.`,
     );
   }
-  const workspace = pruefeArbeitsraum(p.workspace);
+  const workspace = pruefeArbeitsraum(aktuell.workspace as object, optionen);
   return {
     id: behalteId && typeof p.id === "string" && p.id ? p.id : neueId(),
     formatVersion: FORMAT_VERSION,

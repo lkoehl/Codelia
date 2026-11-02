@@ -29,7 +29,7 @@ import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
 import { aktiveBloecke } from "./blocks/program";
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
-import { ladeArbeitsraumSicher, pruefeArbeitsraum } from "./project/workspace";
+import { entferneUnbekannteBloecke, ladeArbeitsraumSicher, pruefeArbeitsraum, UnbekannteBloeckeFehler } from "./project/workspace";
 import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
@@ -213,6 +213,7 @@ export default function App() {
   const [simCode, setSimCode] = useState<string | null>(null);
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
   const [importFrage, setImportFrage] = useState<Projekt | null>(null);
+  const [unbekanntFrage, setUnbekanntFrage] = useState<{ anzahl: number; weiter: () => void } | null>(null);
   const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
   const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
   const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
@@ -754,6 +755,22 @@ export default function App() {
       void belegeOderKopiere();
       return true;
     } catch (error) {
+      if (error instanceof UnbekannteBloeckeFehler) {
+        // Das Original bleibt unberührt; geöffnet wird nur eine gekürzte Kopie.
+        setUnbekanntFrage({
+          anzahl: error.anzahl,
+          weiter: () => {
+            if (wechsleZu({
+              ...projekt,
+              id: neueId(),
+              name: freierName(`${projekt.name} (gekürzt)`),
+              workspace: entferneUnbekannteBloecke(projekt.workspace).workspace,
+              rev: undefined,
+            })) setDialogOffen(false);
+          },
+        });
+        return false;
+      }
       setToast({ kind: "error", text: error instanceof Error ? error.message : "Dieses Projekt lässt sich nicht öffnen." });
       return false;
     }
@@ -907,6 +924,19 @@ export default function App() {
       projekt.name = freierName(projekt.name);
       if (wechsleZu(projekt)) setDialogOffen(false);
     } catch (fehler) {
+      if (fehler instanceof UnbekannteBloeckeFehler) {
+        setUnbekanntFrage({
+          anzahl: fehler.anzahl,
+          weiter: () => {
+            void importiereProjekt(datei, { unbekannteWeglassen: true }).then((gekuerzt) => {
+              gekuerzt.id = neueId();
+              gekuerzt.name = freierName(`${gekuerzt.name} (gekürzt)`);
+              if (wechsleZu(gekuerzt)) setDialogOffen(false);
+            }).catch((e) => setToast({ kind: "error", text: e instanceof Error ? e.message : "Datei nicht lesbar." }));
+          },
+        });
+        return;
+      }
       setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar." });
     }
   }
@@ -1459,6 +1489,26 @@ export default function App() {
       )}
 
       {infoDialogOffen && <InfoDialog onSchliessen={() => setInfoDialogOffen(false)} />}
+
+      {unbekanntFrage && (
+        <div className="dialog-hintergrund" role="presentation">
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unbekannt-frage-titel">
+            <h2 id="unbekannt-frage-titel">
+              {unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version
+            </h2>
+            <div className="dialog-aktionen">
+              <button
+                className="btn-primary"
+                autoFocus
+                onClick={() => { const { weiter } = unbekanntFrage; setUnbekanntFrage(null); weiter(); }}
+              >
+                Ohne diese Blöcke als Kopie öffnen
+              </button>
+              <button className="text-btn" onClick={() => setUnbekanntFrage(null)}>Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {importFrage && (
         <div className="dialog-hintergrund" role="presentation">

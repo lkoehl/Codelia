@@ -4,10 +4,61 @@ function objekt(wert: unknown): wert is Record<string, unknown> {
   return !!wert && typeof wert === "object" && !Array.isArray(wert);
 }
 
+export interface PruefOptionen {
+  /** Blöcke, die diese Version nicht kennt, weglassen statt abzulehnen. */
+  unbekannteWeglassen?: boolean;
+}
+
+/** Das Projekt enthält Blöcke aus einer anderen Version von Codelia. */
+export class UnbekannteBloeckeFehler extends Error {
+  constructor(readonly anzahl: number) {
+    super(`Dieses Projekt enthält ${anzahl === 1 ? "einen Block" : `${anzahl} Blöcke`}, die diese Version nicht kennt.`);
+  }
+}
+
+/**
+ * Entfernt Blöcke mit unbekanntem Typ. Folgeblöcke rücken nach, damit eine
+ * Reihe nicht abreißt; Eingaben, die dadurch leer werden, bleiben leer.
+ */
+export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; anzahl: number } {
+  const kopie = structuredClone(wert) as Record<string, unknown>;
+  let anzahl = 0;
+  function saeubere(block: unknown): Record<string, unknown> | null {
+    if (!objekt(block) || typeof block.type !== "string") return null;
+    const folgt = objekt(block.next) ? block.next.block : undefined;
+    if (!Object.hasOwn(Blockly.Blocks, block.type)) {
+      anzahl++;
+      return folgt === undefined ? null : saeubere(folgt);
+    }
+    if (objekt(block.inputs)) {
+      for (const [name, eingabe] of Object.entries(block.inputs)) {
+        if (!objekt(eingabe)) continue;
+        if (eingabe.block !== undefined) {
+          const neu = saeubere(eingabe.block);
+          if (neu) eingabe.block = neu; else delete eingabe.block;
+        }
+        if (eingabe.shadow !== undefined && !saeubere(eingabe.shadow)) delete eingabe.shadow;
+        if (eingabe.block === undefined && eingabe.shadow === undefined) delete block.inputs[name];
+      }
+    }
+    if (folgt !== undefined) {
+      const neu = saeubere(folgt);
+      if (neu) block.next = { block: neu }; else delete block.next;
+    }
+    return block;
+  }
+  if (objekt(kopie.blocks) && Array.isArray(kopie.blocks.blocks)) {
+    kopie.blocks.blocks = kopie.blocks.blocks.map(saeubere).filter(Boolean);
+  }
+  return { workspace: kopie, anzahl };
+}
+
 /** Vollständig laden, bevor der sichtbare Arbeitsraum angefasst wird. */
-export function pruefeArbeitsraum(wert: unknown): object {
+export function pruefeArbeitsraum(wert: unknown, optionen: PruefOptionen = {}): object {
   if (!objekt(wert)) throw new Error("In dieser Datei fehlt ein gültiger Arbeitsraum.");
-  wert = structuredClone(wert);
+  const gekuerzt = entferneUnbekannteBloecke(wert);
+  if (gekuerzt.anzahl > 0 && !optionen.unbekannteWeglassen) throw new UnbekannteBloeckeFehler(gekuerzt.anzahl);
+  wert = optionen.unbekannteWeglassen ? gekuerzt.workspace : structuredClone(wert);
   const daten = wert as Record<string, unknown>;
   let anzahl = 0;
   const ids = new Set<string>();

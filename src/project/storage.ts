@@ -18,6 +18,7 @@
 // Version 3: mehrere Projekte nebeneinander, jedes mit eigener id.
 import { projektBereiche, type ProjektBereiche } from "./areas";
 import { lokalerSpeicher, type ProjektSpeicher } from "./speicher";
+import { migriereAufNeueste, NEUESTE_VERSION } from "./migrationen";
 
 /** Die Ablage, auf der alle Funktionen hier arbeiten; für Tests austauschbar. */
 let speicher: ProjektSpeicher = lokalerSpeicher;
@@ -26,7 +27,7 @@ export function setzeProjektSpeicher(neu: ProjektSpeicher = lokalerSpeicher): vo
 }
 
 // Version 4: Die Werkzeugauswahl reist mit dem Projekt mit.
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = NEUESTE_VERSION;
 
 export interface Projekt extends Partial<ProjektBereiche> {
   id: string;
@@ -76,7 +77,7 @@ export function istProjekt(wert: unknown): wert is Projekt {
     typeof p.name === "string" &&
     typeof p.geaendertAm === "string" &&
     !!p.workspace && typeof p.workspace === "object" && !Array.isArray(p.workspace) &&
-    (p.formatVersion === 3 || p.formatVersion === FORMAT_VERSION)
+    typeof p.formatVersion === "number" && p.formatVersion >= 3 && migriereAufNeueste(p) !== null
   );
 }
 
@@ -85,11 +86,9 @@ function lies(id: string): Projekt | null {
     const roh = speicher.lies(id);
     if (!roh) return null;
     const wert: unknown = JSON.parse(roh);
-    return istProjekt(wert) ? {
-      ...wert,
-      ...projektBereiche(wert.workspace, wert),
-      formatVersion: FORMAT_VERSION,
-    } : null;
+    if (!istProjekt(wert)) return null;
+    const aktuell = migriereAufNeueste(wert);
+    return aktuell ? { ...aktuell, ...projektBereiche(aktuell.workspace, aktuell) } : null;
   } catch {
     return null;
   }

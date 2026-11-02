@@ -8,7 +8,8 @@ import { beispielprogramme } from '../src/project/examples.ts';
 import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
 import { FORMAT_VERSION, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
-import { pruefeArbeitsraum, ladeArbeitsraumSicher } from '../src/project/workspace.ts';
+import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
+import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
 import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from '../src/blocks/declarations.ts';
@@ -462,6 +463,25 @@ await pruefung('Zwei Fenster überschreiben sich nicht still (Versionsnummer)', 
     // Neue und importierte Projekte haben noch keine Nummer und werden nie abgelehnt.
     assert.equal(speichereProjekt(projekt('rev-neu')), 1);
   } finally { setzeProjektSpeicher(); }
+});
+await pruefung('Migrationen bilden eine lückenlose Kette bis zum aktuellen Format', () => {
+  assert.equal(NEUESTE_VERSION, FORMAT_VERSION);
+  for (let v = Math.min(...MIGRATIONEN.map(m => m.von)); v < NEUESTE_VERSION; v++) {
+    assert.ok(MIGRATIONEN.some(m => m.von === v && m.nach === v + 1), `Migration von ${v} fehlt`);
+  }
+  assert.equal(migriereAufNeueste({ formatVersion: 3 }).formatVersion, FORMAT_VERSION);
+  assert.equal(migriereAufNeueste({ formatVersion: FORMAT_VERSION + 1 }), null);
+  assert.equal(migriereAufNeueste({ formatVersion: 1 }), null);
+});
+await pruefung('Unbekannte Blöcke: Ablehnen mit Zahl, oder gekürzte Kopie ohne Lücke in der Reihe', () => {
+  const mitFremden = { blocks: { blocks: [{ type: 'codelia_on_start', next: { block: {
+    type: 'zukunftsblock_a', next: { block: { type: 'codelia_display_number', inputs: { NUM: { block: { type: 'zukunftsblock_b' }, shadow: num(5) } } } } } } }] } };
+  assert.throws(() => pruefeArbeitsraum(mitFremden), e => e instanceof UnbekannteBloeckeFehler && e.anzahl === 2);
+  const gekuerzt = pruefeArbeitsraum(mitFremden, { unbekannteWeglassen: true });
+  const ws = arbeitsraum(gekuerzt);
+  assert.deepEqual(ws.getAllBlocks(true).map(b => b.type).filter(t => !t.startsWith('math_')), ['codelia_on_start', 'codelia_display_number']);
+  assert.equal(entferneUnbekannteBloecke(defaultProgram).anzahl, 0);
+  ws.dispose();
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({
