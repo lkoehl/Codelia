@@ -73,7 +73,7 @@ export const typBloeckeDefinitionen: Definition[] = [
     nextStatement: null,
     inputsInline: true,
     colour: BLOCK_FARBEN.aktion,
-    tooltip: "Schreibt einen Wert in die Ausgabe. Am Calliope siehst du ihn im Feld „Ausgabe“, im Simulator im Protokoll.",
+    tooltip: "Schreibt einen Wert in die Ausgabe. Am Calliope siehst du ihn im Feld „Ausgabe vom Calliope“, im Simulator im Protokoll.",
   },
   ...TYPEN.flatMap(blockeFuer),
   {

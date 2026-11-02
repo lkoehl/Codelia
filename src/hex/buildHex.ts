@@ -3,6 +3,7 @@
 import { MicropythonFsHex } from "@microbit/microbit-fs";
 import firmwareHex from "../../firmware/calliope-v3.hex?raw";
 import { sensorModules } from "./sensorModules";
+import { TREIBER_MODULE } from "./treiber";
 
 const BOARD_ID = 0x9903; // Calliope mini 3
 
@@ -26,7 +27,7 @@ export class ProgrammZuGross extends Error {
 /** Welche Treiberdateien ein Programm braucht, erkennt man an seinen Importen. */
 export function benoetigteDateien(pythonCode: string): Record<string, string> {
   const dateien: Record<string, string> = { "main.py": pythonCode };
-  for (const modul of ["scd40", "ultraschallsensor", "servoboard"] as const) {
+  for (const modul of TREIBER_MODULE) {
     if (new RegExp(`^import ${modul}$`, "m").test(pythonCode)) {
       dateien[`${modul}.py`] = sensorModules[`${modul}.py`];
     }

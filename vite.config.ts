@@ -11,6 +11,10 @@ const port = Number(process.env.PORT) || 5173;
 // unter einer anderen Adresse betreibt, setzt CODELIA_SITE_URL beim Bauen; ein
 // leerer Wert lässt diese Angaben ganz weg (etwa für die Schulinstanz).
 const siteUrl = (process.env.CODELIA_SITE_URL ?? "https://codelia.lukaskoehl.de/").trim();
+if (siteUrl && !/^https?:\/\//.test(siteUrl)) {
+  throw new Error("CODELIA_SITE_URL muss mit https:// oder http:// beginnen.");
+}
+const siteAdresse = siteUrl.endsWith("/") ? siteUrl : `${siteUrl}/`;
 
 /** Ersetzt die Adressplatzhalter in index.html oder entfernt die Zeilen, wenn es keine Adresse gibt. */
 function siteUrlPlugin(): Plugin {
@@ -18,10 +22,29 @@ function siteUrlPlugin(): Plugin {
     name: "codelia-site-url",
     transformIndexHtml(html) {
       if (!siteUrl) {
-        return html.split("\n").filter((zeile) => !zeile.includes("__SITE_URL__")).join("\n");
+        // Ohne Adresse gibt es auch keine Vorschaukarte: Bildangaben und Kartentyp entfallen mit.
+        return html.split("\n")
+          .filter((zeile) => !zeile.includes("__SITE_URL__") && !/og:image|twitter:/.test(zeile))
+          .join("\n");
       }
-      const mitSchrägstrich = siteUrl.endsWith("/") ? siteUrl : `${siteUrl}/`;
-      return html.replaceAll("__SITE_URL__", mitSchrägstrich);
+      return html.replaceAll("__SITE_URL__", siteAdresse);
+    },
+    // robots.txt und sitemap.xml nennen die Adresse und entstehen deshalb erst beim Bauen.
+    generateBundle() {
+      if (siteUrl) {
+        this.emitFile({
+          type: "asset",
+          fileName: "robots.txt",
+          source: `User-agent: *\n# Die Startseite darf indexiert werden; die Sitemap bleibt für Crawler lesbar.\nAllow: /$\nAllow: /sitemap.xml$\nDisallow: /\n\nSitemap: ${siteAdresse}sitemap.xml\n`,
+        });
+        this.emitFile({
+          type: "asset",
+          fileName: "sitemap.xml",
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${siteAdresse}</loc>\n  </url>\n</urlset>\n`,
+        });
+      } else {
+        this.emitFile({ type: "asset", fileName: "robots.txt", source: "User-agent: *\nDisallow: /\n" });
+      }
     },
   };
 }
@@ -54,7 +77,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,woff2,png,svg}"],
       },
       manifest: {
-        id: "codelia",
+        id: "./",
         categories: ["education"],
         name: "Codelia — Calliope mini 3 programmieren",
         short_name: "Codelia",

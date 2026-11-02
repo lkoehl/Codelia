@@ -75,6 +75,8 @@ export function useCalliope(): CalliopeSteuerung {
 
   const verbinden = useCallback(async () => {
     setFehler(null);
+    setBoardFehler(null);
+    seitStartRef.current = "";
     setSeriellNichtVerfuegbar(false);
     await verbindungRef.current?.verbinden();
   }, []);
@@ -92,7 +94,11 @@ export function useCalliope(): CalliopeSteuerung {
 
   const ausgabeLeeren = useCallback(() => setAusgabe(""), []);
   const fehlerSchliessen = useCallback(() => setFehler(null), []);
-  const boardFehlerSchliessen = useCallback(() => setBoardFehler(null), []);
+  const boardFehlerSchliessen = useCallback(() => {
+    // Auch den Mitschnitt vergessen, sonst käme derselbe Absturz bei der nächsten Zeile zurück.
+    seitStartRef.current = "";
+    setBoardFehler(null);
+  }, []);
 
   return {
     unterstuetzt,

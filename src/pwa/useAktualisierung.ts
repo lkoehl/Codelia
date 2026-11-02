@@ -7,7 +7,12 @@ export function useAktualisierung() {
     needRefresh: [neueVersion, setzeNeueVersion],
     offlineReady: [offlineBereit, setzeOfflineBereit],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    // Ein Tab, der tagelang offen bleibt, fragt von selbst nach neuen Versionen.
+    onRegisteredSW(_adresse, registrierung) {
+      if (registrierung) window.setInterval(() => void registrierung.update().catch(() => undefined), 60 * 60 * 1000);
+    },
+  });
   return {
     /** Eine neue Version liegt bereit und wartet darauf, übernommen zu werden. */
     neueVersion,

@@ -1488,9 +1488,12 @@ export default function App() {
           <span>Eine neue Version von Codelia ist bereit.</span>
           <button
             className="text-btn"
+            // Mitten in einer Übertragung würde das Neuladen den Calliope aus dem Takt bringen.
+            disabled={mini.status === "uebertraegt" || bluetooth.status === "uebertraegt"}
             onClick={() => {
               // Erst sichern, dann neu laden: Nichts geht verloren.
               if (speichereAktuell()) void aktualisierung.aktualisieren();
+              else setToast({ kind: "error", text: "Erst muss dein Projekt gesichert sein. Schau auf die Meldung oben." });
             }}
           >
             Jetzt aktualisieren

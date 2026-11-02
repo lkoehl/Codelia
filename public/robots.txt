@@ -1,7 +1,0 @@
-User-agent: *
-# Die Startseite darf indexiert werden; die Sitemap bleibt für Crawler lesbar.
-Allow: /$
-Allow: /sitemap.xml$
-Disallow: /
-
-Sitemap: https://codelia.lukaskoehl.de/sitemap.xml

@@ -9,6 +9,7 @@
 // Browser auf dem iPad — kann das nicht und wird es absehbar nicht können.
 // Dort bleibt der Download-Weg, siehe docs/PLAN.md.
 import { DAPLink, WebUSB } from "dapjs";
+import { TREIBER_MODULE } from "../hex/treiber";
 import {
   AUSFUEHREN,
   dateiSchreibProgramm,
@@ -332,29 +333,38 @@ export class CalliopeVerbindung {
       await link.serialWrite(ROH_EIN);
       await this.warteAufAntwort("raw REPL", 2500);
 
-      // main.py und alle mitgelieferten Treiber: Ein Programm mit ServoBoard oder
-      // Sensor braucht seine Treiberdatei auf dem Board, nicht nur main.py.
-      const programm = Object.entries(dateien)
-        .map(([name, inhalt]) => dateiSchreibProgramm(name, inhalt))
-        .join("\r\n");
-      this.replPuffer = "";
-      for (const haeppchen of inHaeppchen(programm)) {
-        await link.serialWrite(haeppchen);
-        // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
-        // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
-        // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
-        // Programm fiele erst auf dem Board auf.
-        await warte(5);
-      }
-      await link.serialWrite(AUSFUEHREN);
+      // Jede Datei bekommt ihren eigenen Durchlauf: Ein einzelnes großes Skript
+      // müsste das Board im knappen RAM auf einmal übersetzen. Treiber kommen vor
+      // main.py, damit ein Abbruch das alte Programm nicht halb ersetzt; nicht
+      // mehr gebrauchte Treiber werden gelöscht, sonst füllen sie den Speicher.
+      const reihenfolge = Object.entries(dateien).sort(([a], [b]) => Number(a === "main.py") - Number(b === "main.py"));
+      const veraltet = TREIBER_MODULE.map((modul) => `${modul}.py`).filter((name) => !(name in dateien));
+      const durchlaeufe = [
+        ...(veraltet.length
+          ? [`import os\r\n${veraltet.map((name) => `try:\r\n os.remove('${name}')\r\nexcept OSError:\r\n pass`).join("\r\n")}`]
+          : []),
+        ...reihenfolge.map(([name, inhalt]) => dateiSchreibProgramm(name, inhalt)),
+      ];
+      for (const programm of durchlaeufe) {
+        this.replPuffer = "";
+        for (const haeppchen of inHaeppchen(programm)) {
+          await link.serialWrite(haeppchen);
+          // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
+          // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
+          // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
+          // Programm fiele erst auf dem Board auf.
+          await warte(5);
+        }
+        await link.serialWrite(AUSFUEHREN);
 
-      // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
-      // beiden \x04 steht, ist die Fehlerausgabe.
-      const antwort = await this.warteAufAntwort("\x04>", 8000);
-      const teile = antwort.split("\x04");
-      const fehlerausgabe = (teile[1] ?? "").trim();
-      if (fehlerausgabe) {
-        throw new Error(`Board meldet: ${fehlerausgabe.split("\n").pop()}`);
+        // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
+        // beiden \x04 steht, ist die Fehlerausgabe.
+        const antwort = await this.warteAufAntwort("\x04>", 8000);
+        const teile = antwort.split("\x04");
+        const fehlerausgabe = (teile[1] ?? "").trim();
+        if (fehlerausgabe) {
+          throw new Error(`Board meldet: ${fehlerausgabe.split("\n").pop()}`);
+        }
       }
 
       // Zurück in die normale REPL, dann Neustart — dabei läuft main.py an.

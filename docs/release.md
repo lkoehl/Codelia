@@ -41,8 +41,10 @@ Bereinigung braucht eine getrennte Aufbewahrungsregel für alte Releases.
   (`CODELIA_SITE_URL="" npm run build`) lässt diese Zeilen ganz weg, das passt für eine
   Schulinstanz. `public/sitemap.xml` und `public/robots.txt` nennen die Adresse noch fest; für
   eine eigene Adresse dort anpassen oder löschen.
-- Neue Versionen übernimmt Codelia nur auf Nachfrage („Jetzt aktualisieren“) oder beim nächsten
-  Start, nie mitten in der Stunde. Nach dem ersten Aufruf meldet es „läuft jetzt auch ohne
+- Neue Versionen übernimmt Codelia nur auf Nachfrage („Jetzt aktualisieren“) oder, sobald alle
+  Codelia-Fenster einmal geschlossen waren, nie mitten in der Stunde. Geräte, die noch die Fassung
+  0.3.0 mit stillem Update haben, brauchen für den Wechsel einmal ein Schließen aller Codelia-Fenster.
+  Ein Unterordner-Betrieb braucht die Adresse mit abschließendem „/“ (oder eine Weiterleitung dorthin). Nach dem ersten Aufruf meldet es „läuft jetzt auch ohne
   Internet“. Für Schulgeräte genügt es, die Seite einmal online zu öffnen.
 - Für `sw.js`, `index.html` und `manifest.webmanifest` am besten `Cache-Control: no-cache` setzen,
   damit Geräte eine neue Version zeitnah bemerken.

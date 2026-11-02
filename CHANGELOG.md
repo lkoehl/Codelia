@@ -5,6 +5,20 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 
 ## Unveröffentlicht
 
+- Projekte: Ordner „Projekte“ (Chrome, Edge, Chromebook) als zusätzliche Dateiablage, ein Projekt gehört
+  immer nur einem Fenster, Versionsnummer gegen stilles Überschreiben, Import behält die Kennung
+  und fragt bei Doppelungen, Migrationstabelle, gekürzte Kopie bei unbekannten Blöcken.
+- Variablen und Datentypen: Wahrheitswert und Farbe, geprüfter Listenblock, eine gemeinsame Regel für
+  Zahl und Text auf Board und Simulator, ganze Zahlen mit `int()`, Namensregeln (Umlaute, reservierte
+  Namen), Variablenleiste im Simulator, Blöcke „Text aus“ und „Zahl aus“. Siehe docs/DATENTYPEN.md.
+- Oberfläche: ein Hauptknopf zum Übertragen, i-Zeichen statt langer Hilfetexte, Symbole im
+  Werkzeugkasten, Stufen Einsteiger/Standard/Alles, Umschalter Blöcke|Simulator auf schmalen
+  Bildschirmen, Beamer-Ansicht, durchgehend ausreichende Kontraste.
+- Übertragung und PWA: schneller USB-Weg schreibt auch die Treiberdateien, Absturzmeldungen des Boards
+  auf Deutsch, Block „gib aus“ mit Ausgabefeld, Größenfehler verständlich, neue Versionen nur auf
+  Nachfrage, Hinweis „läuft ohne Internet“, Installationshinweis, relative Adressen, `CODELIA_SITE_URL`.
+- Bluetooth-Übertragung ist nur mit `?bluetooth` in der Adresse sichtbar, bis sie am Gerät geprüft ist.
+
 - Simulator-Einstellungen folgen den angeschlossenen, aktiven Blöcken und bei
   mehrteiligen Sensoren dem ausgewählten Messwert. Projektwechsel setzt den
   Simulator zurück; unbenötigte Regler und der Funk-Testpartner bleiben verborgen.

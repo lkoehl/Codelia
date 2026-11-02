@@ -103,3 +103,14 @@ Aufwand: S unter 1 Tag, M einige Tage, L etwa eine Woche oder mehr.
 
 ### Reihenfolge
 Schritt 8 zuerst. Danach Phase 1, dann 19–21, dann 13–15, dann 9–12, dann Phase 5.
+
+## Stand der Umsetzung (2. November 2026)
+
+Umgesetzt und committet: Phasen 1 bis 4 (Schritte 2 bis 6, 8 bis 23; Schritt 24 entfiel). Alle Prüfungen
+laufen grün. **Noch nicht geprüft:** echter mini 3 (USB-Übertragung, schneller Weg mit Treibern, Absturzmeldung),
+iPad und Chromebook, Ordnerwahl in Chrome, Screenreader.
+
+Offen: Typ einer Variablen ändern (Schritt 11), Runden und Rest als Blöcke, dunkles Design, Phase 5
+(Beispielreihe, Aufgabendatei, Schrittmodus, Einrichtungsanleitung) und Phase 6 (App.tsx aufteilen,
+Block-Spezifikationen, vitest). Ausstehende Prüfpunkte: Seriell-Dekodierung bei UTF-8-Umlauten über
+mehrere Abfragen (dapjs), Fehlermeldungen ohne „Error“ im Namen (StopIteration, SystemExit).
