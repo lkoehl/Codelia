@@ -239,7 +239,7 @@ await pruefung('Projektformate 2 und 3 werden importiert; Version 4 behält Erwe
   for (const version of [2,3,4]) {
     const p = await importiereProjekt(datei(projekt('alt', defaultProgram, {formatVersion:version, erweiterungen:['co2'], zusatzbereiche:['funk']})));
     assert.equal(p.formatVersion, 4);
-    assert.notEqual(p.id, 'alt');
+    assert.equal(p.id, 'alt'); // Einzeldateien behalten ihre id (Ersetzen oder Kopie entscheidet die Oberfläche)
     assert.deepEqual(p.erweiterungen, ['co2']);
     assert.deepEqual(p.zusatzbereiche, ['funk']);
   }
@@ -296,6 +296,13 @@ await pruefung('Sammlungsimport ist bei Speicherknappheit vollständig rücknehm
   neuerSpeicher(); speichereProjekt(projekt('bestand')); speicher.limit = 2;
   assert.throws(() => speichereNeueProjekte([projekt('neu1'),projekt('neu2')]));
   assert.deepEqual(listeProjekte().map(p => p.id), ['bestand']);
+});
+await pruefung('Sammlungen bekommen frische ids, Einzeldateien behalten ihre', async () => {
+  const sammlung = { typ: 'codelia-projektsammlung', formatVersion: FORMAT_VERSION, projekte: [projekt('eins'), projekt('zwei')] };
+  const f = new File([JSON.stringify(sammlung)], 'x.codelia-sammlung.json', {type:'application/json'});
+  const projekte = await importiereProjektsammlung(f);
+  assert.equal(projekte.length, 2);
+  assert.ok(projekte.every(p => p.id !== 'eins' && p.id !== 'zwei'));
 });
 await pruefung('Eine beschädigte Sammlung wird vor dem Speichern abgelehnt', async () => {
   neuerSpeicher();

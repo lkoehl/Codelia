@@ -44,14 +44,14 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
 /**
  * Liest eine zuvor exportierte Datei.
  *
- * Das Ergebnis bekommt immer eine frische id: Sonst würde das Einlesen einer
- * Datei, die aus diesem Browser stammt, das vorhandene Projekt überschreiben —
- * gemeint ist aber fast immer „zusätzlich dazu".
+ * Das Ergebnis behält die id aus der Datei, damit dasselbe Projekt nicht bei
+ * jedem Öffnen eine neue Kopie wird. Gibt es die id hier schon, entscheidet
+ * der Aufrufer zwischen Ersetzen und Kopie.
  *
  * Wirft mit erklärendem Text, wenn die Datei nicht passt.
  */
 export async function importiereProjekt(datei: File): Promise<Projekt> {
-  return projektAusWert(await liesJson(datei));
+  return projektAusWert(await liesJson(datei), true);
 }
 
 /**
@@ -76,7 +76,7 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
   if (sammlung.projekte.length === 0) {
     throw new Error("In dieser Projektsicherung sind keine Projekte enthalten.");
   }
-  return sammlung.projekte.map(projektAusWert);
+  return sammlung.projekte.map((p) => projektAusWert(p));
 }
 
 async function liesJson(datei: File): Promise<unknown> {
@@ -88,7 +88,8 @@ async function liesJson(datei: File): Promise<unknown> {
   }
 }
 
-function projektAusWert(wert: unknown): Projekt {
+/** Sammlungen bekommen frische ids: Eine Wiederherstellung soll nie still etwas überschreiben. */
+function projektAusWert(wert: unknown, behalteId = false): Projekt {
   const p = wert as Partial<Projekt> | null;
   if (!p || !p.workspace || typeof p.name !== "string") {
     throw new Error("In dieser Datei steckt kein Codelia-Projekt.");
@@ -102,7 +103,7 @@ function projektAusWert(wert: unknown): Projekt {
   }
   const workspace = pruefeArbeitsraum(p.workspace);
   return {
-    id: neueId(),
+    id: behalteId && typeof p.id === "string" && p.id ? p.id : neueId(),
     formatVersion: FORMAT_VERSION,
     name: p.name,
     workspace,

@@ -54,7 +54,7 @@ import {
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
-import { leseKuerzel } from "./project/sicherung";
+import { leseKuerzel, letzteSicherung } from "./project/sicherung";
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
@@ -183,6 +183,9 @@ export default function App() {
   const wechseltRef = useRef(false);
   /** Es gibt Änderungen, die noch nicht gespeichert sind. */
   const dirtyRef = useRef(false);
+  /** In dieser Sitzung wurde etwas geändert. */
+  const bearbeitetRef = useRef(false);
+  const sicherungsTippGezeigtRef = useRef(false);
   /** Versionsnummer des Projekts, wie dieses Fenster sie zuletzt gesehen hat. */
   const revRef = useRef<number | undefined>(undefined);
 
@@ -209,6 +212,7 @@ export default function App() {
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
+  const [importFrage, setImportFrage] = useState<Projekt | null>(null);
   const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
   const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
   const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
@@ -311,6 +315,7 @@ export default function App() {
 
   const scheduleAutosave = useCallback(() => {
     dirtyRef.current = true;
+    bearbeitetRef.current = true;
     setSpeicherstatus((vorher) => vorher === "fehler" ? vorher : "offen");
     brichGeplantesSpeichernAb();
     saveTimerRef.current = window.setTimeout(() => {
@@ -649,6 +654,18 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, []);
 
+  // Einmal pro Sitzung ein leiser Tipp, wenn lange nichts als Datei gesichert wurde.
+  useEffect(() => {
+    const pruefe = window.setInterval(() => {
+      if (sicherungsTippGezeigtRef.current || !bearbeitetRef.current) return;
+      const zuletzt = letzteSicherung();
+      if (zuletzt && Date.now() - zuletzt.getTime() < 30 * 60_000) return;
+      sicherungsTippGezeigtRef.current = true;
+      setToast({ kind: "ok", text: "Tipp: Sichere dein Projekt auch als Datei (Projekte → Projektdatei sichern)." });
+    }, 5 * 60_000);
+    return () => window.clearInterval(pruefe);
+  }, []);
+
   // Andere Fenster schreiben in denselben Browserspeicher: Liste auffrischen
   // und merken, wenn das offene Projekt dort geändert oder gelöscht wurde.
   useEffect(() => {
@@ -882,11 +899,35 @@ export default function App() {
   async function handleImportieren(datei: File) {
     try {
       const projekt = await importiereProjekt(datei);
+      if (ladeProjekt(projekt.id)) {
+        // Dieselbe Datei wurde schon einmal geöffnet: nachfragen statt raten.
+        setImportFrage(projekt);
+        return;
+      }
       projekt.name = freierName(projekt.name);
       if (wechsleZu(projekt)) setDialogOffen(false);
     } catch (fehler) {
       setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar." });
     }
+  }
+
+  async function importErsetzen(projekt: Projekt) {
+    setImportFrage(null);
+    if (projekt.id !== aktuellRef.current.id && await istAnderswoOffen(projekt.id)) {
+      setToast({ kind: "error", text: "Dieses Projekt ist in einem anderen Fenster offen. Schließe es dort zuerst." });
+      return;
+    }
+    const vorhanden = ladeProjekt(projekt.id);
+    if (wechsleZu({ ...projekt, rev: vorhanden?.rev })) {
+      dirtyRef.current = true;
+      speichereAktuell();
+      setDialogOffen(false);
+    }
+  }
+
+  function importAlsKopie(projekt: Projekt) {
+    setImportFrage(null);
+    if (wechsleZu({ ...projekt, id: neueId(), name: freierName(projekt.name), rev: undefined })) setDialogOffen(false);
   }
 
   async function handleSammlungImportieren(datei: File) {
@@ -1418,6 +1459,19 @@ export default function App() {
       )}
 
       {infoDialogOffen && <InfoDialog onSchliessen={() => setInfoDialogOffen(false)} />}
+
+      {importFrage && (
+        <div className="dialog-hintergrund" role="presentation">
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="import-frage-titel">
+            <h2 id="import-frage-titel">„{importFrage.name}“ gibt es schon</h2>
+            <div className="dialog-aktionen">
+              <button className="btn-primary" autoFocus onClick={() => importErsetzen(importFrage)}>Ersetzen</button>
+              <button className="btn-secondary" onClick={() => importAlsKopie(importFrage)}>Als Kopie öffnen</button>
+              <button className="text-btn" onClick={() => setImportFrage(null)}>Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {variablenDialogOffen && (
         <div className="dialog-hintergrund" role="presentation">
