@@ -21,13 +21,19 @@ Zu jedem ✗ bitte einen Bericht, direkt danach kopiert. Bei einer Fehlermeldung
 | Nr | Schritt | Erwartung | Ergebnis | Notiz |
 | --- | --- | --- | --- | --- |
 | 1.1 | **Calliope verbinden** klicken, im Browserfenster das Gerät wählen | Status „verbunden“; im Fenster steht ein Gerät mit „DAPLink“ oder „Calliope“ im Namen | | Name im Fenster: |
-| 1.2 | Programm 1 öffnen, **Übertragen** (erstes Mal auf diesem Calliope) | Hinweis „Beim ersten Mal wird die Firmware mit geschrieben“; nach etwa 10 Sekunden zeigt der Calliope das Programm | | Dauer laut Bericht: |
-| 1.3 | Im Programm etwas ändern (anderer Text), **Übertragen** | Geht in ein, zwei Sekunden; der Calliope zeigt das geänderte Programm; im Bericht steht „über die REPL übertragen“ | | Dauer laut Bericht: |
+| 1.2 | Programm 1 öffnen, **Übertragen** (erstes Mal auf diesem Calliope) | Hinweis „Beim ersten Mal wird die Firmware mit geschrieben“; nach etwa 10 Sekunden (bei fremder Firmware wartet die App vorher 2,5 Sekunden auf die REPL) zeigt der Calliope das Programm; im Bericht steht „flashe vollständig“ | | Dauer laut Bericht: |
+| 1.3 | **Ohne neu zu verbinden**: im Programm etwas ändern (anderer Text), **Übertragen** | Schon der schnelle Weg, auch direkt nach dem Vollflash aus 1.2: ein, zwei Sekunden; der Calliope zeigt das geänderte Programm; im Bericht steht „über die REPL übertragen“, nicht „schneller Weg übersprungen“ und nicht „flashe vollständig“ | | Dauer laut Bericht: |
 | 1.4 | **Calliope prüfen** (Über Codelia → Gerät prüfen) direkt nach 1.3 | Vier Zeilen, alle ✓: „Calliope mini: antwortet“, „main.py: N Bytes, wie übertragen“, „Dateigröße lesen: geht“, „Freier Speicher“; der Calliope startet danach sein Programm neu | | Bei ✗ oder Abweichung: Bericht |
-| 1.5 | Zehnmal hintereinander kleine Änderung und **Übertragen**, danach 1.4 | Jedes Mal ohne Fehlermeldung und schnell; die Prüfung zeigt „wie übertragen“ | | Wie oft ging es schief: |
+| 1.5 | Zehnmal hintereinander kleine Änderung und **Übertragen** (ohne neu zu verbinden), danach 1.4 | Jedes Mal ohne Fehlermeldung und schnell, im Bericht jedes Mal „über die REPL übertragen“ und nie ein weiteres „flashe vollständig“; die Prüfung zeigt „wie übertragen“ | | Wie oft ging es schief, kam ein Vollflash dazwischen: |
 | 1.6 | Programm 10 (das größte der Lernreihe, rund 900 Bytes) übertragen. Dann Blöcke kopieren und einfügen, bis die Prüfung bei „main.py“ mehr als 2000 Bytes zeigt; wieder übertragen, danach 1.4 | Läuft auf dem Calliope; die Prüfung zeigt „wie übertragen“. Je länger das Programm, desto eher gingen Zeichen verloren | | Größe in Bytes: |
 | 1.7 | Auf dem Computer **.hex laden**, die Datei auf das Laufwerk „MINI“ kopieren | Der Calliope startet neu und zeigt das Programm (dieser Weg muss immer gehen, auch wenn USB gesperrt ist) | | Laufwerk „MINI“ sichtbar? |
 | 1.8 | Programm 8 öffnen, den Text „41“ in „abc“ ändern, **Übertragen** | Eine deutsche Fehlermeldung erscheint und bleibt lange genug stehen; die Originalmeldung steht hinter dem i-Zeichen | | Meldung: |
+
+Was nach 1.2 bis 1.5 im Bericht stehen soll:
+
+- **Zeile „dateien“**: nur `main.py` (und die Treiber, die das Programm braucht, etwa `scd40.py`). Reste vom Flashen oder zwei `main.py` wären ein Befund: bitte den Bericht schicken.
+- **Braucht 1.3 trotz gelungenem 1.2 wieder rund 10 Sekunden** (im Bericht „schneller Weg übersprungen“ oder „REPL-Weg nicht möglich“): nicht neu verbinden, sondern sofort den Bericht kopieren und schicken. Ein Neuverbinden würde den Zustand verwischen, den wir sehen wollen.
+- **Baudrate nach dem Flash** (noch ungeklärt, nur am Gerät zu klären): Die App stellt 115200 Baud beim Verbinden ein, danach wird geflasht. Ob die serielle Leitung nach dem Flashen noch so läuft, zeigt 1.3. Geht 1.3 nicht schnell, bitte gleich danach (ohne neu zu verbinden) ein Programm mit „Gib aus“ übertragen und notieren, ob der Text in „Ausgabe vom Calliope“ erscheint (und lesbar ist oder wirr).
 
 Was das Ergebnis von 1.4 bedeutet:
 
@@ -40,7 +46,7 @@ Was das Ergebnis von 1.4 bedeutet:
 
 | Nr | Schritt | Erwartung | Ergebnis | Notiz |
 | --- | --- | --- | --- | --- |
-| 2.1 | Während einer Übertragung das Kabel ziehen | Deutsche Meldung („wurde abgezogen“), Status „getrennt“; nach Anstecken und „Calliope verbinden“ geht es wieder | | |
+| 2.1 | Während einer Übertragung das Kabel ziehen | Deutsche Meldung („wurde abgezogen“), Status „getrennt“; nach Anstecken und „Calliope verbinden“ geht es wieder, auch wenn man schon nach einer Sekunde neu verbindet (**Übertragen** wird nicht stumm ignoriert, und es erscheint keine zweite Meldung) | | |
 | 2.2 | WLAN aus, Seite neu laden, Programm 1 öffnen, im Simulator ausprobieren | Läuft ohne Internet | | |
 | 2.3 | Chrome oder Edge: Codelia **installieren** (Symbol in der Adressleiste oder „Über“), als App starten, WLAN aus | Eigenes Fenster, läuft ohne Internet | | |
 | 2.4 | **Projekte → Ordner wählen** (zum Beispiel auf dem Schullaufwerk), etwas ändern | Im Ordner liegt eine Datei mit dem Projekt | | |

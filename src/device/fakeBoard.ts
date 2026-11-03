@@ -108,6 +108,12 @@ export interface FakeBoardOptionen {
   verbindenSchlaegtFehl?: boolean | string;
   /** Nach so vielen Schreibzugriffen verschwindet das Board (Kabel gezogen). */
   trenntNachSchreiben?: number;
+  /**
+   * Nach so vielen Schreibzugriffen hängt der USB-Zugriff: Jeder weitere serialWrite() kehrt nie zurück
+   * (kein Fehler, keine Antwort, die Zeichen kommen nicht an) — bis anstecken() das Kabel „neu steckt“.
+   * So hängt am echten Gerät ein Transfer, wenn die USB-Verbindung stehen bleibt, ohne dass Chrome „abgezogen“ meldet.
+   */
+  schreibenHaengtNach?: number;
   /** Beim Flashen verschwindet das Board, sobald dieser Anteil (0 bis 1) erreicht ist. */
   trenntWaehrendFlash?: number;
   /** Ob der Browser „disconnect“ vor oder nach dem Scheitern des laufenden Zugriffs meldet. */
@@ -724,6 +730,8 @@ export class FakerCalliope implements DapLinkTeil {
   readonly geraet: USBDevice;
   /** Alles, was die App an die serielle Schnittstelle geschickt hat, in Aufrufen. */
   readonly schreibAufrufe: string[] = [];
+  /** Wann jeder Schreibzugriff ankam (performance.now(), Millisekunden) — für die Pausen zwischen den Zugriffen. */
+  readonly schreibZeiten: number[] = [];
   /** Die Skripte, die die rohe REPL ausgeführt hat. */
   readonly skripte: SkriptLauf[] = [];
   /** Kurze Zeilen darüber, was passiert ist — zum Ausgeben, wenn ein Test scheitert. */
@@ -731,6 +739,8 @@ export class FakerCalliope implements DapLinkTeil {
   /** Alles, was das Board seit dem Start gesendet hat (auch das noch nicht abgeholte). */
   gesendet = "";
   flashAufrufe = 0;
+  /** Wie viele Schreibzugriffe hängen geblieben sind (siehe schreibenHaengtNach). */
+  haengendeAufrufe = 0;
   geraetGeschlossen = false;
   angefragteFilter: USBDeviceFilter[] | null = null;
   /** Der Text, den das Board auf ein Strg-C hin ausgab — zuletzt. */
@@ -755,6 +765,9 @@ export class FakerCalliope implements DapLinkTeil {
   private empfangeneBytes = 0;
   /** Die eingebauten Abzieh-Fehler lösen einmal aus; nach dem Wiederanstecken ist das Kabel in Ordnung. */
   private abzieheFehlerBenutzt = false;
+  /** Hängt der USB-Zugriff gerade? Wie beim Abziehen löst es nur einmal aus; anstecken() behebt es. */
+  private haengtGerade = false;
+  private haengtBenutzt = false;
 
   constructor(optionen: FakeBoardOptionen = {}) {
     this.opt = optionen;
@@ -890,6 +903,17 @@ export class FakerCalliope implements DapLinkTeil {
 
   async serialWrite(daten: string): Promise<void> {
     this.pruefeErreichbar();
+    const haengtNach = this.opt.schreibenHaengtNach;
+    if (haengtNach !== undefined && !this.haengtBenutzt && this.schreibzaehler >= haengtNach) {
+      this.haengtBenutzt = true;
+      this.haengtGerade = true;
+      this.schreibe("USB-Zugriff hängt");
+    }
+    if (this.haengtGerade) {
+      this.haengendeAufrufe++;
+      // Ein Versprechen, das nie erfüllt wird — hält in Node nichts am Leben.
+      return new Promise<void>(() => {});
+    }
     const grenze = this.opt.trenntNachSchreiben;
     if (grenze !== undefined && !this.abzieheFehlerBenutzt && this.schreibzaehler >= grenze) {
       this.abzieheFehlerBenutzt = true;
@@ -898,6 +922,7 @@ export class FakerCalliope implements DapLinkTeil {
     }
     this.schreibzaehler++;
     this.schreibAufrufe.push(daten);
+    this.schreibZeiten.push(performance.now());
     // dapjs packt Befehl, Länge und Zeichen in ein 64-Byte-Paket und scheitert daran,
     // wenn mehr als 62 Zeichen kommen.
     if (daten.length > SERIELL_SCHREIBEN_MAX) {
@@ -1056,6 +1081,7 @@ export class FakerCalliope implements DapLinkTeil {
   /** Steckt das Board wieder an: ein Neustart ohne Verbindung, das Dateisystem bleibt. */
   anstecken(): void {
     this.abgezogenFlag = false;
+    this.haengtGerade = false;
     this.verbundenFlag = false;
     this.serialPolling = false;
     this.fifo = [];
@@ -1274,6 +1300,7 @@ const BEISPIEL_ABSTURZ =
  *   langsam          Abfrage wie am echten Gerät (50 ms) und ein langsames Flashen
  *   platz=BYTES      kleines Dateisystem
  *   abziehen=N       nach N Schreibzugriffen wird das Board abgezogen
+ *   haengt=N         nach N Schreibzugriffen hängt der USB-Zugriff (kein Fehler, keine Antwort)
  *   rahmen=N         höchstens N Bytes je serieller Antwort
  */
 function optionenAusText(text: string): FakeBoardOptionen {
@@ -1298,6 +1325,7 @@ function optionenAusText(text: string): FakeBoardOptionen {
       case "langsam": optionen.abfrageMs = 50; optionen.flashDauerMs = 6000; break;
       case "platz": optionen.platz = zahl; break;
       case "abziehen": optionen.trenntNachSchreiben = zahl; break;
+      case "haengt": optionen.schreibenHaengtNach = zahl; break;
       case "rahmen": optionen.rahmenGroesse = zahl; break;
       default: console.warn(`[fakeboard] unbekanntes Szenario „${teil}“ — ignoriert`);
     }

@@ -169,10 +169,8 @@ async function warteBis(bedingung, ms = 5000, was = 'Bedingung') {
   }
 }
 
-/** Ein Board mit einer CalliopeVerbindung, die alles aufschreibt, was sie meldet. */
-function aufbau(optionen = {}) {
-  const board = new FakerCalliope(optionen);
-  kontext.getStore().boards.push(board);
+/** Eine CalliopeVerbindung, die alles aufschreibt, was sie meldet. */
+function verdrahte(einstellungen) {
   const log = { status: [], fortschritt: [], seriell: '', stuecke: [], fehler: [], seriellNichtVerfuegbar: 0, boardFehler: [] };
   // Dieselbe Verdrahtung wie in useCalliope.ts: alles, was seit dem Start kam, geht durch findeBoardFehler.
   let seitStart = '';
@@ -188,13 +186,20 @@ function aufbau(optionen = {}) {
     },
     onSeriellNichtVerfuegbar: () => log.seriellNichtVerfuegbar++,
     onFehler: (m) => log.fehler.push(m),
-  }, board.verbindungsEinstellungen());
-  return { board, v, log };
+  }, einstellungen);
+  return { v, log };
+}
+
+/** Ein Board mit einer CalliopeVerbindung; `einstellungen` ergänzt oder überschreibt die Verdrahtung zum Board (zum Beispiel kürzere Fristen). */
+function aufbau(optionen = {}, einstellungen = {}) {
+  const board = new FakerCalliope(optionen);
+  kontext.getStore().boards.push(board);
+  return { board, ...verdrahte({ ...board.verbindungsEinstellungen(), ...einstellungen }) };
 }
 
 /** Verbunden und bereit: die serielle Konsole startet nach dem Statuswechsel im Hintergrund. */
-async function verbunden(optionen = {}) {
-  const k = aufbau(optionen);
+async function verbunden(optionen = {}, einstellungen = {}) {
+  const k = aufbau(optionen, einstellungen);
   assert.equal(await k.v.verbinden(), true, 'verbinden() liefert true');
   await warteBis(() => k.board.liest || k.log.seriellNichtVerfuegbar > 0, 3000, 'serielle Konsole');
   return k;
@@ -659,19 +664,22 @@ pruefung('Fremde Firmware: die REPL schweigt, es wird vollständig geflasht, dan
   assert.ok(buch.some((z) => /REPL-Weg nicht möglich, flashe vollständig: Error: Die REPL hat nicht geantwortet/.test(z)), `der Grund steht im Gedächtnis der Verbindung: ${buch.join(' | ')}`);
   assert.ok(buch.some((z) => /Übertragung fertig/.test(z)) && buch.some((z) => /Dauer: \d+ ms/.test(z)));
 
-  // Zweite Übertragung auf derselben Verbindung: die REPL wird nicht erneut versucht, obwohl das Board jetzt antworten würde.
+  // Zweite Übertragung auf derselben Verbindung: Das Board hat jetzt unsere Firmware, also geht es über die REPL —
+  // sonst flasht jeder weitere Klick wieder ganz, und die Meldung „ab jetzt geht es schnell“ wäre falsch.
   const schreibzugriffe = k.board.schreibAufrufe.length;
   const zwei = hexFuer('scd40');
-  assert.equal(await k.v.uebertragen(zwei.hex, zwei.dateien), 'vollstaendig');
-  assert.equal(k.board.schreibAufrufe.length, schreibzugriffe, 'keine REPL-Zeichen mehr');
-  assert.equal(k.board.flashAufrufe, 2);
+  assert.equal(await k.v.uebertragen(zwei.hex, zwei.dateien), 'schnell');
+  assert.ok(k.board.schreibAufrufe.length > schreibzugriffe, 'die REPL wurde wieder benutzt');
+  assert.equal(k.board.flashAufrufe, 1, 'kein zweiter Vollflash');
+  assert.ok(!k.v.uebertragungsprotokoll().some((z) => /schon gescheitert/.test(z)), 'der schnelle Weg wurde nicht übersprungen');
+  assert.deepEqual(dateienAlsHex(k.board), hexDerDateien(zwei.dateien));
 
-  // Neu verbinden vergisst das — und jetzt klappt der schnelle Weg.
+  // Auch nach neuem Verbinden bleibt es der schnelle Weg.
   await k.v.trennen();
   assert.equal(await k.v.verbinden(), true);
   await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
   assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
-  assert.equal(k.board.flashAufrufe, 2, 'kein weiteres Flashen');
+  assert.equal(k.board.flashAufrufe, 1, 'kein weiteres Flashen');
   assert.deepEqual(k.board.dateiNamen(), ['main.py']);
   await ende(k);
 }, { lang: true });
@@ -719,6 +727,23 @@ pruefung('Dateisystem voll: die REPL meldet ENOSPC, die App flasht vollständig 
   assert.equal(k.board.flashAufrufe, 1);
   assert.deepEqual(dateienAlsHex(k.board), hexDerDateien(dateien));
   assert.deepEqual(k.log.fehler, [], 'ein gelungener Rückfall ist kein Fehler');
+  await ende(k);
+});
+
+pruefung('Ein einmaliger Fehler der REPL (Dateisystem voll) sperrt den schnellen Weg nur bis zum gelungenen Vollflash', async () => {
+  const { hex, dateien } = hexFuer('servoboard');
+  const alt = '# alt\n' + 'x = 1\n'.repeat(250);
+  const k = await verbunden({ platz: 20 * 128, dateien: { 'main.py': alt }, laeuft: false });
+  assert.equal(await k.v.uebertragen(hex, dateien), 'vollstaendig', 'erst stößt die REPL an den Platz, dann wird geflasht');
+  assert.equal(k.board.flashAufrufe, 1);
+  // Der Fehler war einmalig (das alte main.py war zu groß); das Flashen hat aufgeräumt. Jetzt geht es wieder über die REPL.
+  const zugriffe = k.board.schreibAufrufe.length;
+  const klein = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(klein.hex, klein.dateien), 'schnell');
+  assert.ok(k.board.schreibAufrufe.length > zugriffe, 'die REPL wurde wieder benutzt');
+  assert.equal(k.board.flashAufrufe, 1, 'kein zweiter Vollflash');
+  assert.ok(!k.v.uebertragungsprotokoll().some((z) => /schon gescheitert/.test(z)), 'nicht übersprungen');
+  assert.deepEqual(k.board.dateiNamen(), ['main.py']);
   await ende(k);
 });
 
@@ -879,6 +904,252 @@ pruefung('Langsame Abfrage wie am echten Gerät (50 ms je Antwort): der schnelle
   await ende(k);
 });
 
+pruefung('Nach Strg-B wartet die App auf die Eingabeaufforderung: bei langsamer Abfrage landet keine REPL-Meldung in der Konsole', async () => {
+  // Das Banner nach Strg-B ist rund 135 Bytes lang und kommt in Rahmen zu 62 Bytes (oder weniger) im Takt der Abfrage.
+  // Eine feste Pause von 60 ms reicht beim echten Takt von 50 ms nicht; der Rest läge sonst in „Ausgabe vom Calliope“.
+  for (const takt of [{ abfrageMs: 50 }, { abfrageMs: 20, rahmenGroesse: 7 }]) {
+    const k = await verbunden({ dateien: { 'main.py': 'while True: pass\n' }, ...takt });
+    const wie = JSON.stringify(takt);
+    assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell', wie);
+    await warte(500); // der Rest, falls er käme
+    const probe = await k.v.pruefeBoard();
+    assert.equal(probe.stand, 'ok', wie);
+    await warte(500);
+    // „MPY: soft reboot“ gehört zum Neustart und bleibt erlaubt.
+    assert.ok(k.log.seriell.includes('MPY: soft reboot'), `${wie}: Neustart gemeldet`);
+    assert.ok(!k.log.seriell.includes('Type "help()"'), `${wie}: Banner in der Konsole: ${JSON.stringify(k.log.seriell)}`);
+    assert.ok(!k.log.seriell.includes('>>>'), `${wie}: Eingabeaufforderung in der Konsole: ${JSON.stringify(k.log.seriell)}`);
+    assert.deepEqual(k.log.fehler, [], wie);
+    await ende(k);
+  }
+}, { lang: true });
+
+pruefung('Die Pausen beim Schreiben bleiben: 120 ms nach dem doppelten Strg-C, 5 ms zwischen den Häppchen eines Skripts', async () => {
+  // Das Fakeboard verliert bei zu schnellem Schreiben nichts: Ob 120 und 5 ms am echten Gerät genügen, zeigt erst der
+  // Hardwaretest (Schritte 1.5 und 1.6). Diese Prüfung hält nur fest, dass die Pausen nicht still verschwinden. Die
+  // Schwellen liegen knapp darunter, weil Zeitgeber ein, zwei Millisekunden früh feuern können.
+  const k = await verbunden();
+  assert.equal(await k.v.uebertragen('', hexFuer('servoboard').dateien), 'schnell');
+  const { schreibAufrufe: aufrufe, schreibZeiten: zeiten } = k.board;
+  assert.deepEqual(aufrufe.slice(0, 2), ['\x03\x03', '\x01']);
+  assert.ok(zeiten[1] - zeiten[0] >= 100, `nach Strg-C nur ${(zeiten[1] - zeiten[0]).toFixed(0)} ms`);
+  // Vom ersten Häppchen des ersten Skripts bis zu seinem Strg-D (inklusive Strg-D) liegt jeweils eine Pause dazwischen.
+  const ersteAusfuehrung = aufrufe.indexOf('\x04');
+  assert.ok(ersteAusfuehrung > 4, 'das erste Skript besteht aus mehreren Häppchen');
+  for (let i = 2; i < ersteAusfuehrung; i++) {
+    assert.ok(zeiten[i + 1] - zeiten[i] >= 3, `zwischen Zugriff ${i} und ${i + 1} nur ${(zeiten[i + 1] - zeiten[i]).toFixed(1)} ms`);
+  }
+  await ende(k);
+});
+
+pruefung('Kommt nach Strg-B keine Eingabeaufforderung, wartet die App höchstens 1,5 Sekunden und überträgt trotzdem', async () => {
+  // Das Board verliert jedes Strg-B und bleibt in der rohen REPL: Die Aufforderung „>>> “ kommt nie.
+  const k = await verbunden({ verliertZeichen: (_, byte) => byte === 0x02 });
+  const t0 = Date.now();
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell', 'kein Rückfall aufs Flashen');
+  const dauer = Date.now() - t0;
+  assert.ok(dauer >= 1400 && dauer < 4000, `wartete ${dauer} ms`);
+  assert.equal(k.board.flashAufrufe, 0);
+  assert.equal(k.board.text('main.py'), PROGRAMME.schlicht);
+  assert.deepEqual(k.log.fehler, []);
+  await ende(k);
+}, { lang: true });
+
+// ---------- Hängender USB-Zugriff und beendete Sitzungen ----------
+pruefung('Hängt ein USB-Zugriff, endet die Übertragung nach der Frist mit einer Meldung — ohne Rückfall aufs Flashen, die Sperre ist frei, nach neuem Verbinden geht es wieder', async () => {
+  const k = await verbunden({ schreibenHaengtNach: 10 }, { schreibfristMs: 200 });
+  const { hex, dateien } = hexFuer('alle');
+  const t0 = Date.now();
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  const dauer = Date.now() - t0;
+  assert.ok(dauer >= 150 && dauer < 5000, `nach ${dauer} ms`);
+  assert.equal(k.board.haengendeAufrufe, 1, 'genau ein hängender Zugriff: kein Aufräumen, kein Flashen auf der toten Leitung');
+  assert.equal(k.board.flashAufrufe, 0, 'bei hängendem USB wird nicht geflasht');
+  assert.equal(k.log.fehler.length, 1);
+  assert.match(k.log.fehler[0], /nicht geantwortet/);
+  assert.equal(k.log.status.at(-1), 'verbunden');
+  assert.ok(k.v.uebertragungsprotokoll().some((z) => /Zeitüberschreitung bei: Schreiben/.test(z)), 'der Grund steht im Protokoll');
+
+  // Die Sperre ist frei: Der nächste Klick wird versucht (und hängt wieder), statt stumm abgewiesen zu werden.
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  assert.equal(k.board.haengendeAufrufe, 2, 'der zweite Klick wurde wirklich versucht');
+  assert.equal(k.log.fehler.length, 2);
+
+  // Wie es die Meldung verlangt: abziehen, anstecken, neu verbinden.
+  await k.v.trennen();
+  k.board.anstecken();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
+  assert.equal(await k.v.uebertragen(hex, dateien), 'schnell');
+  gleicheBytes(k.board.bytes('main.py'), kodiere(dateien['main.py']), 'main.py');
+  assert.equal(k.board.flashAufrufe, 0);
+  await ende(k);
+});
+
+pruefung('Hängt ein USB-Zugriff während der Probe, endet sie nach der Frist ohne Antwort und gibt die Sperre frei', async () => {
+  const k = await verbunden({ schreibenHaengtNach: 5 }, { schreibfristMs: 200 });
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'keine-antwort');
+  assert.equal(k.board.haengendeAufrufe, 1, 'danach wird nichts mehr geschrieben');
+  assert.ok(k.v.uebertragungsprotokoll().some((z) => /Probe abgebrochen:.*Zeitüberschreitung/.test(z)));
+  // Frei: eine zweite Probe wird versucht, statt „beschäftigt“ zu melden.
+  assert.equal((await k.v.pruefeBoard()).stand, 'keine-antwort');
+  assert.equal(k.board.haengendeAufrufe, 2);
+  await ende(k);
+});
+
+pruefung('Hängt das Trennen, kehrt trennen() nach der Frist zurück: Status „getrennt“, keine Verbindung mehr', async () => {
+  const board = new FakerCalliope();
+  kontext.getStore().boards.push(board);
+  const grundlage = board.verbindungsEinstellungen();
+  const k = verdrahte({
+    ...grundlage,
+    trennfristMs: 200,
+    erzeugeLink: (geraet) => {
+      const link = grundlage.erzeugeLink(geraet);
+      link.disconnect = () => new Promise(() => {}); // DAPLink.disconnect() antwortet nie
+      return link;
+    },
+  });
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => board.liest, 2000, 'serielle Konsole');
+  const t0 = Date.now();
+  await k.v.trennen();
+  assert.ok(Date.now() - t0 < 5000, 'trennen() kehrt zurück');
+  assert.equal(k.log.status.at(-1), 'getrennt');
+  assert.equal(k.v.istVerbunden, false);
+  assert.deepEqual(k.log.fehler, []);
+});
+
+pruefung('Eine abgebrochene Übertragung überlebt das Neuverbinden nicht: kein Flash des alten Programms auf das neue Board, der nächste Klick wird nicht abgewiesen', async () => {
+  for (const art of ['abziehen', 'trennen']) {
+    // Das erste Board verliert jedes Strg-D: Die Übertragung wartet auf eine Antwort, die nie kommt (Frist 8 s).
+    const eins = new FakerCalliope({ verliertZeichen: (_, byte) => byte === 0x04 });
+    const zwei = new FakerCalliope();
+    kontext.getStore().boards.push(eins, zwei);
+    const e1 = eins.verbindungsEinstellungen();
+    const e2 = zwei.verbindungsEinstellungen();
+    let gewaehlt = 0;
+    const k = verdrahte({
+      fordereGeraet: (optionen) => (gewaehlt++ === 0 ? e1 : e2).fordereGeraet(optionen),
+      erzeugeLink: (geraet) => (geraet === eins.geraet ? e1 : e2).erzeugeLink(geraet),
+      beobachteAbziehen: (beobachter) => {
+        const ab1 = e1.beobachteAbziehen(beobachter);
+        const ab2 = e2.beobachteAbziehen(beobachter);
+        return () => {
+          ab1();
+          ab2();
+        };
+      },
+    });
+    assert.equal(await k.v.verbinden(), true, art);
+    await warteBis(() => eins.liest, 2000, 'serielle Konsole des ersten Boards');
+    const altes = hexFuer('servoboard');
+    const lauf = k.v.uebertragen(altes.hex, altes.dateien);
+    await warteBis(() => eins.schreibAufrufe.includes('\x04'), 3000, 'das erste Strg-D ist abgeschickt');
+    let altBeendet = false;
+    lauf.then(() => { altBeendet = true; });
+    if (art === 'abziehen') eins.abziehen();
+    else await k.v.trennen();
+    assert.equal(k.v.istVerbunden, false, art);
+    // Der alte Lauf wartet nicht, bis seine Frist (8 s) abläuft, sondern endet sofort.
+    await warteBis(() => altBeendet, 1000, `${art}: der alte Lauf endet`);
+
+    // Das Kind verbindet nach einer Sekunde neu (hier sofort: die Frist des alten Laufs läuft noch).
+    assert.equal(await k.v.verbinden(), true, art);
+    await warteBis(() => zwei.liest, 2000, 'serielle Konsole des zweiten Boards');
+    const neues = hexFuer('schlicht');
+    const t0 = Date.now();
+    assert.equal(await k.v.uebertragen(neues.hex, neues.dateien), 'schnell', `${art}: der Klick wird nicht stumm abgewiesen`);
+    assert.ok(Date.now() - t0 < 4000, `${art}: ohne Umweg`);
+    assert.equal(await lauf, false, `${art}: der alte Lauf endet ohne Ergebnis`);
+
+    assert.equal(zwei.flashAufrufe, 0, `${art}: das alte Programm wird nicht auf das neue Board geflasht`);
+    assert.deepEqual(dateienAlsHex(zwei), hexDerDateien(neues.dateien), `${art}: auf dem neuen Board liegt Programm B`);
+    // Der alte Lauf hat den Merker der neuen Sitzung nicht gesetzt: der nächste Klick geht ebenfalls schnell.
+    const dritte = hexFuer('scd40');
+    assert.equal(await k.v.uebertragen(dritte.hex, dritte.dateien), 'schnell', `${art}: nächste Übertragung`);
+    assert.equal(zwei.flashAufrufe, 0, art);
+    assert.ok(!k.v.uebertragungsprotokoll().some((z) => /schon gescheitert/.test(z)), `${art}: nichts übersprungen`);
+    assert.equal(k.log.status.at(-1), 'verbunden', art);
+    // Wer abgezogen hat, bekommt genau diese eine Meldung; der alte Lauf meldet nichts dazu, wer selbst trennt, gar nichts.
+    assert.equal(k.log.fehler.length, art === 'abziehen' ? 1 : 0, `${art}: ${k.log.fehler}`);
+    await ende(k);
+  }
+}, { lang: true });
+
+pruefung('Ein Lauf, der in einem hängenden USB-Zugriff steckt, meldet nach dem Neuverbinden nichts und stört die neue Übertragung nicht', async () => {
+  // Das erste Board hängt mitten im Skript; das Kind zieht ab und verbindet neu, während die Frist des alten Zugriffs noch läuft.
+  const eins = new FakerCalliope({ schreibenHaengtNach: 6 });
+  const zwei = new FakerCalliope({ abfrageMs: 50 });
+  kontext.getStore().boards.push(eins, zwei);
+  const e1 = eins.verbindungsEinstellungen();
+  const e2 = zwei.verbindungsEinstellungen();
+  let gewaehlt = 0;
+  const k = verdrahte({
+    fordereGeraet: (optionen) => (gewaehlt++ === 0 ? e1 : e2).fordereGeraet(optionen),
+    erzeugeLink: (geraet) => (geraet === eins.geraet ? e1 : e2).erzeugeLink(geraet),
+    beobachteAbziehen: (beobachter) => {
+      const ab1 = e1.beobachteAbziehen(beobachter);
+      const ab2 = e2.beobachteAbziehen(beobachter);
+      return () => {
+        ab1();
+        ab2();
+      };
+    },
+    schreibfristMs: 700,
+  });
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => eins.liest, 2000, 'serielle Konsole des ersten Boards');
+  const altes = hexFuer('servoboard');
+  let altBeendet = false;
+  const lauf = k.v.uebertragen(altes.hex, altes.dateien).then((weg) => {
+    altBeendet = true;
+    return weg;
+  });
+  await warteBis(() => eins.haengendeAufrufe === 1, 3000, 'der erste Zugriff hängt');
+  eins.abziehen();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => zwei.liest, 2000, 'serielle Konsole des zweiten Boards');
+
+  // Die neue Übertragung läuft noch (4 Dateien bei 50 ms Abfrage), wenn die Frist des alten Zugriffs abläuft.
+  const neues = hexFuer('alle');
+  let neuBeendet = false;
+  const neu = k.v.uebertragen(neues.hex, neues.dateien).then((weg) => {
+    neuBeendet = true;
+    return weg;
+  });
+  await warteBis(() => altBeendet, 3000, 'die Frist des alten Zugriffs läuft ab');
+  assert.equal(await lauf, false);
+  assert.ok(!neuBeendet, 'Voraussetzung: die neue Übertragung läuft noch');
+  // Die Sperre gehört der neuen Übertragung; der Abschluss des alten Laufs hat sie nicht gelöst.
+  assert.equal(await k.v.uebertragen(neues.hex, neues.dateien), false, 'eine zweite Übertragung wird abgewiesen');
+  assert.equal(await neu, 'schnell');
+  gleicheBytes(zwei.bytes('main.py'), kodiere(neues.dateien['main.py']), 'main.py');
+  assert.equal(zwei.flashAufrufe, 0);
+  // Der alte Lauf meldet nichts mehr (kein „hat nicht geantwortet“ auf der neuen Verbindung); es bleibt die Meldung vom Abziehen.
+  assert.equal(k.log.fehler.length, 1, k.log.fehler.join(' | '));
+  assert.match(k.log.fehler[0], /wurde abgezogen/);
+  assert.equal(k.log.status.at(-1), 'verbunden');
+  await ende(k);
+}, { lang: true });
+
+pruefung('Ein beendeter Lauf schreibt nichts mehr — auch dann nicht, wenn dasselbe Board inzwischen neu verbunden ist', async () => {
+  const k = await verbunden();
+  const { hex, dateien } = hexFuer('schlicht');
+  const lauf = k.v.uebertragen(hex, dateien);
+  // Der Lauf steckt in seiner Pause nach dem doppelten Strg-C, als das Kind trennt und sofort neu verbindet.
+  await warteBis(() => k.board.schreibAufrufe.length === 1, 3000, 'Strg-C geschickt');
+  await k.v.trennen();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
+  assert.equal(await lauf, false);
+  await warte(100);
+  assert.deepEqual(k.board.schreibAufrufe, ['\x03\x03'], 'nach dem Neuverbinden kam nichts mehr vom alten Lauf');
+  assert.equal(k.board.zustand, 'repl');
+  await ende(k);
+});
+
 // ---------- Bekannte Fehler ----------
 pruefung('Zwei Übertragungen kurz hintereinander (Doppelklick) verfälschen nichts: kein Rückfall aufs Flashen, am Ende liegt ein vollständiges Programm auf dem Board', async () => {
   const k = await verbunden({ dateien: { 'main.py': '# alt\n' } });
@@ -938,12 +1209,14 @@ pruefung('Kette für alle Programme der Lernreihe: Blöcke → Python → .hex �
 }, { lang: true });
 
 // ---------- Für den Browser ----------
-pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adresse, kein Board ohne den Schalter', () => {
+pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adresse, kein Board ohne den Schalter', async () => {
   assert.equal(fakeboardAusAdresse('?projekt=1'), null);
   assert.equal(fakeboardAusAdresse(''), null);
   const gewarnt = [];
   const alt = console.warn;
+  const altDebug = console.debug; // das Fakeboard aus der Adresse protokolliert in die Konsole
   console.warn = (...t) => gewarnt.push(t.join(' '));
+  console.debug = () => {};
   try {
     const board = fakeboardAusAdresse('?fakeboard=stumm,platz=2048,abziehen=3,unsinn');
     assert.ok(board instanceof FakerCalliope);
@@ -953,8 +1226,16 @@ pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adr
     assert.equal(gewarnt.length, 1);
     assert.match(gewarnt[0], /unbekanntes Szenario „unsinn“/);
     assert.equal(typeof fakeboardAusAdresse('?fakeboard').verbindungsEinstellungen().erzeugeLink, 'function');
+    // haengt=N: Nach N Schreibzugriffen kehrt keiner mehr zurück.
+    const haengt = fakeboardAusAdresse('?fakeboard=haengt=1');
+    await haengt.connect();
+    await haengt.serialWrite('a');
+    const zweiter = await Promise.race([haengt.serialWrite('b').then(() => 'fertig'), warte(40).then(() => 'haengt')]);
+    assert.equal(zweiter, 'haengt');
+    assert.equal(haengt.haengendeAufrufe, 1);
   } finally {
     console.warn = alt;
+    console.debug = altDebug;
     delete globalThis.fakeboard;
   }
 });

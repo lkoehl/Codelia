@@ -195,8 +195,9 @@ Daran hingen nacheinander alle drei beobachteten Symptome:
 
 Die Schleife wird jetzt ohne `await` angestoßen; bricht sie ab, meldet ein
 `catch` das nachträglich. Zwei Ergänzungen dazu: zwischen den Sendehäppchen an
-die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein einmal
-gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht.
+die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein
+gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht — bis ein
+Vollflash gelungen ist, denn danach läuft sicher unsere Firmware auf dem Board.
 
 ✅ **REPL-Übertragungsweg am Gerät bestätigt (11.09.2026).** Der schnelle Weg
 schreibt `main.py` erfolgreich über die REPL und ist damit für weitere

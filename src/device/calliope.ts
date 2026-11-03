@@ -31,6 +31,20 @@ const USB_FILTER: USBDeviceFilter = { vendorId: 0x0d28, productId: 0x0204 };
 const BAUDRATE = 115200;
 
 /**
+ * Frist für jeden Schreibzugriff auf das Board. Ein Zugriff dauert Millisekunden; hängt er, steht die
+ * USB-Verbindung — dann hilft nur Abziehen. Ohne Frist bliebe „Überträgt …“ bis zum Neuladen stehen.
+ */
+const SCHREIBFRIST_MS = 5000;
+/** Frist für das Trennen: dapjs' disconnect() wartet sonst bei einem hängenden Gerät ewig. */
+const TRENNFRIST_MS = 3000;
+/** So lange wartet die App nach Strg-B auf die Eingabeaufforderung, bevor sie ohne weitermacht. */
+const EINGABEAUFFORDERUNG_FRIST_MS = 1500;
+/** Die Eingabeaufforderung der normalen REPL — das letzte, was MicroPython nach Strg-B schreibt. */
+const EINGABEAUFFORDERUNG = ">>> ";
+/** Meldung, mit der ein Lauf endet, dessen Verbindung inzwischen beendet oder durch eine neue ersetzt wurde. */
+const VERBINDUNG_GETRENNT = "Die Verbindung wurde getrennt";
+
+/**
  * dapjs setzt auf seine USB-Lesezugriffe kein Zeitlimit. Antwortet das Board
  * auf einen Befehl nicht — etwa weil diese DAPLink-Fassung ihn nicht kennt —,
  * wartet der Aufruf unbegrenzt: kein Fehler, kein Abbruch, die Oberfläche
@@ -44,7 +58,7 @@ function mitZeitlimit<T>(
 ): Promise<T> {
   return new Promise<T>((erfuellen, ablehnen) => {
     const uhr = setTimeout(
-      () => ablehnen(new Error(`Zeitüberschreitung bei: ${schritt}`)),
+      () => ablehnen(new Zeitueberschreitung(schritt)),
       ms,
     );
     aufgabe.then(
@@ -58,6 +72,16 @@ function mitZeitlimit<T>(
       },
     );
   });
+}
+
+/**
+ * Ein Zugriff auf das Board ist nicht zurückgekehrt. Anders als eine REPL, die nur schweigt, heißt das:
+ * Die USB-Verbindung selbst hängt. Ein Rückfall aufs Flashen hätte dann nichts verändert, nur noch länger gewartet.
+ */
+class Zeitueberschreitung extends Error {
+  constructor(schritt: string) {
+    super(`Zeitüberschreitung bei: ${schritt}`);
+  }
 }
 
 function warte(ms: number): Promise<void> {
@@ -104,6 +128,16 @@ function beschreibeSchnittstellen(geraet: USBDevice, protokoll: (...teile: unkno
   }
 }
 
+/**
+ * Eine Übertragung oder Probe: das Board, mit dem sie begann, und die Sitzung, in der das war. Endet die Sitzung
+ * (Abziehen, Trennen, neues Verbinden), gilt der Lauf nicht mehr und rührt nichts mehr an — weder das Board
+ * noch die Felder der Verbindung (siehe CalliopeVerbindung.sitzung).
+ */
+interface Lauf {
+  link: DapLinkTeil;
+  sitzung: number;
+}
+
 /** Welcher Weg für die Übertragung genutzt wurde — false heißt: gescheitert. */
 export type Uebertragungsweg = "schnell" | "vollstaendig" | false;
 
@@ -146,6 +180,10 @@ export interface CalliopeEinstellungen {
    * gibt eine Funktion zurück, die ihn wieder abmeldet.
    */
   beobachteAbziehen?: (beobachter: (geraet: USBDevice) => void) => () => void;
+  /** Frist je Schreibzugriff auf das Board in Millisekunden (Vorgabe 5000); die Prüfungen kürzen sie. */
+  schreibfristMs?: number;
+  /** Frist für das Trennen in Millisekunden (Vorgabe 3000). */
+  trennfristMs?: number;
 }
 
 export class CalliopeVerbindung {
@@ -158,13 +196,20 @@ export class CalliopeVerbindung {
    */
   private replPuffer: string | null = null;
   /**
-   * Hat der schnelle Weg einmal nicht funktioniert, wird er für diese
-   * Verbindung nicht erneut versucht — sonst kostet jede Übertragung erst
-   * wieder die Wartezeit auf eine REPL, die nicht antwortet.
+   * Hat der schnelle Weg nicht funktioniert (die REPL schweigt, das Board meldet einen Fehler), wird er nicht
+   * erneut versucht — sonst kostet jede Übertragung erst wieder die Wartezeit auf eine REPL, die nicht antwortet.
+   * Das gilt bis zum nächsten gelungenen Vollflash: Danach läuft sicher unsere Firmware, und der schnelle Weg
+   * darf wieder zeigen, was er kann. Neues Verbinden löscht den Merker ebenfalls.
    */
   private replUnbrauchbar = false;
   /** Läuft gerade eine Übertragung (oder die Probe)? Dann wird jede weitere abgewiesen. */
   private uebertragungLaeuft = false;
+  /**
+   * Zählt die Sitzungen: Sie steigt bei jedem Verbinden, Abziehen und Trennen. Eine Übertragung oder Probe merkt
+   * sich ihre Nummer. Ohne das lebt ein Lauf, dessen Kabel gezogen wurde, bis zu acht Sekunden weiter — und
+   * setzte nach dem Neuverbinden den Merker der NEUEN Verbindung oder flashte das alte Programm auf das neue Board.
+   */
+  private sitzung = 0;
   /** Die letzten Zeilen von Verbinden, Übertragen und Probe — für den Bericht im Gerätecheck. */
   private readonly zeilen = new Protokoll();
   /** Was die letzte gelungene Übertragung auf das Board gelegt hat (Dateiname → Bytes); die Probe vergleicht damit. */
@@ -195,6 +240,26 @@ export class CalliopeVerbindung {
     return this.zeilen.zeilen();
   }
 
+  /** Läuft dieser Lauf noch in der Sitzung, in der er begann? */
+  private gilt(lauf: Lauf): boolean {
+    return this.sitzung === lauf.sitzung;
+  }
+
+  /**
+   * Beendet die Sitzung: Läufe der alten Sitzung hören auf (gilt() wird falsch), die Sperre gehört niemandem mehr —
+   * sonst würde der Klick nach dem Neuverbinden stumm abgewiesen — und der Mitschnitt endet.
+   */
+  private beendeSitzung(): void {
+    this.sitzung++;
+    this.uebertragungLaeuft = false;
+    this.replPuffer = null;
+  }
+
+  /** Beginnt einen frischen Mitschnitt (oder beendet ihn mit null) — aber nur, solange der Lauf noch gilt. */
+  private setzePuffer(lauf: Lauf, wert: string | null): void {
+    if (this.gilt(lauf)) this.replPuffer = wert;
+  }
+
   /** WebUSB gilt auch als vorhanden, wenn jemand den Auswahldialog ersetzt hat. */
   private usbVorhanden(): boolean {
     return this.einstellungen.fordereGeraet !== undefined || webUsbUnterstuetzt();
@@ -216,6 +281,7 @@ export class CalliopeVerbindung {
     this.link = null;
     this.geraet = null;
     this.seriellLaeuft = false;
+    this.beendeSitzung();
     this.callbacks.onStatus("getrennt");
     this.callbacks.onFehler(
       "Der Calliope mini wurde abgezogen. Steck ihn wieder an und verbinde neu.",
@@ -280,6 +346,7 @@ export class CalliopeVerbindung {
       return false;
     }
 
+    this.beendeSitzung();
     this.link = link;
     this.replUnbrauchbar = false;
     // Neue Sitzung: Was auf dem Board liegt, weiß niemand, bis wieder übertragen wurde.
@@ -358,17 +425,19 @@ export class CalliopeVerbindung {
    */
   async uebertragen(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     // Zwei Übertragungen zugleich teilen sich Mitschnitt und rohe REPL und stören sich: Die zweite wartet nicht, sie entfällt.
-    if (!this.link || this.uebertragungLaeuft) return false;
+    const link = this.link;
+    if (!link || this.uebertragungLaeuft) return false;
+    const lauf: Lauf = { link, sitzung: this.sitzung };
     this.uebertragungLaeuft = true;
     try {
-      return await this.uebertragenOhneSperre(hex, dateien);
+      return await this.uebertragenOhneSperre(lauf, hex, dateien);
     } finally {
-      this.uebertragungLaeuft = false;
+      // Nur die eigene Sperre lösen: Gehört sie inzwischen einer neuen Sitzung, bleibt sie dort.
+      if (this.gilt(lauf)) this.uebertragungLaeuft = false;
     }
   }
 
-  private async uebertragenOhneSperre(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
-    if (!this.link) return false;
+  private async uebertragenOhneSperre(lauf: Lauf, hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
     // Bis zum Ende ist unklar, was auf dem Board liegt; nur eine gelungene Übertragung setzt es wieder.
@@ -383,7 +452,9 @@ export class CalliopeVerbindung {
 
     if (this.seriellLaeuft && !this.replUnbrauchbar) {
       try {
-        await this.ueberRepl(dateien);
+        await this.ueberRepl(lauf, dateien);
+        // Das Kabel kann gerade nach dem letzten Zugriff gezogen worden sein.
+        if (!this.gilt(lauf)) return false;
         this.log("über die REPL übertragen");
         this.log("Dauer:", Date.now() - start, "ms");
         this.letzteDateien = groessen;
@@ -391,6 +462,18 @@ export class CalliopeVerbindung {
         this.callbacks.onStatus("verbunden");
         return "schnell";
       } catch (fehler) {
+        // Abgezogen oder getrennt: Es gibt nichts mehr zu flashen, und was jetzt noch gesetzt würde, träfe die neue Sitzung.
+        if (!this.gilt(lauf)) {
+          this.log("Übertragung abgebrochen:", fehler);
+          return false;
+        }
+        if (fehler instanceof Zeitueberschreitung) {
+          // Die USB-Verbindung hängt. Flashen ginge über dieselbe Leitung und hinge ebenso; also melden und freigeben.
+          this.log("USB-Zugriff hängt, kein Rückfall aufs Flashen:", fehler);
+          this.callbacks.onStatus("verbunden");
+          this.callbacks.onFehler(uebersetzeFehler(fehler));
+          return false;
+        }
         this.replUnbrauchbar = true;
         this.log("REPL-Weg nicht möglich, flashe vollständig:", fehler);
       }
@@ -398,35 +481,37 @@ export class CalliopeVerbindung {
       this.log("schneller Weg übersprungen:", this.seriellLaeuft ? "in dieser Verbindung schon gescheitert" : "keine serielle Konsole");
     }
 
-    const gelungen = await this.vollFlashen(hex);
-    if (gelungen) {
-      this.letzteDateien = groessen;
-      this.log("Dauer:", Date.now() - start, "ms");
-    }
-    return gelungen ? "vollstaendig" : false;
+    const gelungen = await this.vollFlashen(lauf, hex);
+    if (!gelungen || !this.gilt(lauf)) return false;
+    this.letzteDateien = groessen;
+    this.callbacks.onStatus("verbunden");
+    // Jetzt läuft sicher unsere Firmware: Was den schnellen Weg gesperrt hat (fremde Firmware, ein einmaliger Fehler
+    // wie ein volles Dateisystem), ist beseitigt. Schweigt die REPL trotzdem, kostet jeder weitere Versuch die
+    // 2,5 Sekunden Wartezeit mehr — der Merker wird dann wieder gesetzt, und der Vollflash löscht ihn erneut.
+    this.replUnbrauchbar = false;
+    this.log("Dauer:", Date.now() - start, "ms");
+    return "vollstaendig";
   }
 
   /**
    * Legt main.py über die rohe REPL auf dem Board ab und startet es neu.
    * Wirft, wenn das Board nicht wie erwartet antwortet — der Aufrufer flasht dann.
    */
-  private async ueberRepl(dateien: Record<string, string>): Promise<void> {
-    const link = this.link;
-    if (!link) throw new Error("Nicht verbunden");
-
+  private async ueberRepl(lauf: Lauf, dateien: Record<string, string>): Promise<void> {
     let gelungen = false;
-    this.replPuffer = "";
+    let usbHaengt = false;
+    this.setzePuffer(lauf, "");
     try {
       // Laufendes Programm anhalten. Zweimal, weil das erste Strg-C oft nur
       // aus einem sleep() aufweckt.
-      await link.serialWrite(UNTERBRECHEN + UNTERBRECHEN);
+      await this.sende(lauf, UNTERBRECHEN + UNTERBRECHEN);
       await warte(120);
 
       // In die rohe REPL. Dort gibt es kein Echo und keine automatische
       // Einrückung — nur so kommt mehrzeiliger Code unverändert an.
-      this.replPuffer = "";
-      await link.serialWrite(ROH_EIN);
-      await this.warteAufAntwort("raw REPL", 2500);
+      this.setzePuffer(lauf, "");
+      await this.sende(lauf, ROH_EIN);
+      await this.warteAufAntwort(lauf, "raw REPL", 2500);
 
       // Jede Datei bekommt ihren eigenen Durchlauf: Ein einzelnes großes Skript
       // müsste das Board im knappen RAM auf einmal übersetzen. Treiber kommen vor
@@ -441,26 +526,29 @@ export class CalliopeVerbindung {
         ...reihenfolge.map(([name, inhalt]) => dateiSchreibProgramm(name, inhalt)),
       ];
       for (const programm of durchlaeufe) {
-        const { fehler } = await this.fuehreAus(link, programm, 8000);
+        const { fehler } = await this.fuehreAus(lauf, programm, 8000);
         if (fehler) {
           throw new Error(`Board meldet: ${fehler.split("\n").pop()}`);
         }
       }
 
       // Zurück in die normale REPL, dann Neustart — dabei läuft main.py an.
-      await link.serialWrite(ROH_AUS);
-      await warte(60);
-      this.replPuffer = null;
-      await link.serialWrite(AUSFUEHREN);
+      await this.zurueckInDieNormaleRepl(lauf);
+      this.setzePuffer(lauf, null);
+      await this.sende(lauf, AUSFUEHREN);
       gelungen = true;
+    } catch (fehler) {
+      usbHaengt = fehler instanceof Zeitueberschreitung;
+      throw fehler;
     } finally {
-      this.replPuffer = null;
-      if (!gelungen) {
+      this.setzePuffer(lauf, null);
+      // Bei hängendem USB bliebe auch das Aufräumen hängen und kostete nur eine weitere Frist.
+      if (!gelungen && !usbHaengt) {
         // Auf halbem Weg steckengeblieben: das Board säße sonst weiter in der
         // rohen REPL. Zurückholen, damit der Rückfall aufs Flashen und ein
         // späterer Versuch auf einem sauberen Zustand aufsetzen.
         try {
-          await link.serialWrite(ROH_AUS);
+          await this.sende(lauf, ROH_AUS);
         } catch {
           /* Verbindung ist ohnehin hin. */
         }
@@ -469,24 +557,50 @@ export class CalliopeVerbindung {
   }
 
   /**
+   * Schreibt an die serielle Schnittstelle des Boards — mit Frist. dapjs kehrt bei einer hängenden
+   * USB-Verbindung nie zurück; ohne Frist bliebe die Übertragung (und mit ihr die Sperre) bis zum Neuladen stehen.
+   * Ein Lauf, dessen Sitzung vorbei ist, schreibt nichts mehr: Das Board könnte inzwischen ein anderes sein.
+   */
+  private async sende(lauf: Lauf, text: string): Promise<void> {
+    if (!this.gilt(lauf)) throw new Error(VERBINDUNG_GETRENNT);
+    await mitZeitlimit(
+      lauf.link.serialWrite(text),
+      this.einstellungen.schreibfristMs ?? SCHREIBFRIST_MS,
+      "Schreiben an das Board",
+    );
+  }
+
+  /**
+   * Strg-B: zurück in die normale REPL. Deren Meldung (Banner und „>>> “, rund 130 Bytes in zwei bis drei Rahmen)
+   * gehört nicht in „Ausgabe vom Calliope“; der Mitschnitt läuft deshalb, bis die Eingabeaufforderung da ist. Eine
+   * feste Pause genügt nicht: Die App fragt das Board nur alle 50 Millisekunden ab, und jeder Rahmen fasst höchstens 62 Bytes.
+   * Bleibt die Aufforderung aus, geht es nach 1,5 Sekunden trotzdem weiter — dann mit einem Rest in der Konsole.
+   */
+  private async zurueckInDieNormaleRepl(lauf: Lauf): Promise<void> {
+    await this.sende(lauf, ROH_AUS);
+    const antwort = await this.liesBis(lauf, EINGABEAUFFORDERUNG, EINGABEAUFFORDERUNG_FRIST_MS);
+    if (antwort === null) this.log("nach Strg-B keine Eingabeaufforderung, mache trotzdem weiter");
+  }
+
+  /**
    * Schickt ein Skript an die rohe REPL und wartet auf ihre Antwort: was es ausgab und was es als
    * Fehler meldete (leer heißt gelungen). Wirft, wenn die REPL nicht innerhalb der Frist antwortet.
    */
-  private async fuehreAus(link: DapLinkTeil, programm: string, fristMs: number): Promise<{ ausgabe: string; fehler: string }> {
-    this.replPuffer = "";
+  private async fuehreAus(lauf: Lauf, programm: string, fristMs: number): Promise<{ ausgabe: string; fehler: string }> {
+    this.setzePuffer(lauf, "");
     for (const haeppchen of inHaeppchen(programm)) {
-      await link.serialWrite(haeppchen);
+      await this.sende(lauf, haeppchen);
       // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
       // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
       // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
       // Programm fiele erst auf dem Board auf.
       await warte(5);
     }
-    await link.serialWrite(AUSFUEHREN);
+    await this.sende(lauf, AUSFUEHREN);
 
     // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
     // beiden \x04 steht, ist die Fehlerausgabe.
-    return zerlegeAntwort(await this.warteAufAntwort("\x04>", fristMs));
+    return zerlegeAntwort(await this.warteAufAntwort(lauf, "\x04>", fristMs));
   }
 
   /**
@@ -505,79 +619,99 @@ export class CalliopeVerbindung {
       return { stand: "keine-antwort", messungen: [], erwartet };
     }
 
+    const lauf: Lauf = { link, sitzung: this.sitzung };
     this.uebertragungLaeuft = true;
     const messungen: Messung[] = [];
     let gelungen = false;
+    let usbHaengt = false;
     this.log("Probe beginnt");
     this.replPuffer = "";
     try {
-      await link.serialWrite(UNTERBRECHEN + UNTERBRECHEN);
+      await this.sende(lauf, UNTERBRECHEN + UNTERBRECHEN);
       await warte(120);
-      this.replPuffer = "";
-      await link.serialWrite(ROH_EIN);
-      await this.warteAufAntwort("raw REPL", 2500);
+      this.setzePuffer(lauf, "");
+      await this.sende(lauf, ROH_EIN);
+      await this.warteAufAntwort(lauf, "raw REPL", 2500);
       for (const { id, skript } of MESSUNGEN) {
-        const { ausgabe, fehler } = await this.fuehreAus(link, skript, 5000);
+        const { ausgabe, fehler } = await this.fuehreAus(lauf, skript, 5000);
         const messung = leseMessung(id, ausgabe, fehler);
         messungen.push(messung);
         this.log("Probe", id, messung.ok ? "→" : "Fehler:", messung.wert);
       }
       gelungen = true;
     } catch (fehler) {
+      usbHaengt = fehler instanceof Zeitueberschreitung;
       this.log("Probe abgebrochen:", fehler);
     } finally {
       try {
         // Wie nach einer Übertragung: zurück in die normale REPL, bei Erfolg Neustart (main.py läuft an).
-        await link.serialWrite(ROH_AUS);
-        if (gelungen) {
-          await warte(60);
-          this.replPuffer = null;
-          await link.serialWrite(AUSFUEHREN);
+        // Bei hängendem USB wäre jeder weitere Zugriff nur eine weitere Frist.
+        if (!usbHaengt) {
+          if (gelungen) {
+            await this.zurueckInDieNormaleRepl(lauf);
+            this.setzePuffer(lauf, null);
+            await this.sende(lauf, AUSFUEHREN);
+          } else {
+            await this.sende(lauf, ROH_AUS);
+          }
         }
       } catch {
         /* Verbindung ist ohnehin hin. */
       }
-      this.replPuffer = null;
-      this.uebertragungLaeuft = false;
+      this.setzePuffer(lauf, null);
+      if (this.gilt(lauf)) this.uebertragungLaeuft = false;
     }
     this.log("Probe", gelungen ? "fertig" : "ohne Antwort");
     return { stand: gelungen ? "ok" : "keine-antwort", messungen, erwartet };
   }
 
-  /** Wartet, bis der Mitschnitt das Muster enthält, und gibt ihn zurück. */
-  private async warteAufAntwort(muster: string, ms: number): Promise<string> {
+  /**
+   * Wartet, bis der Mitschnitt das Muster enthält, und gibt ihn zurück; null, wenn die Frist abläuft.
+   * Wirft, sobald die Sitzung des Laufs endet: Es kommt nichts mehr, und der Lauf soll sofort aufhören.
+   */
+  private async liesBis(lauf: Lauf, muster: string, ms: number): Promise<string | null> {
     const ende = Date.now() + ms;
-    while (Date.now() < ende) {
+    for (;;) {
+      if (!this.gilt(lauf)) throw new Error(VERBINDUNG_GETRENNT);
       const puffer = this.replPuffer ?? "";
       if (puffer.includes(muster)) return puffer;
+      if (Date.now() >= ende) return null;
       await warte(40);
     }
-    throw new Error(`Die REPL hat nicht geantwortet (erwartet: ${muster})`);
   }
 
-  private async vollFlashen(hex: string): Promise<boolean> {
-    if (!this.link) return false;
-    if (this.seriellLaeuft) this.link.stopSerialRead();
+  /** Wie liesBis, wirft aber, wenn die Antwort ausbleibt. */
+  private async warteAufAntwort(lauf: Lauf, muster: string, ms: number): Promise<string> {
+    const antwort = await this.liesBis(lauf, muster, ms);
+    if (antwort === null) throw new Error(`Die REPL hat nicht geantwortet (erwartet: ${muster})`);
+    return antwort;
+  }
+
+  private async vollFlashen(lauf: Lauf, hex: string): Promise<boolean> {
+    const { link } = lauf;
+    if (this.seriellLaeuft) link.stopSerialRead();
     try {
       this.log("flashe vollständig:", hex.length, "Zeichen …");
       await mitZeitlimit(
-        this.link.flash(new TextEncoder().encode(hex)),
+        link.flash(new TextEncoder().encode(hex)),
         120000,
         "Übertragen",
       );
       this.log("Übertragung fertig");
-      this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
       return true;
     } catch (fehler) {
       this.log("Übertragung fehlgeschlagen:", fehler);
-      // Wurde das Kabel mitten im Flashen gezogen, hat beiAbziehen schon „getrennt“ gemeldet: Dabei bleibt es.
-      this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
-      this.callbacks.onFehler(uebersetzeFehler(fehler));
+      // Wurde das Kabel mitten im Flashen gezogen, hat beiAbziehen schon „getrennt“ gemeldet und die Sitzung beendet:
+      // Dabei bleibt es, der Status und die Meldung gehören dann nicht mehr diesem Lauf.
+      if (this.gilt(lauf)) {
+        this.callbacks.onStatus("verbunden");
+        this.callbacks.onFehler(uebersetzeFehler(fehler));
+      }
       return false;
     } finally {
       // Mitlesen wieder anwerfen, damit die Konsole auch nach einem
-      // Fehlschlag nicht stumm bleibt.
-      if (this.seriellLaeuft && this.link) this.starteMitlesen(this.link);
+      // Fehlschlag nicht stumm bleibt — aber nur auf dem Board dieses Laufs.
+      if (this.gilt(lauf) && this.seriellLaeuft) this.starteMitlesen(link);
     }
   }
 
@@ -587,6 +721,7 @@ export class CalliopeVerbindung {
     this.link = null;
     this.geraet = null;
     this.seriellLaeuft = false;
+    this.beendeSitzung();
     if (!link) {
       // Schon getrennt (zum Beispiel abgezogen): Die Oberfläche soll das auch erfahren, statt auf „verbunden“ zu stehen.
       if (this.usbVorhanden()) this.callbacks.onStatus("getrennt");
@@ -594,9 +729,9 @@ export class CalliopeVerbindung {
     }
     try {
       if (liefSeriell) link.stopSerialRead();
-      await link.disconnect();
+      await mitZeitlimit(link.disconnect(), this.einstellungen.trennfristMs ?? TRENNFRIST_MS, "Trennen");
     } catch {
-      // Gerät schon weg — für den Nutzer ist das Ergebnis dasselbe.
+      // Gerät schon weg oder antwortet nicht mehr — für den Nutzer ist das Ergebnis dasselbe.
     }
     this.callbacks.onStatus("getrennt");
   }
