@@ -1,0 +1,78 @@
+// Barrierefreiheit mit axe-core: Findet automatisch fehlende Namen, schwache Kontraste, falsche
+// ARIA-Rollen. Axe findet nur einen Teil der Probleme (grob ein Drittel), ersetzt also keine Prüfung
+// mit Tastatur und Screenreader. Blockly selbst (Arbeitsfläche, Werkzeugkasten) ist Fremdcode und wird
+// hier nicht bewertet.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { ausprobieren, lernreiheOeffnen, projekteOeffnen, startApp } from "./helfer";
+
+const BEKANNT_PFAD = "a11y-bekannt.json";
+/** Bekannte, bewusst noch offene Verstöße: Regel + Zustand. Neue Verstöße lassen den Test scheitern. */
+const bekannt: string[] = existsSync(BEKANNT_PFAD) ? JSON.parse(readFileSync(BEKANNT_PFAD, "utf8")) : [];
+mkdirSync("galerie", { recursive: true });
+
+async function pruefe(page: Page, zustand: string): Promise<void> {
+  const ergebnis = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .exclude(".blocklySvg")
+    .exclude(".blocklyToolboxDiv")
+    .exclude(".blocklyFlyout")
+    .analyze();
+  const verstoesse = ergebnis.violations.map((v) => ({
+    schluessel: `${zustand}: ${v.id}`,
+    regel: v.id,
+    wirkung: v.impact,
+    hilfe: v.help,
+    stellen: v.nodes.slice(0, 5).map((n) => n.target.join(" ")),
+  }));
+  writeFileSync(`galerie/a11y-${zustand}.json`, JSON.stringify(verstoesse, null, 2));
+  const neu = verstoesse.filter((v) => !bekannt.includes(v.schluessel));
+  expect(neu.map((v) => `${v.schluessel} (${v.wirkung}) @ ${v.stellen.join(" | ")}`), `neue Verstöße im Zustand „${zustand}“`).toEqual([]);
+}
+
+test("Start", async ({ page }) => {
+  await startApp(page);
+  await pruefe(page, "start");
+});
+
+test("Projekte-Fenster, beide Reiter", async ({ page }) => {
+  await startApp(page);
+  const dialog = await projekteOeffnen(page);
+  await pruefe(page, "projekte-meine");
+  await dialog.getByRole("tab", { name: "Beispiele" }).click();
+  await pruefe(page, "projekte-beispiele");
+});
+
+test("Aufgabenkarte und laufender Simulator mit Variablenleiste", async ({ page }) => {
+  await startApp(page);
+  await lernreiheOeffnen(page, 4);
+  await ausprobieren(page).click();
+  await expect(page.getByRole("list", { name: "Variablen" })).toBeVisible();
+  await pruefe(page, "aufgabe-simulator");
+});
+
+test("Schritt für Schritt mit „Weiter“", async ({ page }) => {
+  await startApp(page);
+  await lernreiheOeffnen(page, 1);
+  await page.getByLabel("Tempo des Simulators").selectOption("schritt");
+  await ausprobieren(page).click();
+  await expect(page.getByRole("button", { name: "Weiter" })).toBeVisible();
+  await pruefe(page, "schritt");
+});
+
+test("Dialog „Aufgabe für die Klasse“", async ({ page }) => {
+  await startApp(page);
+  const dialog = await projekteOeffnen(page);
+  await dialog.locator("summary", { hasText: "Für Lehrkräfte" }).click();
+  await dialog.getByRole("button", { name: /Als Aufgabe für die Klasse speichern/ }).click();
+  await expect(page.getByRole("dialog", { name: /Aufgabe für die Klasse/ })).toBeVisible();
+  await pruefe(page, "aufgabe-erstellen");
+});
+
+test("Dialog „Über Codelia“", async ({ page }) => {
+  await startApp(page);
+  await page.getByRole("button", { name: /Über Codelia/ }).click();
+  await expect(page.getByRole("dialog", { name: /Über Codelia/ })).toBeVisible();
+  await pruefe(page, "ueber");
+});

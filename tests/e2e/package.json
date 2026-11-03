@@ -1,0 +1,16 @@
+{
+  "name": "codelia-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Browser-Tests für Codelia (Playwright). Eigenes Projekt, damit die App selbst keine Test-Abhängigkeiten braucht.",
+  "scripts": {
+    "test": "playwright test",
+    "test:galerie": "playwright test galerie",
+    "bericht": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.64.1"
+  }
+}
