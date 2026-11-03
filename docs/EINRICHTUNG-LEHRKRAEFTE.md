@@ -69,3 +69,6 @@ Dies wurde am Rechner geprüft, aber **noch nicht an einem echten Calliope, iPad
 - [ ] Ordner „Projekte“ wählen, etwas ändern, Datei im Ordner prüfen; Chrome neu starten und „freigeben“.
 - [ ] Am iPad: `.hex` laden, auf „MINI“ kopieren; Projektdatei sichern und wieder öffnen.
 - [ ] Eine eigene Aufgabe speichern und auf einem zweiten Gerät öffnen.
+- [ ] **Über Codelia → Gerät prüfen** (mit angeschlossenem Calliope auch **Calliope prüfen**): Alles in Ordnung? Mit **Bericht kopieren** lässt sich das Ergebnis in eine Nachricht einfügen; es enthält keine Projekte.
+
+Der ausführliche Bogen mit Erwartungen und Platz für Ergebnisse steht in [HARDWARETEST.md](HARDWARETEST.md).

@@ -114,6 +114,8 @@ export interface FakeBoardOptionen {
   abziehReihenfolge?: "ereignis-zuerst" | "ereignis-danach";
   /** true oder eine Meldung: flash() scheitert. */
   flashSchlaegtFehl?: boolean | string;
+  /** Funktionen, die diese Firmware nicht kennt, zum Beispiel ["os.size", "os.stat"]: Der Aufruf meldet einen AttributeError. */
+  fehlendeFunktionen?: string[];
   /**
    * Verschluckt einzelne empfangene Bytes — wie eine überlaufende UART. Bekommt die laufende
    * Nummer des Bytes (ab 0) und seinen Wert; true heißt: dieses Byte geht verloren.
@@ -146,6 +148,8 @@ export interface SkriptLauf {
   /** Dateien, die os.remove tatsächlich gelöscht hat. */
   entfernt: string[];
   ergebnis: "ok" | "fehler";
+  /** Was das Skript mit print() ausgab (Standardausgabe der rohen REPL). */
+  ausgabe: string;
   /** Text zwischen den beiden Ende-Zeichen der rohen REPL; leer bei Erfolg. */
   fehlerausgabe: string;
 }
@@ -298,8 +302,16 @@ class SkriptSyntaxFehler extends Error {
   }
 }
 
+/** Was print() in den Skripten der Probe (boardProbe.ts) ausgeben darf. */
+type Ausdruck =
+  | { art: "uname" }
+  | { art: "mem-free" }
+  | { art: "listdir" }
+  | { art: "size" | "stat" | "laenge-inhalt"; name: string };
+
 type Anweisung =
-  | { art: "import-os"; zeile: number }
+  | { art: "import"; zeile: number; modul: "os" | "gc" }
+  | { art: "drucke"; zeile: number; ausdruck: Ausdruck }
   | { art: "oeffne"; zeile: number; variable: string; name: string }
   | { art: "schreibe"; zeile: number; variable: string; daten: Uint8Array }
   | { art: "schliesse"; zeile: number; variable: string }
@@ -419,6 +431,74 @@ class Zeilenleser {
   }
 }
 
+/** Liest das, was in print(…) steht — nur die Ausdrücke der Probe, alles andere ist nicht nachgebildet. */
+function leseAusdruck(leser: Zeilenleser): Ausdruck {
+  for (const art of ["uname", "mem-free", "listdir"] as const) {
+    const aufruf = { uname: "os.uname()", "mem-free": "gc.mem_free()", listdir: "os.listdir()" }[art];
+    if (leser.folgt(aufruf)) {
+      leser.erwarte(aufruf);
+      return { art };
+    }
+  }
+  for (const art of ["size", "stat"] as const) {
+    if (leser.folgt(`os.${art}(`)) {
+      leser.erwarte(`os.${art}(`);
+      const datei = leser.literal();
+      leser.erwarte(")");
+      return { art, name: bytesZuText(Uint8Array.from(datei.bytes)) };
+    }
+  }
+  if (leser.folgt("len(open(")) {
+    leser.erwarte("len(open(");
+    const datei = leser.literal();
+    leser.erwarte(",");
+    const modus = leser.literal();
+    leser.erwarte(")");
+    leser.erwarte(".read()");
+    leser.erwarte(")");
+    if (bytesZuText(Uint8Array.from(modus.bytes)) !== "rb") throw leser.fehler("nur der Modus 'rb' ist nachgebildet");
+    return { art: "laenge-inhalt", name: bytesZuText(Uint8Array.from(datei.bytes)) };
+  }
+  throw leser.fehler("print() kennt hier nur die Ausdrücke der Probe (boardProbe.ts)");
+}
+
+const UNAME =
+  "(sysname='microbit', nodename='microbit', release='2.0.0', version='fakeboard v2.0.0 on 2026-01-01; MicroPython v1.9.2 on 2017-09-01', machine='Calliope mini V3 (fakeboard)')";
+const SPEICHER_FREI = 58112;
+
+/** Was print(<Ausdruck>) auf einem echten Board anzeigen würde. */
+function werteAus(ausdruck: Ausdruck, dateisystem: BoardDateisystem, fehlend: readonly string[]): string {
+  const brauche = (modul: string, funktion: string) => {
+    if (fehlend.includes(`${modul}.${funktion}`)) {
+      throw new PythonFehler("AttributeError", `'module' object has no attribute '${funktion}'`);
+    }
+  };
+  const groesse = (name: string) => {
+    const inhalt = dateisystem.lies(name);
+    if (!inhalt) throw ENOENT();
+    return inhalt.length;
+  };
+  switch (ausdruck.art) {
+    case "uname":
+      brauche("os", "uname");
+      return UNAME;
+    case "mem-free":
+      brauche("gc", "mem_free");
+      return String(SPEICHER_FREI);
+    case "listdir":
+      brauche("os", "listdir");
+      return `[${dateisystem.namen().map((name) => `'${name}'`).join(", ")}]`;
+    case "size":
+      brauche("os", "size");
+      return String(groesse(ausdruck.name));
+    case "stat":
+      brauche("os", "stat");
+      return `(32768, 0, 0, 0, 0, 0, ${groesse(ausdruck.name)}, 0, 0, 0)`;
+    case "laenge-inhalt":
+      return String(groesse(ausdruck.name));
+  }
+}
+
 /**
  * Zerlegt das Skript. Wie Python (und MicroPython) liest sie alles, bevor irgendetwas
  * ausgeführt wird: ein Fehler in der letzten Zeile verhindert auch die erste.
@@ -472,8 +552,18 @@ function leseSkript(quelltext: string): Anweisung[] {
       continue;
     }
 
-    if (text.trimEnd() === "import os") {
-      anweisungen.push({ art: "import-os", zeile: nummer });
+    const einfuehr = /^import (os|gc)\s*$/.exec(text);
+    if (einfuehr) {
+      anweisungen.push({ art: "import", zeile: nummer, modul: einfuehr[1] as "os" | "gc" });
+      continue;
+    }
+
+    if (text.startsWith("print(")) {
+      leser.erwarte("print(");
+      const ausdruck = leseAusdruck(leser);
+      leser.erwarte(")");
+      leser.ende();
+      anweisungen.push({ art: "drucke", zeile: nummer, ausdruck });
       continue;
     }
 
@@ -520,13 +610,14 @@ function leseSkript(quelltext: string): Anweisung[] {
 }
 
 interface SkriptErgebnis {
+  ausgabe: string;
   fehlerausgabe: string;
   geoeffnet: string[];
   entfernt: string[];
 }
 
-function fuehreSkriptAus(quelltext: string, dateisystem: BoardDateisystem): SkriptErgebnis {
-  const ergebnis: SkriptErgebnis = { fehlerausgabe: "", geoeffnet: [], entfernt: [] };
+function fuehreSkriptAus(quelltext: string, dateisystem: BoardDateisystem, fehlend: readonly string[] = []): SkriptErgebnis {
+  const ergebnis: SkriptErgebnis = { ausgabe: "", fehlerausgabe: "", geoeffnet: [], entfernt: [] };
 
   let anweisungen: Anweisung[];
   try {
@@ -541,15 +632,21 @@ function fuehreSkriptAus(quelltext: string, dateisystem: BoardDateisystem): Skri
   }
 
   const dateien = new Map<string, { name: string; offen: boolean }>();
-  let osGeladen = false;
+  const geladen = new Set<string>();
   let aktuelleZeile = 1;
   try {
     for (const anweisung of anweisungen) {
       aktuelleZeile = anweisung.zeile;
       switch (anweisung.art) {
-        case "import-os":
-          osGeladen = true;
+        case "import":
+          geladen.add(anweisung.modul);
           break;
+        case "drucke": {
+          const modul = anweisung.ausdruck.art === "mem-free" ? "gc" : anweisung.ausdruck.art === "laenge-inhalt" ? null : "os";
+          if (modul && !geladen.has(modul)) throw new PythonFehler("NameError", `name '${modul}' isn't defined`);
+          ergebnis.ausgabe += `${werteAus(anweisung.ausdruck, dateisystem, fehlend)}\r\n`;
+          break;
+        }
         case "oeffne":
           dateisystem.oeffneZumSchreiben(anweisung.name);
           ergebnis.geoeffnet.push(anweisung.name);
@@ -565,7 +662,7 @@ function fuehreSkriptAus(quelltext: string, dateisystem: BoardDateisystem): Skri
           break;
         }
         case "entferne-versuch":
-          if (!osGeladen) throw new PythonFehler("NameError", "name 'os' isn't defined");
+          if (!geladen.has("os")) throw new PythonFehler("NameError", "name 'os' isn't defined");
           try {
             dateisystem.entferne(anweisung.name);
             ergebnis.entfernt.push(anweisung.name);
@@ -1114,18 +1211,19 @@ export class FakerCalliope implements DapLinkTeil {
       this.weicherNeustart();
       return;
     }
-    const ergebnis = fuehreSkriptAus(quelltext, this.dateisystem);
+    const ergebnis = fuehreSkriptAus(quelltext, this.dateisystem, this.opt.fehlendeFunktionen);
     this.skripte.push({
       quelltext,
       geoeffnet: ergebnis.geoeffnet,
       entfernt: ergebnis.entfernt,
       ergebnis: ergebnis.fehlerausgabe ? "fehler" : "ok",
+      ausgabe: ergebnis.ausgabe,
       fehlerausgabe: ergebnis.fehlerausgabe,
     });
     this.schreibe(
       `Skript: ${ergebnis.geoeffnet.length} geöffnet, ${ergebnis.entfernt.length} entfernt, ${ergebnis.fehlerausgabe ? "Fehler" : "ok"}`,
     );
-    this.ausgabe(`\x04${ergebnis.fehlerausgabe}\x04>`);
+    this.ausgabe(`${ergebnis.ausgabe}\x04${ergebnis.fehlerausgabe}\x04>`);
   }
 
   /** Strg-D an der normalen REPL (und nach dem Flashen): neu starten, main.py läuft an. */
@@ -1172,6 +1270,7 @@ const BEISPIEL_ABSTURZ =
  *   absturz          main.py stürzt mit einem NameError ab
  *   laeuft           beim Einschalten läuft schon ein Programm
  *   flashfehler      Flashen scheitert
+ *   ohne-groesse     os.size und os.stat gibt es auf dieser Firmware nicht (Probe: „Dateigröße lesen“)
  *   langsam          Abfrage wie am echten Gerät (50 ms) und ein langsames Flashen
  *   platz=BYTES      kleines Dateisystem
  *   abziehen=N       nach N Schreibzugriffen wird das Board abgezogen
@@ -1195,6 +1294,7 @@ function optionenAusText(text: string): FakeBoardOptionen {
       case "absturz": optionen.fuehreProgrammAus = () => BEISPIEL_ABSTURZ; break;
       case "laeuft": optionen.laeuft = true; break;
       case "flashfehler": optionen.flashSchlaegtFehl = true; break;
+      case "ohne-groesse": optionen.fehlendeFunktionen = ["os.size", "os.stat"]; break;
       case "langsam": optionen.abfrageMs = 50; optionen.flashDauerMs = 6000; break;
       case "platz": optionen.platz = zahl; break;
       case "abziehen": optionen.trenntNachSchreiben = zahl; break;

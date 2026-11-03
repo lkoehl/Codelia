@@ -1,0 +1,98 @@
+# Hardwaretest: Protokollbogen
+
+Alles in Codelia ist am Rechner geprüft, **nicht** am echten Calliope mini 3, am iPad und am Chromebook ([TESTEN.md](TESTEN.md)). Dieser Bogen holt das nach. Er ist nach Risiko geordnet: Stufe 1 entscheidet, ob der Unterricht überhaupt klappt, Stufe 3 ist gut zu wissen. Wer nur eine Viertelstunde hat, macht Stufe 1.
+
+Dauer: Stufe 1 etwa 20 Minuten, alles am Computer etwa eine Stunde, iPad und Chromebook je 15 Minuten.
+
+## Vorbereitung
+
+- Codelia über HTTPS aufrufen (Schulserver oder die Hauptseite). Einmal online öffnen und warten, bis „läuft jetzt auch ohne Internet“ erscheint.
+- Calliope mini 3, USB-Kabel, das Daten überträgt (nicht nur lädt), Chrome oder Edge am Computer.
+- Das Ergebnis jedes Schritts in die Tabelle eintragen: ✓ geklappt, ✗ nicht geklappt, – nicht geprüft. Bei ✗ eine Zeile Notiz: Was war zu sehen?
+
+## So kommt ein Ergebnis zu mir, ohne dass ich das Gerät habe
+
+**Über Codelia → Gerät prüfen → (bei angeschlossenem Calliope) Calliope prüfen → Bericht kopieren**, dann in eine Nachricht einfügen. Der Bericht enthält den Gerätecheck, die Antworten des Calliope und das Übertragungsprotokoll mit Uhrzeiten und Dauer („Dauer: 640 ms“); keine Projekte, keine Namen, keine Programme. „Calliope prüfen“ liest nur, hält aber das Programm kurz an, und es startet danach neu.
+
+Zu jedem ✗ bitte einen Bericht, direkt danach kopiert. Bei einer Fehlermeldung der App zusätzlich die Originalmeldung hinter dem i-Zeichen.
+
+## Stufe 1: ohne das geht der Unterricht nicht
+
+| Nr | Schritt | Erwartung | Ergebnis | Notiz |
+| --- | --- | --- | --- | --- |
+| 1.1 | **Calliope verbinden** klicken, im Browserfenster das Gerät wählen | Status „verbunden“; im Fenster steht ein Gerät mit „DAPLink“ oder „Calliope“ im Namen | | Name im Fenster: |
+| 1.2 | Programm 1 öffnen, **Übertragen** (erstes Mal auf diesem Calliope) | Hinweis „Beim ersten Mal wird die Firmware mit geschrieben“; nach etwa 10 Sekunden zeigt der Calliope das Programm | | Dauer laut Bericht: |
+| 1.3 | Im Programm etwas ändern (anderer Text), **Übertragen** | Geht in ein, zwei Sekunden; der Calliope zeigt das geänderte Programm; im Bericht steht „über die REPL übertragen“ | | Dauer laut Bericht: |
+| 1.4 | **Calliope prüfen** (Über Codelia → Gerät prüfen) direkt nach 1.3 | Vier Zeilen, alle ✓: „Calliope mini: antwortet“, „main.py: N Bytes, wie übertragen“, „Dateigröße lesen: geht“, „Freier Speicher“; der Calliope startet danach sein Programm neu | | Bei ✗ oder Abweichung: Bericht |
+| 1.5 | Zehnmal hintereinander kleine Änderung und **Übertragen**, danach 1.4 | Jedes Mal ohne Fehlermeldung und schnell; die Prüfung zeigt „wie übertragen“ | | Wie oft ging es schief: |
+| 1.6 | Programm 10 (das größte der Lernreihe, rund 900 Bytes) übertragen. Dann Blöcke kopieren und einfügen, bis die Prüfung bei „main.py“ mehr als 2000 Bytes zeigt; wieder übertragen, danach 1.4 | Läuft auf dem Calliope; die Prüfung zeigt „wie übertragen“. Je länger das Programm, desto eher gingen Zeichen verloren | | Größe in Bytes: |
+| 1.7 | Auf dem Computer **.hex laden**, die Datei auf das Laufwerk „MINI“ kopieren | Der Calliope startet neu und zeigt das Programm (dieser Weg muss immer gehen, auch wenn USB gesperrt ist) | | Laufwerk „MINI“ sichtbar? |
+| 1.8 | Programm 8 öffnen, den Text „41“ in „abc“ ändern, **Übertragen** | Eine deutsche Fehlermeldung erscheint und bleibt lange genug stehen; die Originalmeldung steht hinter dem i-Zeichen | | Meldung: |
+
+Was das Ergebnis von 1.4 bedeutet:
+
+- **„wie übertragen“ und „Dateigröße lesen: geht“**: Der schnelle Weg kann künftig selbst prüfen, ob alles angekommen ist, und bei Abweichung noch einmal ganz flashen (steht in [ROADMAP.md](ROADMAP.md), Phase 3).
+- **„Dateigröße lesen: geht nicht“**, aber „wie übertragen“: Das Zurücklesen läuft über die Länge des Inhalts statt über `os.size`.
+- **„… statt … Bytes“**: Beim Übertragen gehen Zeichen verloren (der bekannte Mangel `zeichenverlust`). Dann bitte 1.5 und 1.6 mit Bericht wiederholen; die Pausen zwischen den Paketen werden vergrößert.
+- **„antwortet nicht“**: Die Firmware auf diesem Calliope meldet sich nicht über die serielle Leitung. Dann gilt der Weg über das ganze Flashen oder die .hex-Datei.
+
+## Stufe 2: ohne das wird der Unterricht mühsam
+
+| Nr | Schritt | Erwartung | Ergebnis | Notiz |
+| --- | --- | --- | --- | --- |
+| 2.1 | Während einer Übertragung das Kabel ziehen | Deutsche Meldung („wurde abgezogen“), Status „getrennt“; nach Anstecken und „Calliope verbinden“ geht es wieder | | |
+| 2.2 | WLAN aus, Seite neu laden, Programm 1 öffnen, im Simulator ausprobieren | Läuft ohne Internet | | |
+| 2.3 | Chrome oder Edge: Codelia **installieren** (Symbol in der Adressleiste oder „Über“), als App starten, WLAN aus | Eigenes Fenster, läuft ohne Internet | | |
+| 2.4 | **Projekte → Ordner wählen** (zum Beispiel auf dem Schullaufwerk), etwas ändern | Im Ordner liegt eine Datei mit dem Projekt | | |
+| 2.5 | Chrome ganz beenden und neu starten, Projekt öffnen | Chrome fragt kurz nach der Erlaubnis („Ordner freigeben“), danach geht es weiter | | |
+| 2.6 | Dieselbe Aufgabe oder dasselbe Projekt in zwei Fenstern öffnen | Das zweite Fenster arbeitet an einer Kopie oder öffnet das nächste freie Projekt | | |
+| 2.7 | Eine Aufgabe speichern (Projekte → Für Lehrkräfte), auf einem zweiten Gerät öffnen | Aufgabenkarte erscheint, Schritte stimmen | | |
+| 2.8 | Gibt der Block „Gib aus“ am Calliope etwas aus? Programm mit „Gib aus“ übertragen | Der Text erscheint in „Ausgabe vom Calliope“ | | |
+
+## Stufe 3: gut zu wissen
+
+| Nr | Schritt | Erwartung | Ergebnis | Notiz |
+| --- | --- | --- | --- | --- |
+| 3.1 | Programm 5 übertragen, den Calliope schütteln | Eine Zahl von 1 bis 6 erscheint | | |
+| 3.2 | Programm 6 übertragen, die Hand über die Matrix halten | Die bunten LEDs gehen an und aus; bei welchem Wert? | | Wert: |
+| 3.3 | Programm 10 auf zwei Calliope in derselben Funkgruppe | Die Nachricht kommt an | | |
+| 3.4 | Ein Programm mit Servo, SCD40 oder Ultraschallsensor übertragen (wenn vorhanden) | Der Treiber ist auf dem Calliope, das Programm läuft | | Welche Hardware: |
+| 3.5 | MakeCode in einem anderen Fenster offen halten, in Codelia **Calliope verbinden** | Verständliche Meldung („Ein anderes Programm benutzt den Calliope mini“) | | |
+| 3.6 | Beamer-Ansicht (Symbol in der Kopfleiste) auf dem Beamer | Alles lesbar von hinten | | |
+
+## iPad (Safari)
+
+| Nr | Schritt | Erwartung | Ergebnis | Notiz |
+| --- | --- | --- | --- | --- |
+| I.1 | Seite aufrufen, **Teilen → Zum Home-Bildschirm**, App starten, Flugmodus an | Läuft ohne Internet | | |
+| I.2 | **Über Codelia → Gerät prüfen → Bericht kopieren**, in eine Nachricht einfügen | Der Bericht lässt sich kopieren; „USB-Übertragung: nur .hex-Datei“ | | |
+| I.3 | Programm bauen, Blöcke mit dem Finger ziehen, Namen ändern (Bildschirmtastatur), Gerät drehen | Alles gut zu treffen; nichts springt | | Was war schwer zu treffen: |
+| I.4 | **.hex laden**, in „Dateien“ speichern, auf den Calliope („MINI“) kopieren | Der Calliope zeigt das Programm (geht nur, wenn das iPad den Calliope als Laufwerk zeigt) | | Laufwerk sichtbar? |
+| I.5 | **Projektdatei sichern** und wieder **Datei öffnen** | Das Projekt kommt unverändert zurück | | |
+
+## Chromebook oder Schulrechner
+
+| Nr | Schritt | Erwartung | Ergebnis | Notiz |
+| --- | --- | --- | --- | --- |
+| C.1 | **Über Codelia → Gerät prüfen → Bericht kopieren** | Zeigt, was die Verwaltung erlaubt (USB, Speicher, Ordner) | | |
+| C.2 | **Calliope verbinden** | Entweder verbunden, oder eine verständliche Meldung; sonst bleibt die .hex-Datei | | USB gesperrt? |
+| C.3 | Ordner „Projekte“ auf dem Schullaufwerk | Datei erscheint; nach Neustart „freigeben“ | | |
+| C.4 | Abmelden und neu anmelden, Codelia öffnen | Projekte sind noch da, oder (bei zurückgesetztem Profil) weg; dann ist die Sicherung im Ordner oder als Datei die einzige Rettung | | Profil bleibt erhalten? |
+
+## Weiteres (wenn möglich)
+
+- Screenreader (VoiceOver, NVDA): Menüs und Dialoge ansagen lassen, ein Programm von Hand bauen. Notiz, wo es hakt.
+- Nur Tastatur: Kommt man an alle Knöpfe, ohne die Maus zu benutzen? Wo bleibt man hängen?
+
+## Ergebnis zum Einfügen
+
+```text
+Gerät: (Computer / iPad / Chromebook), Browser und Version:
+Calliope: mini 3, Firmware-Version laut Bericht:
+Stufe 1: 1.1 _ 1.2 _ 1.3 _ 1.4 _ 1.5 _ 1.6 _ 1.7 _ 1.8 _
+Stufe 2: 2.1 _ 2.2 _ 2.3 _ 2.4 _ 2.5 _ 2.6 _ 2.7 _ 2.8 _
+Stufe 3: 3.1 _ 3.2 _ 3.3 _ 3.4 _ 3.5 _ 3.6 _
+Auffälligkeiten (je ✗ eine Zeile, dazu der Bericht):
+```
+
+Jede Spalte „Ergebnis“ trägt ✓, ✗ oder –. Was nicht am Gerät geprüft wurde, bleibt in den Texten als „nicht am Gerät geprüft“ gekennzeichnet, bis es in diesem Bogen ✓ hat.

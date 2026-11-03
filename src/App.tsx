@@ -1969,6 +1969,7 @@ export default function App() {
           onSchliessen={() => setInfoDialogOffen(false)}
           installieren={installation.kannInstallieren ? () => void installation.installieren() : undefined}
           zeigeAppleHinweis={installation.zeigeAppleHinweis}
+          board={{ verbunden: mini.status === "verbunden", pruefen: mini.pruefeBoard, protokoll: mini.uebertragungsprotokoll }}
         />
       )}
 

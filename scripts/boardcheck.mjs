@@ -34,6 +34,7 @@ import { TREIBER_MODULE } from '../src/hex/treiber.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
 import { CalliopeVerbindung, uebersetzeFehler } from '../src/device/calliope.ts';
 import { dateiSchreibProgramm } from '../src/device/repl.ts';
+import { bewerteProbe } from '../src/pwa/boardpruefung.ts';
 import {
   EVENT_PROGRESS,
   EVENT_SERIAL_DATA,
@@ -654,6 +655,9 @@ pruefung('Fremde Firmware: die REPL schweigt, es wird vollständig geflasht, dan
   assert.ok(new Set(k.log.fortschritt).size >= 5, 'mehrere Zwischenstände');
   assert.deepEqual(k.log.fehler, []);
   assert.ok(infos.liste.some((i) => /REPL-Weg nicht möglich.*nicht geantwortet/.test(i)), 'der Grund steht im Protokoll');
+  const buch = k.v.uebertragungsprotokoll();
+  assert.ok(buch.some((z) => /REPL-Weg nicht möglich, flashe vollständig: Error: Die REPL hat nicht geantwortet/.test(z)), `der Grund steht im Gedächtnis der Verbindung: ${buch.join(' | ')}`);
+  assert.ok(buch.some((z) => /Übertragung fertig/.test(z)) && buch.some((z) => /Dauer: \d+ ms/.test(z)));
 
   // Zweite Übertragung auf derselben Verbindung: die REPL wird nicht erneut versucht, obwohl das Board jetzt antworten würde.
   const schreibzugriffe = k.board.schreibAufrufe.length;
@@ -953,6 +957,186 @@ pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adr
     console.warn = alt;
     delete globalThis.fakeboard;
   }
+});
+
+// ---------- Die Probe am Board und das Protokoll (Phase 3 der Roadmap) ----------
+const messung = (probe, id) => probe.messungen.find((m) => m.id === id);
+const punktVon = (probe, id) => bewerteProbe(probe).find((p) => p.id === id);
+
+pruefung('Probe am Board: sechs Antworten, main.py wie übertragen, nur lesend, danach läuft das Programm wieder', async () => {
+  const k = await verbunden();
+  const eins = hexFuer('servoboard');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  await warteBis(() => k.board.zustand === 'programm', 3000, 'Programm läuft an');
+  const vorher = dateienAlsHex(k.board);
+  const skripteVorher = k.board.skripte.length;
+
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'ok');
+  assert.deepEqual(probe.messungen.map((m) => m.id), ['firmware', 'speicher', 'dateien', 'groesse', 'status', 'inhalt']);
+  assert.ok(probe.messungen.every((m) => m.ok), JSON.stringify(probe.messungen));
+  const bytes = kodiere(eins.dateien['main.py']).length;
+  assert.equal(messung(probe, 'groesse').wert, String(bytes));
+  assert.equal(messung(probe, 'inhalt').wert, String(bytes));
+  assert.match(messung(probe, 'status').wert, new RegExp(`^\\(\\d+, 0, 0, 0, 0, 0, ${bytes}, `));
+  assert.match(messung(probe, 'dateien').wert, /^\['main\.py', .*'servoboard\.py'|^\['servoboard\.py', .*'main\.py'/);
+  assert.match(messung(probe, 'firmware').wert, /MicroPython/);
+  assert.equal(probe.erwartet['main.py'], bytes);
+  assert.deepEqual(bewerteProbe(probe).map((p) => `${p.id}:${p.stand}`), ['board:ok', 'board-main:ok', 'board-groesse:ok', 'board-speicher:ok']);
+  assert.equal(punktVon(probe, 'board-main').kurz, `${bytes} Bytes, wie übertragen`);
+
+  // Nur gelesen: kein Skript hat eine Datei geöffnet oder gelöscht, der Inhalt ist derselbe, und es waren genau sechs Fragen.
+  assert.equal(k.board.skripte.length - skripteVorher, 6);
+  assert.ok(k.board.skripte.slice(skripteVorher).every((l) => l.ergebnis === 'ok' && l.geoeffnet.length === 0 && l.entfernt.length === 0));
+  assert.deepEqual(dateienAlsHex(k.board), vorher);
+  // Wie nach einer Übertragung: Neustart, main.py läuft wieder, und die Verbindung ist frei.
+  await warteBis(() => k.board.zustand === 'programm', 3000, 'Programm läuft nach der Probe wieder');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  assert.deepEqual(k.log.fehler, []);
+  await ende(k);
+});
+
+pruefung('Probe am Board nach dem Vollflashen: auch dann ist bekannt, was übertragen wurde', async () => {
+  const k = await verbunden({ fremdeFirmware: true });
+  const eins = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'vollstaendig');
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'ok');
+  assert.equal(probe.erwartet['main.py'], kodiere(eins.dateien['main.py']).length);
+  assert.equal(punktVon(probe, 'board-main').stand, 'ok');
+  assert.match(punktVon(probe, 'board-main').kurz, /wie übertragen$/);
+  await ende(k);
+}, { lang: true });
+
+pruefung('Probe am Board: nach einem frischen Verbinden ist nichts „erwartet“, und ohne main.py sagt es das', async () => {
+  const k = await verbunden();
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'ok');
+  assert.deepEqual(probe.erwartet, {});
+  assert.equal(messung(probe, 'groesse').ok, false);
+  assert.match(messung(probe, 'groesse').wert, /ENOENT/);
+  const main = punktVon(probe, 'board-main');
+  assert.equal(main.stand, 'warnung');
+  assert.equal(main.kurz, 'fehlt');
+  // Die Funktion gibt es, nur die Datei nicht: das ist kein Mangel der Firmware.
+  assert.equal(punktVon(probe, 'board-groesse').stand, 'ok');
+  await ende(k);
+});
+
+pruefung('Probe am Board: nach neuem Verbinden und nach einer gescheiterten Übertragung ist nichts mehr „erwartet“', async () => {
+  const k = await verbunden();
+  const eins = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  assert.ok((await k.v.pruefeBoard()).erwartet['main.py'] > 0, 'nach der Übertragung ist die Größe bekannt');
+  await k.v.trennen();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 3000, 'serielle Konsole');
+  const neu = await k.v.pruefeBoard();
+  assert.deepEqual(neu.erwartet, {}, 'eine neue Sitzung weiß nicht, was auf dem Board liegt');
+  assert.match(punktVon(neu, 'board-main').kurz, /^\d+ Bytes$/, 'ohne Erwartung steht nur die Größe da');
+  await ende(k);
+
+  // Auf halbem Weg gescheitert (die REPL stößt an den Platz, das Flashen schlägt fehl): Was liegt nun auf dem Board? Unbekannt.
+  const { hex, dateien } = hexFuer('servoboard');
+  const alt = '# alt\n' + 'x = 1\n'.repeat(250);
+  const m = await verbunden({ platz: 20 * 128, laeuft: false, flashSchlaegtFehl: true });
+  assert.equal(await m.v.uebertragen('', { 'main.py': alt }), 'schnell');
+  assert.equal(await m.v.uebertragen(hex, dateien), false);
+  assert.ok(m.board.skripte.some((l) => /ENOSPC/.test(l.fehlerausgabe)), 'die zweite Übertragung ist gescheitert');
+  const danach = await m.v.pruefeBoard();
+  assert.equal(danach.stand, 'ok');
+  assert.deepEqual(danach.erwartet, {});
+  await ende(m);
+});
+
+pruefung('Probe am Board: nicht verbunden, beschäftigt oder ohne serielle Konsole — sie sagt es und fragt nichts', async () => {
+  const a = aufbau();
+  assert.deepEqual(await a.v.pruefeBoard(), { stand: 'nicht-verbunden', messungen: [], erwartet: {} });
+  assert.equal(bewerteProbe(await a.v.pruefeBoard())[0].stand, 'warnung');
+
+  const b = await verbunden();
+  const eins = hexFuer('alle');
+  const lauf = b.v.uebertragen(eins.hex, eins.dateien);
+  await warteBis(() => b.board.schreibAufrufe.length >= 5, 3000, 'Übertragung läuft');
+  const mitten = await b.v.pruefeBoard();
+  assert.equal(mitten.stand, 'beschaeftigt');
+  assert.deepEqual(mitten.messungen, []);
+  assert.equal(await lauf, 'schnell', 'die Übertragung bleibt davon unberührt');
+  gleicheBytes(b.board.bytes('main.py'), kodiere(eins.dateien['main.py']), 'main.py');
+  await ende(b);
+
+  const c = await verbunden({ seriellFehlt: true });
+  const ohne = await c.v.pruefeBoard();
+  assert.equal(ohne.stand, 'keine-antwort');
+  assert.equal(c.board.skripte.length, 0);
+  assert.equal(bewerteProbe(ohne)[0].stand, 'fehlt');
+  await ende(c);
+});
+
+pruefung('Probe am Board: schweigt die REPL, bricht sie nach der Frist ab und gibt die Verbindung frei', async () => {
+  const k = await verbunden({ replAntwortet: false });
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'keine-antwort');
+  assert.deepEqual(probe.messungen, []);
+  assert.ok(k.v.uebertragungsprotokoll().some((z) => /Probe abgebrochen: Error: Die REPL hat nicht geantwortet/.test(z)));
+  assert.equal(k.v.istVerbunden, true);
+  // Frei: Eine zweite Probe wird versucht (nicht „beschäftigt“) und scheitert auf dieselbe Weise.
+  assert.equal((await k.v.pruefeBoard()).stand, 'keine-antwort');
+  await ende(k);
+}, { lang: true });
+
+pruefung('Probe am Board: eine Firmware ohne os.size meldet den Fehler, der Rest geht, und main.py wird über die Länge des Inhalts verglichen', async () => {
+  const k = await verbunden({ fehlendeFunktionen: ['os.size'] });
+  const eins = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'ok');
+  assert.equal(messung(probe, 'groesse').ok, false);
+  assert.match(messung(probe, 'groesse').wert, /^AttributeError: 'module' object has no attribute 'size'$/);
+  for (const id of ['firmware', 'speicher', 'dateien', 'status', 'inhalt']) assert.equal(messung(probe, id).ok, true, id);
+  assert.equal(punktVon(probe, 'board-groesse').stand, 'warnung');
+  assert.equal(punktVon(probe, 'board-groesse').kurz, 'geht nicht');
+  assert.equal(punktVon(probe, 'board-main').stand, 'ok');
+  assert.match(punktVon(probe, 'board-main').kurz, /wie übertragen$/);
+  await ende(k);
+});
+
+pruefung('Probe am Board: ein auf der Leitung verlorenes Zeichen macht main.py kürzer — die Probe zeigt die Abweichung', async () => {
+  // Dasselbe Szenario wie beim bekannten Fehler „zeichenverlust“ unten: Die Übertragung selbst merkt nichts, die Probe schon.
+  const k = await verbunden({ verliertZeichen: (_, byte) => byte === 0x51 });
+  const dateien = { 'main.py': 'from calliopemini import *\ndisplay.scroll("QRZ")\n' };
+  assert.equal(await k.v.uebertragen(hexFuer('schlicht').hex, dateien), 'schnell');
+  const soll = kodiere(dateien['main.py']).length;
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.erwartet['main.py'], soll);
+  assert.equal(messung(probe, 'groesse').wert, String(soll - 1));
+  const main = punktVon(probe, 'board-main');
+  assert.equal(main.stand, 'fehlt');
+  assert.equal(main.kurz, `${soll - 1} statt ${soll} Bytes`);
+  assert.ok(main.hinweis.length > 40);
+  await ende(k);
+});
+
+pruefung('Protokoll der Verbindung: Uhrzeit, Dateien mit Größe, Probe — und kein Programmtext', async () => {
+  const k = await verbunden();
+  const dateien = { 'main.py': 'from calliopemini import *\ndisplay.scroll("GEHEIMER-TEXT")\n' };
+  await k.v.uebertragen(hexFuer('schlicht').hex, dateien);
+  await k.v.pruefeBoard();
+  const buch = k.v.uebertragungsprotokoll();
+  assert.ok(buch.length >= 8, buch.join(' | '));
+  assert.ok(buch.every((z) => /^\d\d:\d\d:\d\d\.\d{3} \S/.test(z)), 'jede Zeile beginnt mit der Uhrzeit');
+  const alles = buch.join('\n');
+  assert.match(alles, /verbunden/);
+  assert.match(alles, new RegExp(`Übertragung beginnt: main\\.py ${kodiere(dateien['main.py']).length} Bytes`));
+  assert.match(alles, /über die REPL übertragen/);
+  assert.match(alles, /Probe beginnt/);
+  assert.match(alles, /Probe groesse → \d+/);
+  assert.match(alles, /Probe fertig/);
+  assert.doesNotMatch(alles, /GEHEIMER/);
+  // Eine Kopie: Wer das Ergebnis ändert, ändert nicht das Gedächtnis.
+  buch.length = 0;
+  assert.ok(k.v.uebertragungsprotokoll().length >= 8);
+  await ende(k);
 });
 
 // ---------------------------------------------------------------------------

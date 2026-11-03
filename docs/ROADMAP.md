@@ -23,15 +23,22 @@ Leitplanke: nichts geht verloren, auch bei vielen Kindern und gemeinsamen Gerät
 - [x] Sicherung: beschädigtes Projekt überspringen und nennen (Rückfrage); unbekannte Blöcke auch hier weglassbar; doppeltes Wiederherstellen erkennen; Änderungszeiten bleiben; Dateiname mit Kürzel
 - [x] Aufgaben: Kennung aus dem Inhalt, wenn sie fehlt; Prüfsumme (`fassung`): gleiche Kennung mit anderem Inhalt fragt nach (Lernreihe: Karte folgt der App, Stand bleibt); Besitzer-Kürzel (`fuer`): auf gemeinsamen Geräten findet jedes Kind seine eigene; beschädigte Aufgabe in einem Projekt wird gemeldet; Blocknamen werden gegen vorhandene Blöcke geprüft
 - [x] Import gehärtet: Latin-1 erkannt, Koordinaten begrenzt, gleichnamige Variablen umbenannt, Steuerzeichen in Texten entfernt, Aufruf ohne Definition und Funktionen mit Eingaben oder Rückgabewert abgelehnt, Blockly-Meldungen auf Deutsch, Formatangabe als Text erklärt
-- [ ] Schneller USB-Weg liest `main.py` zurück: **verschoben in Phase 3**. Ob `os.size` am echten Gerät antwortet, ist ungeprüft; Phase 3 baut dafür eine Probe, danach wird das Zurücklesen scharf geschaltet
+- [ ] Schneller USB-Weg liest `main.py` zurück: **verschoben**. Ob `os.size` am echten Gerät antwortet, ist ungeprüft; Phase 3 hat dafür die Probe gebaut (unten), scharf geschaltet wird das Zurücklesen nach Schritt 1.4 des Hardwaretests
 
 ## Phase 3 — Hardware-Übergabepaket (S–M)
 
 Früh, damit jederzeit parallel am Gerät getestet werden kann.
 
-- [ ] `docs/HARDWARETEST.md`: Protokollbogen für Calliope mini 3, iPad, Chromebook (Schritt, Erwartung, Ergebnis), nach Risiko geordnet
-- [ ] Probe für das Zurücklesen (`print(os.size("main.py"))` in der rohen REPL) und, wenn sie am Gerät antwortet, Zurücklesen im schnellen Weg mit Rückfall auf Vollflash
-- [ ] „Bericht kopieren“ im Gerätecheck und „Übertragungsprotokoll kopieren“: Text zum Einfügen in den Chat, damit sich Ergebnisse ohne Gerät auswerten lassen
+- [x] `docs/HARDWARETEST.md`: Protokollbogen für Calliope mini 3, iPad, Chromebook (Schritt, Erwartung, Ergebnis), nach Risiko geordnet
+- [x] Probe am Board: „Calliope prüfen“ im Gerätecheck (`pruefeBoard`; nur lesend: `os.uname`, `gc.mem_free`, `os.listdir`, `os.size`, `os.stat`, Länge von `main.py`) vergleicht `main.py` mit dem, was die letzte Übertragung geschrieben hat
+- [ ] Zurücklesen im schnellen Weg mit Rückfall auf Vollflash: **wartet auf Schritt 1.4 des Hardwaretests** (ob `os.size` oder die Länge des Inhalts am echten Gerät antwortet)
+- [x] „Bericht kopieren“ im Gerätecheck: Gerätecheck, Antworten des Calliope und Übertragungsprotokoll als Text zum Einfügen in den Chat (ein Knopf statt zwei: das Protokoll steht im Bericht)
+
+Ergebnis (3. November 2026):
+
+- Neu in der App: Die Verbindung führt ein Protokoll der letzten 200 Zeilen (Uhrzeit, Dateien mit Größe, Dauer, Grund eines Rückfalls; nie Programmtext) und merkt sich, was die letzte gelungene Übertragung auf das Board gelegt hat. „Calliope prüfen“ und „Bericht kopieren“ stehen im Gerätecheck; wo der Browser das Kopieren verweigert, steht der Text zum Markieren da; der Bericht nennt die Adresse ohne Suchteil.
+- Geprüft ohne Gerät: Das Fakeboard antwortet auf die sechs Fragen (Szenario `ohne-groesse` für eine Firmware ohne `os.size`); 9 neue Prüfungen am Fakeboard (zusammen 48), 9 reine (zusammen 125), 8 Browser-Tests (zusammen 285, darunter zwei axe-Zustände für die neue Oberfläche). 21 eingepflanzte Fehler (Probe ohne Neustart, Sperre nicht freigegeben, Größen nicht gemerkt oder nicht vergessen, Programmtext im Protokoll, Abweichung unbemerkt, Bericht ohne Protokoll, Adresse mit Suchteil u. a.) ließen jeweils die zuständige Prüfung rot werden.
+- Nicht belegt: Ob die Firmware am echten Calliope auf `os.uname`, `os.size`, `os.stat` und `len(open(…).read())` antwortet und ob beim schnellen Weg Zeichen verloren gehen. Das klärt Schritt 1.4 bis 1.6 des Hardwaretests; bis dahin ändert sich am Übertragen nichts.
 
 ## Phase 4 — Simulator gleich Board (M)
 

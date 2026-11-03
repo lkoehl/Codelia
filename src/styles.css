@@ -1080,6 +1080,18 @@ body {
 .geraetecheck-fehlt .geraetecheck-zeichen { color: #b3362b; }
 .geraetecheck-kurz { color: var(--ink-soft); }
 .geraetecheck-fazit { margin: 0.5rem 0 0; font-weight: 700; }
+.geraetecheck-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.geraetecheck-bericht {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  font: 0.78rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.5rem 0.6rem;
+}
 
 .dialog-leer {
   margin: 0 0 1rem;

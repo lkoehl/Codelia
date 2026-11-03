@@ -79,3 +79,31 @@ test("Dialog „Über Codelia“", async ({ page }) => {
   await expect(dialog.getByRole("list", { name: "Ergebnis des Gerätechecks" })).toBeVisible();
   await pruefe(page, "ueber");
 });
+
+test("Dialog „Über Codelia“ mit Calliope-Prüfung (Fakeboard)", async ({ page }) => {
+  await startApp(page, { query: "?fakeboard" });
+  await page.waitForFunction(() => Boolean((window as unknown as { fakeboard?: unknown }).fakeboard));
+  await page.getByRole("button", { name: /Calliope verbinden/ }).click();
+  await page.getByRole("button", { name: /^\s*Übertragen/ }).click();
+  await expect(page.locator(".toast")).toContainText("Dein Programm läuft jetzt auf dem Calliope mini");
+  await page.getByRole("button", { name: /Über Codelia/ }).click();
+  const dialog = page.getByRole("dialog", { name: /Über Codelia/ });
+  await dialog.getByRole("button", { name: "Gerät prüfen" }).click();
+  await dialog.getByRole("button", { name: "Calliope prüfen" }).click();
+  await expect(dialog.getByRole("list", { name: "Ergebnis der Calliope-Prüfung" })).toBeVisible();
+  await pruefe(page, "ueber-calliope");
+});
+
+test("Dialog „Über Codelia“: Bericht zum Markieren, wenn das Kopieren verweigert wird", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("nicht erlaubt")) }, configurable: true });
+    document.execCommand = () => false;
+  });
+  await startApp(page);
+  await page.getByRole("button", { name: /Über Codelia/ }).click();
+  const dialog = page.getByRole("dialog", { name: /Über Codelia/ });
+  await dialog.getByRole("button", { name: "Gerät prüfen" }).click();
+  await dialog.getByRole("button", { name: "Bericht kopieren" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Bericht" })).toBeVisible();
+  await pruefe(page, "ueber-bericht");
+});

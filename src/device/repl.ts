@@ -76,6 +76,20 @@ export function inStuecke(text: string, groesse: number): string[] {
   return stuecke;
 }
 
+/**
+ * Zerlegt die Antwort der rohen REPL auf eine Ausführung: „OK“, Standardausgabe, Ende-Zeichen,
+ * Fehlerausgabe, Ende-Zeichen, „>“. Leere Fehlerausgabe heißt: gelungen.
+ */
+export function zerlegeAntwort(antwort: string): { ausgabe: string; fehler: string } {
+  const teile = antwort.split(AUSFUEHREN);
+  const kopf = teile[0] ?? "";
+  const ok = kopf.indexOf("OK");
+  return {
+    ausgabe: (ok >= 0 ? kopf.slice(ok + 2) : kopf).replace(/\r/g, "").trim(),
+    fehler: (teile[1] ?? "").trim(),
+  };
+}
+
 /** Zerlegt Text in Häppchen, die durch einen seriellen Befehl passen. */
 export function inHaeppchen(text: string, groesse = 32): string[] {
   const teile: string[] = [];

@@ -19,7 +19,7 @@ Dauer rund 13 Sekunden (vier Prüfungen laufen zugleich), braucht `python3` wie 
 
 Eine rote Prüfung bricht die anderen nicht ab. Am Ende steht die Liste der Fehlschläge, der Exit-Code ist dann 1. Bei einem Fehlschlag steht das Protokoll des Boards und der App dabei (letzte Zeilen).
 
-### Was geprüft wird (39 Prüfungen, eine davon mit bekanntem Fehler)
+### Was geprüft wird (48 Prüfungen, eine davon mit bekanntem Fehler)
 
 - **Die Nachbildung selbst:** Ereignisnamen und Methoden gegen dapjs; Dateisystemgröße und Platzrechnung (Chunks zu 128 Bytes) gegen `@microbit/microbit-fs`; die rohe REPL spricht wie MicroPython; Skripte in unbekannter Form werden laut abgelehnt; **die Skripte aus `repl.ts` und `calliope.ts` werden mit CPython gegengelesen** (60 zufällige Dateiinhalte mit Emoji, NUL, Backslashes und halben Surrogaten plus 12 Randfälle, jeweils Ergebnis und Dateien).
 - **Der schnelle Weg (rohe REPL):** schreibt `main.py` und genau die Treiber, die das Programm importiert; räumt nicht mehr gebrauchte Treiber ab; Treiber vor `main.py`; ergibt für fünf Programme dasselbe Dateisystem wie das Flashen der `.hex`; Status und Fortschritt (`uebertraegt`, 0, 1, `verbunden`); Schreibzugriffe höchstens 32 Zeichen; 115200 Baud; Dateien von 0 bis 1000 Zeichen und mit Umlauten, Anführungszeichen, Backslashes, Emoji kommen byte-genau an.
@@ -27,6 +27,7 @@ Eine rote Prüfung bricht die anderen nicht ab. Am Ende steht die Liste der Fehl
 - **Programm auf dem Board:** Absturz (Traceback) wird zur deutschen Meldung, auch in 7-Byte-Häppchen und nach dem Flashen; das eigene Strg-C ist kein Absturz.
 - **Abziehen und Trennen:** mitten im schnellen Weg und mitten im Flashen, in beiden Reihenfolgen, in denen Chrome meldet (Ereignis vor oder nach dem Fehlschlag des Zugriffs); wieder anstecken; trennen mitten in der Übertragung.
 - **Die Naht:** ohne Einstellungen spricht `CalliopeVerbindung` unverändert über `navigator.usb` und dapjs; der Produktionsbau zieht die Nachbildung nicht mit (esbuild mit `import.meta.env` wie in Vite); `?fakeboard` aus der Adresse.
+- **Probe und Protokoll (Phase 3):** `pruefeBoard()` stellt dem Board sechs lesende Fragen (`os.uname`, `gc.mem_free`, `os.listdir`, `os.size`, `os.stat`, Länge von `main.py`), schreibt nichts und startet das Programm danach neu; sie weiß nach Übertragung (schnell und voll), neuem Verbinden und gescheiterter Übertragung, was auf dem Board liegen müsste; eine Firmware ohne `os.size` wird erkannt; ein verlorenes Zeichen zeigt sich als Abweichung von einem Byte; stumme REPL, nicht verbunden und „beschäftigt“ geben Auskunft, ohne zu schreiben. Das Gedächtnis der Verbindung (`uebertragungsprotokoll()`) hat Uhrzeiten, Dateien mit Größe, den Grund eines Rückfalls und keinen Programmtext.
 - **Kette:** alle Programme der Lernreihe von den Blöcken über Python und `.hex` bis auf das Board, `main.py` dort gleich dem Python.
 
 ### Bekannte Fehler in `calliope.ts` und `repl.ts`
@@ -35,7 +36,7 @@ Eine Prüfung verlangt Verhalten, das der Code heute nicht hat. Sie steht als `B
 
 | Kennung | Was passiert | Wirkung | Behebung |
 | --- | --- | --- | --- |
-| `zeichenverlust` | Nach dem Schreiben wird nichts zurückgelesen. Geht auf dem Weg DAPLink → UART ein Zeichen verloren, liegt eine verfälschte `main.py` auf dem Board, und `uebertragen` meldet „schnell“. | Unbekannte Wahrscheinlichkeit (die 5 ms Pause je 32 Zeichen soll es verhindern; belegt ist es nicht). Folge: seltsamer SyntaxError auf dem Board oder ein stillschweigend anderes Programm. | Nach jeder Datei die Größe zurücklesen (in der rohen REPL etwa `print(os.stat(name)[6])`; die Firmware kennt `stat`, am Gerät gegenprüfen) und bei Abweichung auf den Vollflash zurückfallen. Die Prüfung steht bereit; die Nachbildung müsste dafür `print` und `os.stat` lesen können (`leseSkript`). |
+| `zeichenverlust` | Nach dem Schreiben wird nichts zurückgelesen. Geht auf dem Weg DAPLink → UART ein Zeichen verloren, liegt eine verfälschte `main.py` auf dem Board, und `uebertragen` meldet „schnell“. | Unbekannte Wahrscheinlichkeit (die 5 ms Pause je 32 Zeichen soll es verhindern; belegt ist es nicht). Folge: seltsamer SyntaxError auf dem Board oder ein stillschweigend anderes Programm. | Die Probe (`pruefeBoard`, „Calliope prüfen“ im Gerätecheck) erkennt die Abweichung schon jetzt von Hand. Selbst zurücklesen und bei Abweichung auf den Vollflash zurückfallen: erst, wenn der Hardwaretest (`docs/HARDWARETEST.md`, Schritt 1.4) zeigt, dass `os.size` oder die Länge des Inhalts am echten Gerät antwortet. Die Nachbildung kann es lesen. |
 
 Drei weitere Fehler, die diese Prüfungen gefunden haben, sind behoben (3. November 2026): `abziehen-flash` (nach einem Fehlschlag meldete `vollFlashen` unbedingt „verbunden“, `trennen()` ohne Verbindung meldete nichts: die Oberfläche blieb hängen), `gleichzeitig` (zwei Übertragungen zugleich: `uebertragen` hat jetzt eine Sperre, der Knopf in `App.tsx` wird sofort gesperrt) und `emoji-grenze` (`dateiSchreibProgramm` schneidet jetzt an Zeichengrenzen, nicht in der Mitte eines Emoji).
 
@@ -64,6 +65,7 @@ Szenarien hinter `=`, durch Komma getrennt, z. B. `?fakeboard=fremd,langsam`:
 | `ohne-seriell` | keine serielle Konsole (Hinweis in der App, Übertragung nur per Flash) |
 | `kein-usb` | Verbinden scheitert („Ein anderes Programm benutzt den Calliope mini …“) |
 | `flashfehler` | Flashen scheitert („Flash error“) |
+| `ohne-groesse` | die Firmware kennt `os.size` und `os.stat` nicht („Calliope prüfen“ meldet „Dateigröße lesen: geht nicht“) |
 | `absturz` | `main.py` stürzt nach dem Neustart mit einem NameError ab (rotes Banner) |
 | `platz=BYTES` | kleines Dateisystem, z. B. `platz=2048` |
 | `abziehen=N` | nach N Schreibzugriffen wird das Board abgezogen |
@@ -91,7 +93,7 @@ Playwright im Testbau: `page.goto('/?fakeboard=fremd')`, Verbinden und Übertrag
 
 - Zeitverhalten der USB-Verbindung und der UART (ob 5 ms Pause genügen, ob 120 ms nach Strg-C reichen). Es gibt nur `abfrageMs`, `flashDauerMs` und die Hilfe `verliertZeichen(nummer, byte)`, mit der man einen Verlust einbauen kann.
 - Verschleiß des Flash-Speichers, Speichermangel (`MemoryError`), Bluetooth (dafür gibt es `check:bluetooth`).
-- Echte Python-Semantik. Der kleine Leser versteht genau die Formen aus `repl.ts` und `calliope.ts` (`f=open(b'…','wb')`, `f.write(b'…')`, `f.close()`, `import os`, `try: os.remove('…') / except OSError: pass`) und lehnt alles andere mit `SyntaxError: invalid syntax (fakeboard: …)` ab, statt es still zu schlucken. Ändert jemand die Skripte in `repl.ts`, wird die Prüfung rot, bis `leseSkript` in `fakeBoard.ts` mitzieht; die CPython-Gegenprobe zeigt dann, ob es dasselbe versteht wie Python.
+- Echte Python-Semantik. Der kleine Leser versteht genau die Formen aus `repl.ts` und `calliope.ts` (`f=open(b'…','wb')`, `f.write(b'…')`, `f.close()`, `import os`, `import gc`, `try: os.remove('…') / except OSError: pass`) und die sechs `print(…)` der Probe (`boardProbe.ts`: `os.uname()`, `gc.mem_free()`, `os.listdir()`, `os.size('…')`, `os.stat('…')`, `len(open('…','rb').read())`; die Standardausgabe kommt zwischen `OK` und dem ersten `\x04` zurück; mit `fehlendeFunktionen` fehlt eine davon wie auf einer älteren Firmware) und lehnt alles andere mit `SyntaxError: invalid syntax (fakeboard: …)` ab, statt es still zu schlucken. Ändert jemand die Skripte in `repl.ts`, wird die Prüfung rot, bis `leseSkript` in `fakeBoard.ts` mitzieht; die CPython-Gegenprobe zeigt dann, ob es dasselbe versteht wie Python.
 - Eingaben von Hand in die normale REPL (Codelia tippt nie etwas ein).
 
 ## Erweitern

@@ -1,6 +1,7 @@
 // React-Anbindung für die WebUSB-Verbindung zum Calliope mini 3.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { findeBoardFehler, type BoardFehler } from "./boardFehler";
+import type { BoardProbe } from "./boardProbe";
 import {
   CalliopeVerbindung,
   webUsbUnterstuetzt,
@@ -56,6 +57,10 @@ export interface CalliopeSteuerung {
   verbinden: () => Promise<void>;
   trennen: () => Promise<void>;
   uebertragen: (hex: string, dateien: Record<string, string>) => Promise<Uebertragungsweg>;
+  /** Fragt das Board lesend nach Firmware, Dateien und der Größe von main.py (Gerätecheck). */
+  pruefeBoard: () => Promise<BoardProbe>;
+  /** Die letzten Zeilen von Verbinden und Übertragen, für den Bericht im Gerätecheck. */
+  uebertragungsprotokoll: () => string[];
   ausgabeLeeren: () => void;
   fehlerSchliessen: () => void;
 }
@@ -122,6 +127,14 @@ export function useCalliope(): CalliopeSteuerung {
     return (await verbindungRef.current?.uebertragen(hex, dateien)) ?? false;
   }, []);
 
+  const pruefeBoard = useCallback(
+    async (): Promise<BoardProbe> =>
+      (await verbindungRef.current?.pruefeBoard()) ?? { stand: "nicht-verbunden", messungen: [], erwartet: {} },
+    [],
+  );
+
+  const uebertragungsprotokoll = useCallback(() => verbindungRef.current?.uebertragungsprotokoll() ?? [], []);
+
   const ausgabeLeeren = useCallback(() => setAusgabe(""), []);
   const fehlerSchliessen = useCallback(() => setFehler(null), []);
   const boardFehlerSchliessen = useCallback(() => {
@@ -142,6 +155,8 @@ export function useCalliope(): CalliopeSteuerung {
     verbinden,
     trennen,
     uebertragen,
+    pruefeBoard,
+    uebertragungsprotokoll,
     ausgabeLeeren,
     fehlerSchliessen,
   };

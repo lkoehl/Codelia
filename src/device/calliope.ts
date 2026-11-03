@@ -12,6 +12,8 @@ import { DAPLink, WebUSB } from "dapjs";
 import { TREIBER_MODULE } from "../hex/treiber";
 // Nur der Typ: zur Laufzeit zieht calliope.ts die Nachbildung nicht mit.
 import type { DapLinkTeil } from "./fakeBoard";
+import { MESSUNGEN, leseMessung, type BoardProbe, type Messung } from "./boardProbe";
+import { Protokoll } from "./protokoll";
 import {
   AUSFUEHREN,
   dateiSchreibProgramm,
@@ -19,6 +21,7 @@ import {
   ROH_AUS,
   ROH_EIN,
   UNTERBRECHEN,
+  zerlegeAntwort,
 } from "./repl";
 
 /** Calliope mini 3 im DAPLink-Modus. */
@@ -61,9 +64,15 @@ function warte(ms: number): Promise<void> {
   return new Promise((fertig) => setTimeout(fertig, ms));
 }
 
-/** Protokoll für die Fehlersuche — in der Browser-Konsole sichtbar. */
+/** Protokoll für die Fehlersuche — in der Browser-Konsole sichtbar. Die Verbindung führt außerdem Buch (Protokoll). */
 function protokoll(...teile: unknown[]): void {
   console.info("[codelia]", ...teile);
+}
+
+/** Wie viele Bytes der Text auf dem Board belegt (UTF-8). */
+function groessenVon(dateien: Record<string, string>): Record<string, number> {
+  const kodierer = new TextEncoder();
+  return Object.fromEntries(Object.entries(dateien).map(([name, inhalt]) => [name, kodierer.encode(inhalt).length]));
 }
 
 /**
@@ -74,7 +83,7 @@ function protokoll(...teile: unknown[]): void {
  * falsche, gehen alle Befehle ins Leere und der Aufruf wartet ewig. Diese
  * Ausgabe zeigt, welche zur Auswahl standen.
  */
-function beschreibeSchnittstellen(geraet: USBDevice): void {
+function beschreibeSchnittstellen(geraet: USBDevice, protokoll: (...teile: unknown[]) => void): void {
   try {
     for (const konfiguration of geraet.configurations) {
       for (const schnittstelle of konfiguration.interfaces) {
@@ -154,8 +163,12 @@ export class CalliopeVerbindung {
    * wieder die Wartezeit auf eine REPL, die nicht antwortet.
    */
   private replUnbrauchbar = false;
-  /** Läuft gerade eine Übertragung? Dann wird jede weitere abgewiesen. */
+  /** Läuft gerade eine Übertragung (oder die Probe)? Dann wird jede weitere abgewiesen. */
   private uebertragungLaeuft = false;
+  /** Die letzten Zeilen von Verbinden, Übertragen und Probe — für den Bericht im Gerätecheck. */
+  private readonly zeilen = new Protokoll();
+  /** Was die letzte gelungene Übertragung auf das Board gelegt hat (Dateiname → Bytes); die Probe vergleicht damit. */
+  private letzteDateien: Record<string, number> = {};
   private callbacks: CalliopeCallbacks;
   private einstellungen: CalliopeEinstellungen;
   /** Meldet den Beobachter für „abgezogen“ ab — nur gesetzt, wenn er eingesetzt wurde. */
@@ -169,6 +182,17 @@ export class CalliopeVerbindung {
     } else if (webUsbUnterstuetzt()) {
       navigator.usb.addEventListener("disconnect", this.beiAbziehen);
     }
+  }
+
+  /** Schreibt in die Konsole und ins Gedächtnis dieser Verbindung. */
+  private log(...teile: unknown[]): void {
+    protokoll(...teile);
+    this.zeilen.schreibe(...teile);
+  }
+
+  /** Die letzten Zeilen des Protokolls, älteste zuerst. */
+  uebertragungsprotokoll(): string[] {
+    return this.zeilen.zeilen();
   }
 
   /** WebUSB gilt auch als vorhanden, wenn jemand den Auswahldialog ersetzt hat. */
@@ -220,8 +244,8 @@ export class CalliopeVerbindung {
       return false;
     }
 
-    protokoll("Gerät gewählt:", this.geraet.productName ?? "(ohne Namen)");
-    beschreibeSchnittstellen(this.geraet);
+    this.log("Gerät gewählt:", this.geraet.productName ?? "(ohne Namen)");
+    beschreibeSchnittstellen(this.geraet, (...teile) => this.log(...teile));
 
     const link: DapLinkTeil = this.einstellungen.erzeugeLink
       ? this.einstellungen.erzeugeLink(this.geraet)
@@ -236,11 +260,11 @@ export class CalliopeVerbindung {
 
     // Schritt 1: die eigentliche Verbindung. Ohne sie geht gar nichts.
     try {
-      protokoll("verbinde …");
+      this.log("verbinde …");
       await mitZeitlimit(link.connect(), 10000, "Verbinden mit dem Board");
-      protokoll("verbunden");
+      this.log("verbunden");
     } catch (fehler) {
-      protokoll("Verbinden fehlgeschlagen:", fehler);
+      this.log("Verbinden fehlgeschlagen:", fehler);
       // Das Gerät aufräumen, sonst hängt es halb geöffnet und der nächste
       // Versuch scheitert schon am Öffnen. Nach einer Zeitüberschreitung läuft
       // der ursprüngliche Aufruf im Hintergrund weiter — mehr als der Versuch
@@ -258,6 +282,8 @@ export class CalliopeVerbindung {
 
     this.link = link;
     this.replUnbrauchbar = false;
+    // Neue Sitzung: Was auf dem Board liegt, weiß niemand, bis wieder übertragen wurde.
+    this.letzteDateien = {};
     this.callbacks.onStatus("verbunden");
 
     // Schritt 2: die serielle Konsole. Bewusst NACH dem Statuswechsel und
@@ -280,10 +306,10 @@ export class CalliopeVerbindung {
       );
       this.starteMitlesen(link);
       this.seriellLaeuft = true;
-      protokoll("serielle Konsole läuft");
+      this.log("serielle Konsole läuft");
     } catch (fehler) {
       this.seriellLaeuft = false;
-      protokoll("serielle Konsole nicht verfügbar:", fehler);
+      this.log("serielle Konsole nicht verfügbar:", fehler);
       this.callbacks.onSeriellNichtVerfuegbar();
     }
   }
@@ -303,7 +329,7 @@ export class CalliopeVerbindung {
       // Die Schleife ist abgebrochen — ab jetzt kommt nichts mehr.
       if (this.link !== link) return;
       this.seriellLaeuft = false;
-      protokoll("Mitlesen abgebrochen:", fehler);
+      this.log("Mitlesen abgebrochen:", fehler);
       this.callbacks.onSeriellNichtVerfuegbar();
     });
   }
@@ -345,21 +371,39 @@ export class CalliopeVerbindung {
     if (!this.link) return false;
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
+    // Bis zum Ende ist unklar, was auf dem Board liegt; nur eine gelungene Übertragung setzt es wieder.
+    this.letzteDateien = {};
+    const start = Date.now();
+    const groessen = groessenVon(dateien);
+    this.log(
+      "Übertragung beginnt:",
+      Object.entries(groessen).map(([name, bytes]) => `${name} ${bytes} Bytes`).join(", ") || "(keine Dateien)",
+      `· .hex ${hex.length} Zeichen`,
+    );
 
     if (this.seriellLaeuft && !this.replUnbrauchbar) {
       try {
         await this.ueberRepl(dateien);
-        protokoll("über die REPL übertragen");
+        this.log("über die REPL übertragen");
+        this.log("Dauer:", Date.now() - start, "ms");
+        this.letzteDateien = groessen;
         this.callbacks.onFortschritt(1);
         this.callbacks.onStatus("verbunden");
         return "schnell";
       } catch (fehler) {
         this.replUnbrauchbar = true;
-        protokoll("REPL-Weg nicht möglich, flashe vollständig:", fehler);
+        this.log("REPL-Weg nicht möglich, flashe vollständig:", fehler);
       }
+    } else {
+      this.log("schneller Weg übersprungen:", this.seriellLaeuft ? "in dieser Verbindung schon gescheitert" : "keine serielle Konsole");
     }
 
-    return (await this.vollFlashen(hex)) ? "vollstaendig" : false;
+    const gelungen = await this.vollFlashen(hex);
+    if (gelungen) {
+      this.letzteDateien = groessen;
+      this.log("Dauer:", Date.now() - start, "ms");
+    }
+    return gelungen ? "vollstaendig" : false;
   }
 
   /**
@@ -397,24 +441,9 @@ export class CalliopeVerbindung {
         ...reihenfolge.map(([name, inhalt]) => dateiSchreibProgramm(name, inhalt)),
       ];
       for (const programm of durchlaeufe) {
-        this.replPuffer = "";
-        for (const haeppchen of inHaeppchen(programm)) {
-          await link.serialWrite(haeppchen);
-          // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
-          // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
-          // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
-          // Programm fiele erst auf dem Board auf.
-          await warte(5);
-        }
-        await link.serialWrite(AUSFUEHREN);
-
-        // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
-        // beiden \x04 steht, ist die Fehlerausgabe.
-        const antwort = await this.warteAufAntwort("\x04>", 8000);
-        const teile = antwort.split("\x04");
-        const fehlerausgabe = (teile[1] ?? "").trim();
-        if (fehlerausgabe) {
-          throw new Error(`Board meldet: ${fehlerausgabe.split("\n").pop()}`);
+        const { fehler } = await this.fuehreAus(link, programm, 8000);
+        if (fehler) {
+          throw new Error(`Board meldet: ${fehler.split("\n").pop()}`);
         }
       }
 
@@ -439,6 +468,82 @@ export class CalliopeVerbindung {
     }
   }
 
+  /**
+   * Schickt ein Skript an die rohe REPL und wartet auf ihre Antwort: was es ausgab und was es als
+   * Fehler meldete (leer heißt gelungen). Wirft, wenn die REPL nicht innerhalb der Frist antwortet.
+   */
+  private async fuehreAus(link: DapLinkTeil, programm: string, fristMs: number): Promise<{ ausgabe: string; fehler: string }> {
+    this.replPuffer = "";
+    for (const haeppchen of inHaeppchen(programm)) {
+      await link.serialWrite(haeppchen);
+      // Kurze Atempause: DAPLink reicht die Zeichen an die UART des Boards
+      // weiter und puffert dabei nur wenig. Ohne Pause besteht die Gefahr,
+      // dass Zeichen unbemerkt verloren gehen — und ein halb angekommenes
+      // Programm fiele erst auf dem Board auf.
+      await warte(5);
+    }
+    await link.serialWrite(AUSFUEHREN);
+
+    // Die rohe REPL schließt eine Ausführung mit \x04> ab. Was zwischen den
+    // beiden \x04 steht, ist die Fehlerausgabe.
+    return zerlegeAntwort(await this.warteAufAntwort("\x04>", fristMs));
+  }
+
+  /**
+   * Fragt das Board über die rohe REPL, was es ist und was auf ihm liegt (siehe boardProbe.ts).
+   * Liest nur, schreibt nichts; danach startet main.py neu, wie nach einer Übertragung. Wirft nie:
+   * Was nicht geht, steht im Ergebnis. Gedacht für „Calliope prüfen“ im Gerätecheck und für den
+   * Hardwaretest (docs/HARDWARETEST.md).
+   */
+  async pruefeBoard(): Promise<BoardProbe> {
+    const erwartet = { ...this.letzteDateien };
+    const link = this.link;
+    if (!link) return { stand: "nicht-verbunden", messungen: [], erwartet };
+    if (this.uebertragungLaeuft) return { stand: "beschaeftigt", messungen: [], erwartet };
+    if (!this.seriellLaeuft) {
+      this.log("Probe nicht möglich: keine serielle Konsole");
+      return { stand: "keine-antwort", messungen: [], erwartet };
+    }
+
+    this.uebertragungLaeuft = true;
+    const messungen: Messung[] = [];
+    let gelungen = false;
+    this.log("Probe beginnt");
+    this.replPuffer = "";
+    try {
+      await link.serialWrite(UNTERBRECHEN + UNTERBRECHEN);
+      await warte(120);
+      this.replPuffer = "";
+      await link.serialWrite(ROH_EIN);
+      await this.warteAufAntwort("raw REPL", 2500);
+      for (const { id, skript } of MESSUNGEN) {
+        const { ausgabe, fehler } = await this.fuehreAus(link, skript, 5000);
+        const messung = leseMessung(id, ausgabe, fehler);
+        messungen.push(messung);
+        this.log("Probe", id, messung.ok ? "→" : "Fehler:", messung.wert);
+      }
+      gelungen = true;
+    } catch (fehler) {
+      this.log("Probe abgebrochen:", fehler);
+    } finally {
+      try {
+        // Wie nach einer Übertragung: zurück in die normale REPL, bei Erfolg Neustart (main.py läuft an).
+        await link.serialWrite(ROH_AUS);
+        if (gelungen) {
+          await warte(60);
+          this.replPuffer = null;
+          await link.serialWrite(AUSFUEHREN);
+        }
+      } catch {
+        /* Verbindung ist ohnehin hin. */
+      }
+      this.replPuffer = null;
+      this.uebertragungLaeuft = false;
+    }
+    this.log("Probe", gelungen ? "fertig" : "ohne Antwort");
+    return { stand: gelungen ? "ok" : "keine-antwort", messungen, erwartet };
+  }
+
   /** Wartet, bis der Mitschnitt das Muster enthält, und gibt ihn zurück. */
   private async warteAufAntwort(muster: string, ms: number): Promise<string> {
     const ende = Date.now() + ms;
@@ -454,17 +559,17 @@ export class CalliopeVerbindung {
     if (!this.link) return false;
     if (this.seriellLaeuft) this.link.stopSerialRead();
     try {
-      protokoll("flashe vollständig:", hex.length, "Zeichen …");
+      this.log("flashe vollständig:", hex.length, "Zeichen …");
       await mitZeitlimit(
         this.link.flash(new TextEncoder().encode(hex)),
         120000,
         "Übertragen",
       );
-      protokoll("Übertragung fertig");
+      this.log("Übertragung fertig");
       this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
       return true;
     } catch (fehler) {
-      protokoll("Übertragung fehlgeschlagen:", fehler);
+      this.log("Übertragung fehlgeschlagen:", fehler);
       // Wurde das Kabel mitten im Flashen gezogen, hat beiAbziehen schon „getrennt“ gemeldet: Dabei bleibt es.
       this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
       this.callbacks.onFehler(uebersetzeFehler(fehler));

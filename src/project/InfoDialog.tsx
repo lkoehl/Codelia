@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { SchliessenIcon } from "../icons";
-import { GeraeteCheck } from "../pwa/GeraeteCheck";
+import { GeraeteCheck, type BoardZugriff } from "../pwa/GeraeteCheck";
 import { DATENHINWEIS, LIZENZEN, VERSION } from "../release";
 
 interface Props {
@@ -9,10 +9,12 @@ interface Props {
   installieren?: () => void;
   /** Auf iPad und iPhone: Hinweis auf „Zum Home-Bildschirm“. */
   zeigeAppleHinweis?: boolean;
+  /** Der angeschlossene Calliope für den Gerätecheck. */
+  board?: BoardZugriff;
 }
 
 /** Die rechtlichen und Release-Informationen bleiben offline mit der PWA verfügbar. */
-export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis }: Props) {
+export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis, board }: Props) {
   useEffect(() => {
     const beiTaste = (event: KeyboardEvent) => {
       if (event.key === "Escape") onSchliessen();
@@ -55,7 +57,7 @@ export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis }: Pr
           </section>
         )}
 
-        <GeraeteCheck />
+        <GeraeteCheck board={board} />
 
         <section aria-labelledby="datenschutz-titel">
           <h3 id="datenschutz-titel">Datenschutz</h3>

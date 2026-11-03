@@ -48,6 +48,10 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   gemeinsam benutzten Gerät seine eigene Aufgabe. Dateien: Latin-1 wird erkannt, absurde Koordinaten und
   Steuerzeichen in Texten bereinigt, gleichnamige Variablen umbenannt, Funktionsaufrufe ohne Definition abgelehnt;
   Meldungen sind Deutsch, eine nicht lesbare Aufgabe in einem Projekt wird gemeldet statt still verworfen.
+- Hardwaretest vorbereitet: Im Gerätecheck fragt „Calliope prüfen“ den angeschlossenen Calliope lesend nach Firmware,
+  Dateien, freiem Speicher und der Größe von `main.py` und vergleicht sie mit der letzten Übertragung (Zeichenverlust
+  auf der Leitung würde so sichtbar); „Bericht kopieren“ legt Gerätecheck, Antworten des Calliope und ein
+  Übertragungsprotokoll mit Uhrzeiten in die Zwischenablage (ohne Projekte). Protokollbogen: docs/HARDWARETEST.md.
 - Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator),
   Testklasse (182 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und

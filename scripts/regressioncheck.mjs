@@ -29,6 +29,11 @@ import { generateSimJs } from '../src/sim/generator.ts';
 import { Maschine, SimFehler, SimGestoppt } from '../src/sim/machine.ts';
 import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
 import { bewerte, formatiereGroesse } from '../src/pwa/geraetepruefung.ts';
+import { bewerteProbe } from '../src/pwa/boardpruefung.ts';
+import { baueBericht } from '../src/pwa/bericht.ts';
+import { Protokoll, zeigeTeil } from '../src/device/protokoll.ts';
+import { leseMessung } from '../src/device/boardProbe.ts';
+import { zerlegeAntwort } from '../src/device/repl.ts';
 
 (fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
 Blockly.defineBlocksWithJsonArray(blockDefinitions);
@@ -1085,6 +1090,127 @@ await pruefung('Gerätecheck: Erster Besuch (Service Worker noch nicht aktiv) un
   const stand = standVon({ ...gutesGeraet, serviceWorkerAktiv: false, platz: { benutzt: 4.99e9, moeglich: 5e9 }, speichernMoeglich: false });
   assert.equal(stand.offline, 'warnung'); assert.equal(stand.platz, 'warnung'); assert.equal(stand.speichern, 'fehlt');
   assert.equal(formatiereGroesse(120 * 1024 * 1024), '120 MB');
+});
+
+// ---------- Übertragungsprotokoll, Probe am Board, Bericht (Phase 3 der Roadmap) ----------
+await pruefung('Protokoll: Uhrzeit vorn, eine Zeile je Eintrag, Fehler mit Namen, Zeilenumbrüche gefaltet', () => {
+  const p = new Protokoll(() => new Date(2026, 10, 3, 9, 8, 7, 6));
+  p.schreibe('verbunden');
+  p.schreibe('REPL-Weg nicht möglich:', new TypeError('kaputt'), 42, { a: 1 });
+  p.schreibe('Traceback:\r\n  File "main.py"\nNameError');
+  assert.deepEqual(p.zeilen(), [
+    '09:08:07.006 verbunden',
+    '09:08:07.006 REPL-Weg nicht möglich: TypeError: kaputt 42 {"a":1}',
+    '09:08:07.006 Traceback: / File "main.py" / NameError',
+  ]);
+  const kopie = p.zeilen(); kopie.length = 0;
+  assert.equal(p.zeilen().length, 3, 'zeilen() liefert eine Kopie');
+});
+await pruefung('Protokoll: Es behält nur die letzten Zeilen, kürzt lange und wirft nie', () => {
+  const p = new Protokoll(() => new Date(2026, 0, 1, 0, 0, 0, 0), 5);
+  for (let i = 1; i <= 12; i++) p.schreibe(`Zeile ${i}`);
+  assert.deepEqual(p.zeilen().map((z) => z.slice(13)), ['Zeile 8', 'Zeile 9', 'Zeile 10', 'Zeile 11', 'Zeile 12']);
+  const lang = new Protokoll(); lang.schreibe('x'.repeat(5000));
+  assert.ok(lang.zeilen()[0].length < 330 && lang.zeilen()[0].endsWith('…'));
+  const zirkel = {}; zirkel.selbst = zirkel;
+  const boese = { toString() { throw new Error('nein'); }, toJSON() { throw new Error('nein'); } };
+  const sicher = new Protokoll();
+  assert.doesNotThrow(() => { sicher.schreibe(zirkel, boese, Symbol('s'), 10n, undefined, null); sicher.schreibe('danach'); });
+  assert.match(sicher.zeilen()[0], /\(nicht darstellbar\)/);
+  assert.match(sicher.zeilen()[0], /Symbol\(s\) 10 undefined null/);
+  assert.equal(sicher.zeilen().length, 2, 'ein schwieriger Wert kostet keine Zeile');
+  assert.equal(zeigeTeil(new Error('x')), 'Error: x');
+  const kaputteUhr = new Protokoll(() => { throw new Error('keine Uhr'); });
+  assert.doesNotThrow(() => kaputteUhr.schreibe('a'));
+  assert.deepEqual(kaputteUhr.zeilen(), []);
+});
+await pruefung('Antwort der rohen REPL: Ausgabe und Fehlerausgabe getrennt, auch bei Fehler nach Ausgabe', () => {
+  assert.deepEqual(zerlegeAntwort('OK1234\r\n\x04\x04>'), { ausgabe: '1234', fehler: '' });
+  assert.deepEqual(zerlegeAntwort('OK\x04\x04>'), { ausgabe: '', fehler: '' });
+  assert.deepEqual(zerlegeAntwort("OK\x04Traceback (most recent call last):\r\n  File \"<stdin>\", line 2\r\nOSError: [Errno 2] ENOENT\r\n\x04>"),
+    { ausgabe: '', fehler: 'Traceback (most recent call last):\r\n  File "<stdin>", line 2\r\nOSError: [Errno 2] ENOENT' });
+  assert.deepEqual(zerlegeAntwort('OK[1, 2]\r\n\x04AttributeError: x\x04>'), { ausgabe: '[1, 2]', fehler: 'AttributeError: x' });
+  // Eine Ausgabe, die selbst „OK“ enthält, bleibt heil: Nur das erste zählt.
+  assert.equal(zerlegeAntwort('OKOK gut\r\n\x04\x04>').ausgabe, 'OK gut');
+  assert.deepEqual(leseMessung('groesse', '1234', ''), { id: 'groesse', ok: true, wert: '1234' });
+  assert.deepEqual(leseMessung('groesse', '', 'Traceback (most recent call last):\n  File "<stdin>", line 2\nOSError: [Errno 2] ENOENT'),
+    { id: 'groesse', ok: false, wert: 'OSError: [Errno 2] ENOENT' });
+  assert.equal(leseMessung('dateien', "['a.py',\n 'b.py']", '').wert, "['a.py', 'b.py']");
+  assert.ok(leseMessung('dateien', 'x'.repeat(2000), '').wert.length <= 401);
+});
+
+const probeOk = (ueberschreibe = {}) => ({
+  stand: 'ok',
+  erwartet: { 'main.py': 120 },
+  messungen: [
+    { id: 'firmware', ok: true, wert: "(sysname='microbit', release='2.0.0')" },
+    { id: 'speicher', ok: true, wert: '58112' },
+    { id: 'dateien', ok: true, wert: "['main.py']" },
+    { id: 'groesse', ok: true, wert: '120' },
+    { id: 'status', ok: true, wert: '(32768, 0, 0, 0, 0, 0, 120, 0, 0, 0)' },
+    { id: 'inhalt', ok: true, wert: '120' },
+  ],
+  ...ueberschreibe,
+});
+const mitMessung = (probe, id, aenderung) => ({ ...probe, messungen: probe.messungen.map((m) => (m.id === id ? { ...m, ...aenderung } : m)) });
+const zeilen = (probe) => Object.fromEntries(bewerteProbe(probe).map((p) => [p.id, `${p.stand}: ${p.kurz}`]));
+
+await pruefung('Probe bewerten: alles in Ordnung, wenn main.py so groß ist wie übertragen', () => {
+  assert.deepEqual(zeilen(probeOk()), {
+    board: 'ok: antwortet', 'board-main': 'ok: 120 Bytes, wie übertragen', 'board-groesse': 'ok: geht', 'board-speicher': 'ok: 57 KB',
+  });
+});
+await pruefung('Probe bewerten: weicht die Größe ab, fehlt main.py „wie übertragen“ — mit Hinweis', () => {
+  const abweichung = mitMessung(mitMessung(probeOk(), 'groesse', { wert: '119' }), 'inhalt', { wert: '119' });
+  assert.equal(zeilen(abweichung)['board-main'], 'fehlt: 119 statt 120 Bytes');
+  assert.ok(bewerteProbe(abweichung).find((p) => p.id === 'board-main').hinweis.length > 40);
+  // Die Größe kommt aus os.size; fehlt die Funktion, zählt die Länge des Inhalts.
+  const ohneSize = mitMessung(probeOk(), 'groesse', { ok: false, wert: "AttributeError: 'module' object has no attribute 'size'" });
+  assert.equal(zeilen(ohneSize)['board-main'], 'ok: 120 Bytes, wie übertragen');
+  assert.equal(zeilen(ohneSize)['board-groesse'], 'warnung: geht nicht');
+  const keineGroesse = mitMessung(ohneSize, 'inhalt', { ok: false, wert: 'MemoryError' });
+  assert.equal(zeilen(keineGroesse)['board-main'], 'warnung: Größe unbekannt');
+});
+await pruefung('Probe bewerten: ohne Erwartung steht nur die Größe, ohne main.py ein Hinweis, und ENOENT ist kein Mangel der Firmware', () => {
+  assert.equal(zeilen(probeOk({ erwartet: {} }))['board-main'], 'ok: 120 Bytes');
+  const leer = mitMessung(mitMessung(mitMessung(probeOk({ erwartet: {} }), 'dateien', { wert: '[]' }),
+    'groesse', { ok: false, wert: 'OSError: [Errno 2] ENOENT' }), 'inhalt', { ok: false, wert: 'OSError: [Errno 2] ENOENT' });
+  assert.equal(zeilen(leer)['board-main'], 'warnung: fehlt');
+  assert.equal(zeilen(leer)['board-groesse'], 'ok: geht');
+});
+await pruefung('Probe bewerten: ohne Antwort, nicht verbunden oder beschäftigt gibt es eine einzige Zeile mit Hinweis', () => {
+  for (const [stand, erwartet] of [['keine-antwort', 'fehlt'], ['nicht-verbunden', 'warnung'], ['beschaeftigt', 'warnung']]) {
+    const punkte = bewerteProbe({ stand, messungen: [], erwartet: {} });
+    assert.equal(punkte.length, 1, stand);
+    assert.equal(punkte[0].stand, erwartet, stand);
+    assert.ok(punkte[0].hinweis.length > 30, stand);
+  }
+  assert.equal(zeilen(mitMessung(probeOk(), 'speicher', { ok: false, wert: 'AttributeError' }))['board-speicher'], 'warnung: unbekannt');
+});
+
+const berichtAngaben = (ueberschreibe = {}) => ({
+  version: '0.3.0', zeit: new Date(2026, 10, 3, 14, 5), adresse: 'https://schule.example/codelia/', browser: 'Mozilla/5.0 (X11; CrOS) Chrome/130',
+  bildschirm: '1366×768, Faktor 1', punkte: bewerte(gutesGeraet), board: probeOk(),
+  protokoll: ['14:00:01.000 verbunden', '14:00:09.250 über die REPL übertragen'], ...ueberschreibe,
+});
+await pruefung('Bericht: Gerätecheck, Probe und Protokoll stehen darin, Abschnitt für Abschnitt', () => {
+  const text = baueBericht(berichtAngaben());
+  assert.match(text, /^Codelia 0\.3\.0 – Bericht vom Gerät\nZeit: 2026-11-03 14:05\nAdresse: https:\/\/schule\.example\/codelia\/\nBrowser: Mozilla\/5\.0 \(X11; CrOS\) Chrome\/130\nBildschirm: 1366×768, Faktor 1\n/);
+  assert.match(text, /\nGerätecheck\n✓ Sichere Adresse \(HTTPS\): ja\n/);
+  assert.match(text, /\nCalliope mini\nStand: hat geantwortet\n✓ firmware: \(sysname='microbit', release='2\.0\.0'\)\n/);
+  assert.match(text, /\n✓ groesse: 120\n/);
+  assert.match(text, /\nZuletzt übertragen: main\.py 120 Bytes\n✓ Calliope mini: antwortet\n✓ main\.py: 120 Bytes, wie übertragen\n/);
+  assert.match(text, /\nÜbertragungsprotokoll \(2 Zeilen\)\n14:00:01\.000 verbunden\n14:00:09\.250 über die REPL übertragen\n$/);
+});
+await pruefung('Bericht: Was nicht lief, sagt der Bericht; eine Abweichung steht im Klartext; es steht nichts Fremdes darin', () => {
+  const leer = baueBericht(berichtAngaben({ punkte: [], board: null, protokoll: [] }));
+  assert.match(leer, /\nGerätecheck\n\(nicht ausgeführt\)\n/);
+  assert.match(leer, /\nCalliope mini\n\(nicht geprüft\)\n/);
+  assert.match(leer, /\nÜbertragungsprotokoll \(0 Zeilen\)\n\(leer\)\n$/);
+  const abweichung = baueBericht(berichtAngaben({ board: mitMessung(mitMessung(probeOk(), 'groesse', { wert: '119' }), 'inhalt', { wert: '119' }) }));
+  assert.match(abweichung, /\n✗ main\.py: 119 statt 120 Bytes\n/);
+  assert.match(baueBericht(berichtAngaben({ board: { stand: 'keine-antwort', messungen: [], erwartet: {} } })), /\nStand: keine Antwort der rohen REPL\nZuletzt übertragen: \(seit dem Verbinden nichts\)\n✗ Calliope mini: antwortet nicht\n/);
+  assert.match(baueBericht(berichtAngaben({ protokoll: ['eine'] })), /\(1 Zeile\)\n/);
 });
 
 if (fehlschlaege.length) {
