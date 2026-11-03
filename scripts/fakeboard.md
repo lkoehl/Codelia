@@ -19,7 +19,7 @@ Dauer rund 13 Sekunden (vier Prüfungen laufen zugleich), braucht `python3` wie 
 
 Eine rote Prüfung bricht die anderen nicht ab. Am Ende steht die Liste der Fehlschläge, der Exit-Code ist dann 1. Bei einem Fehlschlag steht das Protokoll des Boards und der App dabei (letzte Zeilen).
 
-### Was geprüft wird (39 Prüfungen, vier davon mit bekanntem Fehler)
+### Was geprüft wird (39 Prüfungen, eine davon mit bekanntem Fehler)
 
 - **Die Nachbildung selbst:** Ereignisnamen und Methoden gegen dapjs; Dateisystemgröße und Platzrechnung (Chunks zu 128 Bytes) gegen `@microbit/microbit-fs`; die rohe REPL spricht wie MicroPython; Skripte in unbekannter Form werden laut abgelehnt; **die Skripte aus `repl.ts` und `calliope.ts` werden mit CPython gegengelesen** (60 zufällige Dateiinhalte mit Emoji, NUL, Backslashes und halben Surrogaten plus 12 Randfälle, jeweils Ergebnis und Dateien).
 - **Der schnelle Weg (rohe REPL):** schreibt `main.py` und genau die Treiber, die das Programm importiert; räumt nicht mehr gebrauchte Treiber ab; Treiber vor `main.py`; ergibt für fünf Programme dasselbe Dateisystem wie das Flashen der `.hex`; Status und Fortschritt (`uebertraegt`, 0, 1, `verbunden`); Schreibzugriffe höchstens 32 Zeichen; 115200 Baud; Dateien von 0 bis 1000 Zeichen und mit Umlauten, Anführungszeichen, Backslashes, Emoji kommen byte-genau an.
@@ -31,14 +31,13 @@ Eine rote Prüfung bricht die anderen nicht ab. Am Ende steht die Liste der Fehl
 
 ### Bekannte Fehler in `calliope.ts` und `repl.ts`
 
-Vier Prüfungen verlangen Verhalten, das der Code heute nicht hat. Sie stehen als `BEKANNT` in `boardcheck.mjs`, zählen als Warnung (⚠) und lassen den Lauf grün; mit `--streng` werden sie rot. Ist einer behoben, meldet die Prüfung „scheint behoben“, und die Markierung kann weg.
+Eine Prüfung verlangt Verhalten, das der Code heute nicht hat. Sie steht als `BEKANNT` in `boardcheck.mjs`, zählt als Warnung (⚠) und lässt den Lauf grün; mit `--streng` wird sie rot. Ist der Fehler behoben, meldet die Prüfung „scheint behoben“, und die Markierung kann weg.
 
 | Kennung | Was passiert | Wirkung | Behebung |
 | --- | --- | --- | --- |
-| `abziehen-flash` | `vollFlashen` setzt nach einem Fehlschlag unbedingt „verbunden“. Hat `beiAbziehen` vorher schon „getrennt“ gemeldet (Chrome meldet beides, die Reihenfolge ist offen), bleibt die Oberfläche auf „verbunden“ ohne Verbindung. `trennen()` kehrt ohne Verbindung sofort zurück und meldet nichts, `uebertragen()` liefert still `false`. | Kabel gezogen oder gewackelt mitten im Flashen: „Übertragen“ und „Trennen“ tun nichts mehr, nur Neuladen der Seite hilft (im Versuch bestätigt). | In `vollFlashen` nur dann „verbunden“ melden, wenn `this.link` noch da ist; `trennen()` auch ohne Verbindung „getrennt“ melden. |
-| `gleichzeitig` | `uebertragen` hat keine Sperre. In `App.tsx` wird der Knopf erst gesperrt, wenn die Übertragung beginnt; davor liegen `erzeugeHex()` und dort `buildHex` (synchron, blockiert die Seite). Im Browser mit `?fakeboard` nachgestellt: Der Knopf blieb nach dem Klick zwischen unter 0,15 s und 4,8 s frei (je nach Auslastung, am längsten bei der ersten Übertragung nach dem Laden), und ein zweiter Klick in dieser Zeit startete eine zweite, gleichzeitige Übertragung. | Beide teilen sich Mitschnitt und rohe REPL. Wie es ausgeht, hängt vom Takt ab: Im Browser liefen beide einmal sauber durch; in der Prüfung (zweiter Start mitten im Skript des ersten) scheitern beide und flashen beide (zwei Flash-Abläufe zugleich auf einer DAPLink sind unerprobt). | In `uebertragen` eine Sperre (`if (this.laeuft) return false`, Freigabe im `finally`); in `handleUebertragen` den Klick sofort sperren, nicht erst nach `erzeugeHex()`. |
 | `zeichenverlust` | Nach dem Schreiben wird nichts zurückgelesen. Geht auf dem Weg DAPLink → UART ein Zeichen verloren, liegt eine verfälschte `main.py` auf dem Board, und `uebertragen` meldet „schnell“. | Unbekannte Wahrscheinlichkeit (die 5 ms Pause je 32 Zeichen soll es verhindern; belegt ist es nicht). Folge: seltsamer SyntaxError auf dem Board oder ein stillschweigend anderes Programm. | Nach jeder Datei die Größe zurücklesen (in der rohen REPL etwa `print(os.stat(name)[6])`; die Firmware kennt `stat`, am Gerät gegenprüfen) und bei Abweichung auf den Vollflash zurückfallen. Die Prüfung steht bereit; die Nachbildung müsste dafür `print` und `os.stat` lesen können (`leseSkript`). |
-| `emoji-grenze` | `dateiSchreibProgramm` schneidet mit `slice` nach UTF-16-Einheiten. Ragt ein Emoji über die 128er-Grenze, wird aus seinen beiden Hälften je ein U+FFFD. | Nur Text mit Zeichen außerhalb der Grundebene an genau dieser Stelle; das Programm läuft, der Text ist verfälscht. | An Codepunkt-Grenzen schneiden (`for (const zeichen of inhalt)`) oder erst kodieren und dann Bytes trennen. |
+
+Drei weitere Fehler, die diese Prüfungen gefunden haben, sind behoben (3. November 2026): `abziehen-flash` (nach einem Fehlschlag meldete `vollFlashen` unbedingt „verbunden“, `trennen()` ohne Verbindung meldete nichts: die Oberfläche blieb hängen), `gleichzeitig` (zwei Übertragungen zugleich: `uebertragen` hat jetzt eine Sperre, der Knopf in `App.tsx` wird sofort gesperrt) und `emoji-grenze` (`dateiSchreibProgramm` schneidet jetzt an Zeichengrenzen, nicht in der Mitte eines Emoji).
 
 ### Gegenprobe: schützen die Prüfungen wirklich?
 

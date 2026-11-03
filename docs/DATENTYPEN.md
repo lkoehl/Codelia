@@ -40,7 +40,12 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 
 - Das Board rechnet mit 32-Bit-Kommazahlen und zeigt etwa sieben Stellen; der Simulator rechnet
   genauer. Bei Zahlen mit sehr vielen Nachkommastellen oder über 1e21 können sich die Texte
-  unterscheiden.
+  unterscheiden. Auch der Fall „genau eine halbe vierte Stelle“ (0,03125 oder 2,00005) kann
+  abweichen: Python rundet auf die gerade Ziffer (0,0312), der Simulator immer auf (0,0313).
+  Der Zufallsprüfer (`npm run check:fuzz`) führt solche Fälle als „offen“ oder „hingenommen“.
+- Eine Funknachricht schneidet das Board laut Firmware-Quelltext nach 29 Bytes ab (am Gerät nicht geprüft); der Simulator schickt sie ganz.
+- Wer zwei Listen mit `=` vergleicht, bekommt im Simulator „gleiche Liste“ nur bei derselben
+  Liste (Vergleich nach Verweis); auf dem Board zählt der Inhalt.
 - Farben im Vergleich (`=`) und Farben in „Text verbinden“: das Board kennt Tripel `(r, g, b)`,
   der Simulator teils Hex-Text. Farben deshalb nur an LED-Blöcke geben.
 - Listen in „Text verbinden“ werden wie in Python geschrieben (`[1, 2]`); Farben in Listen nicht.

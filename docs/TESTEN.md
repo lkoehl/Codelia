@@ -4,22 +4,32 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 
 ## Auf einen Blick
 
+`npm run check` führt alle Prüfungen ohne Browser nacheinander aus (rund 30 Sekunden, braucht `python3`). Die Browser-Tests laufen getrennt.
+
 | Was | Befehl | Findet |
 | --- | --- | --- |
 | Blöcke und Beispiele | `npm run check:blocks` | Jeder Block und jedes Beispiel erzeugt gültiges Python und gültigen Simulatorcode |
 | Firmware und .hex | `npm run check:hex` | Aufbau der .hex, schneller USB-Weg, Größenfehler |
-| Regressionen (111) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck |
+| Regressionen (113) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck, Dateinamen |
 | Texte der Lernreihe | `npm run check:texte` | Jeder Name in „…“ in den Aufgabenkarten und Lehrkraft-Hinweisen steht wirklich so auf dem Bildschirm; Karten bleiben unter 600 Zeichen |
-| Alle schnellen Prüfungen | `npm run check` | Block-, Hex-, Regressions- und Textprüfung nacheinander |
-| Browser-Tests | `cd tests/e2e && npm ci && npx playwright test` | Bedienung im echten Chrome: Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline, Barrierefreiheit, Bilder |
+| Übertragung ohne Gerät | `npm run check:board` | Die USB-Übertragung gegen eine Nachbildung des Boards (39 Prüfungen), siehe `scripts/fakeboard.md` |
+| Testklasse | `npm run check:klasse` | 182 Dateien (kaputt, riesig, fremde Version …) und eine erzeugte Klasse mit 25 Kindern durch dieselben Wege wie in der App, siehe `tests/fixtures/README.md` |
+| Zufallsprüfer | `npm run check:fuzz` | Zufällige Programme laufen in Python und im Simulator; Abweichungen werden auf das kleinste Beispiel verkleinert, siehe `scripts/fuzz/README.md` |
+| Browser-Tests | `cd tests/e2e && npm ci && npx playwright test` | Bedienung im echten Chrome: Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline, Übertragung (Fakeboard), Testklasse, Barrierefreiheit, Bilder |
 
-`check:regressions` läuft auch teilweise: `NUR="Neustart|Variable löschen" npm run check:regressions`. Eine rote Prüfung bricht die anderen nicht ab; am Ende steht die Liste, der Exit-Code ist 1.
+`check:regressions`, `check:board` und `check:klasse` laufen auch teilweise: `NUR="Neustart|Variable löschen" npm run check:regressions`. Eine rote Prüfung bricht die anderen nicht ab; am Ende steht die Liste, der Exit-Code ist 1.
+
+## Die drei Werkzeuge, die ohne Gerät und ohne Klasse prüfen
+
+- **Fakeboard** (`src/device/fakeBoard.ts`): ein Calliope mini aus Software. Die Übertragung (`calliope.ts`, `repl.ts`) spricht mit ihm wie mit dem echten Gerät: rohe REPL, Flashen, Dateisystem, Absturzmeldung, Abziehen. `npm run check:board` prüft damit die Übertragung; im Browser macht `?fakeboard` (nur `npm run dev` und der Testbau) die Oberfläche ohne Calliope ausprobierbar, Szenarien wie `?fakeboard=absturz` stehen in `scripts/fakeboard.md`. Der normale Bau enthält es nicht. Es kann Zeitverhalten (UART-Verlust, Pausen) nicht belegen: Das bleibt Sache des echten Geräts.
+- **Zufallsprüfer** (`scripts/fuzz`): erzeugt Programme aus 58 Blocktypen und lässt sie zweimal laufen, einmal als Python (mit einer Nachbildung der Calliope-Module nach dem Firmware-Quelltext) und einmal im Simulator. Ein Lauf mit festen Startzahlen ist reproduzierbar. `bekannt.json` trennt **neu** (Exit 1), **offen** (bekannt, noch nicht behoben) und **hingenommen** (steht in [DATENTYPEN.md](DATENTYPEN.md)). Ein Eintrag ohne Treffer über viele Läufe ist wohl behoben und kann weg.
+- **Testklasse** (`scripts/klasse`, `tests/fixtures`): 182 Dateien mit der erwarteten Wirkung je Datei in `erwartung.json`; ein `befund` dort ist ein bekannter Mangel. `npm run klasse:erzeugen` macht eine Klasse mit beliebig vielen Kindern (Sicherung, Einzeldateien oder localStorage-Inhalt für den Browser). `tests/e2e/klasse.spec.ts` öffnet jede Datei im echten Chrome.
 
 ## Browser-Tests (`tests/e2e`)
 
 - Eigenes Teilprojekt, damit die Abhängigkeiten der App unberührt bleiben. Einmal `npm ci` in `tests/e2e`. Es nimmt das installierte Google Chrome; ohne Chrome `E2E_KANAL=chromium npx playwright install chromium`.
-- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund zwei Minuten durch. Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`.
-- `befunde.spec.ts`: ein Test je Fehler, den die unabhängige Prüfung von Phase 5 gefunden hat. Alle zwölf schlagen auf dem Stand davor fehl.
+- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund drei Minuten durch (268 Tests). Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`. Vom Hauptordner aus: `npm run test:e2e`.
+- `befunde.spec.ts`: ein Test je Fehler, den die unabhängige Prüfung von Phase 5 gefunden hat. Alle schlagen auf dem Stand davor fehl.
 - **Galerie** (`npx playwright test galerie`): acht Bildschirmzustände in vier Größen (Handy, Tablet, Laptop, Beamer) als Bilder in `tests/e2e/galerie/` (`laptop-start.png` …). Dazu `*.zielgroessen.json` (Tippflächen unter 44 Pixel bei Touch) und die Prüfung, dass nichts waagerecht scrollt. Die Bilder sind zum Anschauen da, kein Pixelvergleich.
 - **Barrierefreiheit** (`a11y.spec.ts`): axe-core je Zustand. Bewusst offene Verstöße gehören als `"Zustand: Regel"` in `tests/e2e/a11y-bekannt.json`; neue lassen den Test scheitern. Blockly selbst ist ausgenommen. Axe findet nur einen Teil der Probleme: Tastatur und Screenreader bleiben Handarbeit.
 
@@ -33,13 +43,20 @@ Im Fenster „Über Codelia“ → „Gerät prüfen“: HTTPS, USB, Offline-Bet
 
 ## Einen Fehler festhalten
 
-1. Test schreiben (Browser: `befunde.spec.ts`; reine Logik: eine `pruefung(...)` in `scripts/regressioncheck.mjs`) und **rot** sehen.
+1. Test schreiben (Browser: `befunde.spec.ts`; reine Logik: eine `pruefung(...)` in `scripts/regressioncheck.mjs`; Dateien: in `tests/fixtures`) und **rot** sehen.
 2. Beheben.
-3. Gegenprobe: Die Korrektur kurz zurücknehmen und prüfen, dass der Test wirklich scheitert. Ein Test, der nie rot wird, schützt nichts.
+3. Gegenprobe: Die Korrektur kurz zurücknehmen und prüfen, dass der Test wirklich scheitert. Ein Test, der nie rot wird, schützt nichts. Alle drei Werkzeuge oben wurden so geprüft (eingepflanzte Fehler: 30 beim Fakeboard, 66 bei der Testklasse, ein Saboteur im Selbsttest des Zufallsprüfers).
+
+## Was die Werkzeuge gefunden haben (und behoben ist)
+
+- Eine Reihe von mehr als 201 Blöcken wurde gespeichert, ließ sich aber nicht mehr öffnen oder aus einer Sicherung wiederherstellen; sehr lange Reihen meldeten englisch „Maximum call stack size exceeded“. Jetzt zählen nur verschachtelte Blöcke als Tiefe.
+- Übertragung: Ein zweiter Klick startete eine zweite Übertragung; Abziehen mitten im Flashen ließ die Oberfläche auf „verbunden“ hängen; ein Emoji an der Grenze zweier Schreibstücke wurde zerstört.
+- Sicherungen: Die Meldung nannte nicht, welches Projekt beschädigt ist; zu alte oder neue Fassungen meldeten „keine Projektsicherung“; alle Sicherungen hießen gleich (jetzt mit Kürzel); eine Sicherung als einzelnes Projekt geöffnet bekam keinen Hinweis; Projektnamen aus Leerzeichen oder mit Steuerzeichen, und zu lange Dateinamen.
+- Simulator: Ganze Zahlen ab etwa 3·10¹³ erschienen mit Nachkommastellen.
 
 ## Stand und Lücken
 
-- In Arbeit, **noch nicht geprüft und nicht committet**: Zufallsprüfer (`scripts/fuzz`), Attrappe des Boards (`src/device/fakeBoard.ts`, `scripts/boardcheck.mjs`, Naht in `calliope.ts`), Testklasse mit Beispieldateien (`scripts/klasse`, `scripts/klassencheck.mjs`, `tests/fixtures`). Bis zur Durchsicht liegen sie nur im Arbeitsverzeichnis und sind in keinem npm-Skript und nicht in der CI.
-- Offen aus der Prüfung von Phase 5: Die Zählschleife nimmt beim Hineinziehen die erste vorhandene Zahlvariable; eine Aufgabe mit gleicher Kennung ersetzt eine bereits geöffnete nicht; bei eingeschränkter Aufgabe tun einzelne Schalter unter „Erweiterungen“ nichts.
+- Offen, bekannt (`befund` in `tests/fixtures/erwartung.json`, „offen“ in `scripts/fuzz/bekannt.json`, ⚠ in `check:board`): Beim schnellen Weg liest niemand zurück, ob `main.py` unverändert ankam (`zeichenverlust`); eine Sicherung mit einem beschädigten Projekt scheitert ganz; zweimal Wiederherstellen verdoppelt alles; auf einem gemeinsamen Gerät öffnet eine Aufgabe das jüngste Projekt zu dieser Aufgabe, auch das eines anderen Kindes; Latin-1-Dateien werden still zu Ersatzzeichen; Koordinaten wie 1e300 erzeugen Konsolenfehler; zwei Variablen gleichen Namens verschiedener Typen aus einer Datei teilen sich im Python dieselbe Variable.
+- Offen aus der Prüfung von Phase 5: Die Zählschleife nimmt beim Hineinziehen die erste vorhandene Zahlvariable.
 - Aus der Galerie: Auf dem Handy belegt der Werkzeugkasten zwei Drittel der Breite. Langsam und Schritt für Schritt sind auf schmalen Bildschirmen mühsam, weil „Weiter“ nur im Simulator-Reiter steht.
-- CI: `.github/workflows/tests.yml` führt die Prüfungen und die Browser-Tests (mit Chromium statt Chrome) bei jedem Push und jeder Pull Request aus und hebt Bericht, Fehlerbilder und Galerie als Artefakt auf. Der Workflow ist geschrieben, aber noch nicht auf GitHub gelaufen. Der Deploy (`deploy-synology.yml`) führt nur die schnellen Prüfungen aus.
+- CI: `.github/workflows/tests.yml` führt `npm run check` und die Browser-Tests (mit Chromium statt Chrome) bei jedem Push und jeder Pull Request aus und hebt Bericht, Fehlerbilder und Galerie als Artefakt auf. Der Workflow ist geschrieben, aber noch nicht auf GitHub gelaufen. Der Deploy (`deploy-synology.yml`) führt nur die schnellen Prüfungen aus.

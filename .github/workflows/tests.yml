@@ -32,12 +32,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Braucht python3 (auf ubuntu-latest vorhanden): Der Vergleich mit echtem Python steckt in den Prüfungen.
       - name: Typecheck and checks
         run: |
           npx tsc --noEmit
-          npm run check:blocks
-          npm run check:hex
-          npm run check:regressions
+          npm run check
 
   browser:
     name: Browser-Tests

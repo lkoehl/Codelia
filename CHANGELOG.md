@@ -34,7 +34,15 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 - Gerätecheck im Fenster „Über Codelia“ (HTTPS, USB, Offline-Betrieb, Speichern, Ordner, mehrere Fenster,
   freier Platz); auf Touchgeräten sind alle Bedienelemente mindestens 44 Pixel hoch; das Board im
   Simulator ist für Screenreader eine Gruppe mit bedienbaren Tasten.
-- Prüfungen: Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
+- Behoben, gefunden von den neuen Prüfwerkzeugen: Ein Programm mit mehr als 201 Blöcken hintereinander
+  ließ sich nach dem Speichern nicht mehr öffnen; ein zweiter Klick auf „Übertragen“ startete eine zweite
+  Übertragung; Abziehen mitten im Übertragen ließ die Oberfläche auf „verbunden“ hängen; ein Emoji im
+  Programmtext konnte beim schnellen Übertragen zerstört werden; ganze Zahlen ab etwa 3·10¹³ erschienen im
+  Simulator mit Nachkommastellen. Sicherungen: Die Fehlermeldung nennt das beschädigte Projekt, die Datei
+  trägt das Kürzel, eine Sicherung als Einzelprojekt geöffnet erklärt, was zu tun ist; Projektnamen werden
+  von Steuerzeichen befreit, und lange Namen kürzen den Dateinamen.
+- Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator),
+  Testklasse (182 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und
   kennt `NUR="Muster"`. Siehe docs/TESTEN.md.
 
