@@ -5,6 +5,8 @@ import * as fieldColourNS from '@blockly/field-colour';
 import { blockDefinitions } from '../src/blocks/definitions.ts';
 import { defaultProgram } from '../src/project/defaultProgram.ts';
 import { beispielprogramme } from '../src/project/examples.ts';
+import { lernreihe } from '../src/project/lernreihe.ts';
+import { aufgabeAusBeispiel } from '../src/project/examples.ts';
 import { importiereProjekt, importiereDatei, importiereProjektsammlung } from '../src/project/file.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, schraenktEin } from '../src/project/aufgabe.ts';
 import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
@@ -406,13 +408,26 @@ function mitVariable(variable, deklaration, ...blocks) {
   return {variables:[variable], blocks:{blocks:[{type:'codelia_on_start',
     inputs:{DECLARATIONS:inp(deklaration)}, ...(chain?{next:{block:chain}}:{})}]}};
 }
+const zaehlProgramm = (von, bis, schritt) => {
+  const z = { type: 'codelia_var_number_get', fields: { VAR: { id: 'z1' } } };
+  return mitVariable({ name: 'Zahl', id: 'z1', type: 'Zahl' },
+    { type: 'codelia_var_number_declare', fields: { VAR: { id: 'z1' } }, inputs: { VALUE: inp(num(0)) } },
+    { type: 'codelia_for', fields: { VAR: { id: 'z1' } }, inputs: { VON: inp(num(von)), BIS: inp(num(bis)), SCHRITT: inp(num(schritt)), DO: inp(show(z)) } },
+    show(z));
+};
 // Feste Erwartungen: Beide Seiten müssen nicht nur übereinstimmen, sondern das Richtige zeigen.
 const ERWARTET = {
   'Division ohne .0': ['3'], 'Division mit Rest': ['3.5'], 'Drittel auf vier Stellen': ['0.3333'],
   'Text mit Kommazahl': ['Wert: 3'], 'Text aus Zahl': ['2.5'], 'Zahl aus Text': ['42'], 'Kommazahl aus Text': ['7'],
+  'Zählschleife aufwärts': ['1', '2', '3', '4', '4'], 'Zählschleife abwärts mit Schritt': ['10', '7', '4', '1', '1'],
+  'Zählschleife mit Kommazahlen': ['1', '2', '3', '4', '4'], 'Zählschleife mit Start gleich Ende': ['5', '5'],
   'Listenindex mit Kommazahl': ['8'], 'Wiederholung mit Kommazahl': ['7', '7'], 'Wahrheitswert-Variable': ['9'],
 };
 const runtimeCases = [
+  ['Zählschleife aufwärts', zaehlProgramm(1, 4, 1)],
+  ['Zählschleife abwärts mit Schritt', zaehlProgramm(10, 1, 3)],
+  ['Zählschleife mit Kommazahlen', zaehlProgramm(1.9, 4.2, 1)],
+  ['Zählschleife mit Start gleich Ende', zaehlProgramm(5, 5, 1)],
   ['Division ohne .0', program(show(div(6,2)))],
   ['Division mit Rest', program(show(div(7,2)))],
   ['Drittel auf vier Stellen', program(show(div(1,3)))],
@@ -605,6 +620,128 @@ await pruefung('Aufgabe schränkt den Werkzeugkasten ein: Bereiche, Einzelblöck
   assert.ok(namen(mitHardware).includes('CO₂-Sensor') && namen(mitHardware).includes('Erweiterungen'));
   assert.ok(!namen(baueWerkzeugkasten(['co2'], [], 'standard', { kategorien: ['Anzeige'] })).includes('CO₂-Sensor'));
   assert.ok(namen(baueWerkzeugkasten([], [])).length > 5, 'ohne Einschränkung bleibt alles');
+});
+// ---------- Die Lernreihe wird wirklich ausgeführt ----------
+// Jedes Programm läuft in CPython (mit Attrappe für den Calliope) und im Simulator, mit
+// denselben festen Eingaben und derselben Zahl an Schritten. Beide Seiten schreiben ein
+// Protokoll aus Anzeige, Warten, Funk und LEDs; die Protokolle müssen übereinstimmen.
+const reihenRunner = `
+import json, sys, types
+class Ende(Exception): pass
+cfg = json.loads(sys.stdin.readline())
+code = sys.stdin.read()
+log = []
+ticks = [0]
+def tick():
+    ticks[0] += 1
+    if ticks[0] > cfg['grenze']: raise Ende()
+class _Meta(type):
+    def __getattr__(cls, n): return 'bild:' + n
+class Image(metaclass=_Meta):
+    def __init__(self, s): self.s = s
+    def __str__(self): return 'muster:' + self.s
+def scroll(t): log.append('text:' + str(t)); tick()
+def show(b): log.append('zeige:' + str(b))
+def clear(): log.append('leer')
+def sleep(ms): log.append('warte:' + str(ms)); tick()
+display = types.SimpleNamespace(scroll=scroll, show=show, clear=clear, on=lambda: None, off=lambda: None, set_pixel=lambda *a: None, read_light_level=lambda: cfg.get('licht', 10))
+class Taste:
+    def __init__(self, an): self.an = an
+    def is_pressed(self): return self.an
+    def was_pressed(self): return self.an
+board = types.ModuleType('calliopemini')
+board.display = display; board.Image = Image; board.sleep = sleep
+board.button_a = Taste(cfg.get('a', False)); board.button_b = Taste(cfg.get('b', False))
+board.accelerometer = types.SimpleNamespace(was_gesture=lambda g: True, current_gesture=lambda: 'shake')
+board.pin_RGB = None
+board.pin_M0_SPEED = board.pin_M1_SPEED = types.SimpleNamespace(write_digital=lambda v: None)
+sys.modules['calliopemini'] = board
+neo = types.ModuleType('neopixel')
+class NeoPixel:
+    def __init__(self, *a): pass
+    def clear(self): pass
+    def show(self): pass
+    def fill(self, c): log.append('leds')
+    def __setitem__(self, i, c): log.append('leds')
+neo.NeoPixel = NeoPixel
+sys.modules['neopixel'] = neo
+radio = types.ModuleType('radio')
+radio.on = lambda: None
+radio.config = lambda **k: None
+radio.send = lambda s: log.append('funk:' + s)
+radio.receive = lambda: None
+sys.modules['radio'] = radio
+error = None
+try: exec(code, {})
+except Ende: pass
+except Exception as e: error = type(e).__name__ + ': ' + str(e)
+print(json.dumps({'log': log, 'error': error}))
+`;
+class SimEnde extends Error {}
+async function simReihenLauf(ws, cfg) {
+  const m = new Maschine(); const log = []; let ticks = 0;
+  const tick = () => { if (++ticks > cfg.grenze) throw new SimEnde(); };
+  m.laufschrift = async t => { log.push('text:' + t); tick(); };
+  m.schlafe = async ms => { log.push('warte:' + ms); tick(); };
+  m.atme = async () => {};
+  m.zeigeBild = n => { log.push('zeige:bild:' + n); };
+  m.loeschen = () => { log.push('leer'); };
+  m.taste = w => !!cfg[w];
+  m.gesteWar = () => true;
+  m.lichtstaerke = () => 4;
+  m.funkSenden = n => { log.push('funk:' + m.text(n)); };
+  m.funkNachrichtVorhanden = () => false;
+  m.rgbAlle = () => { log.push('leds'); };
+  let fehler = null;
+  try { await new AsyncFunction('m', generateSimJs(ws))(m); } catch (e) { if (!(e instanceof SimEnde)) fehler = e; }
+  const stand = m.variablenStand();
+  m.ausFunknetzEntfernen();
+  return { log, fehler, stand };
+}
+const REIHEN_LAUF = {
+  'reihe-01-hallo': { grenze: 5, erwartet: ['text:Hallo!', 'zeige:bild:HEART'] },
+  'reihe-02-herz-blinkt': { grenze: 4, anfang: ['zeige:bild:HEART', 'warte:500', 'leer', 'warte:500', 'zeige:bild:HEART'] },
+  'reihe-03-tasten': { grenze: 3, a: true, b: true, anfang: ['zeige:bild:YES', 'warte:30', 'zeige:bild:YES'] },
+  'reihe-04-zaehler': { grenze: 6, a: true, anfang: ['text:1', 'warte:30', 'text:2', 'warte:30', 'text:3'] },
+  'reihe-05-wuerfel': { grenze: 7, zufall: /^text:[1-6]$/, anfang: ['text:Schuettle mich'] },
+  'reihe-06-nachtlicht': { grenze: 3, anfang: ['leds', 'warte:100', 'leds'] },
+  'reihe-07-countdown': { grenze: 30, erwartet: ['text:5', 'warte:500', 'text:4', 'warte:500', 'text:3', 'warte:500', 'text:2', 'warte:500', 'text:1', 'warte:500', 'text:Los!'], variable: ['Sekunde', '1'] },
+  'reihe-08-text-zahl': { grenze: 10, erwartet: ['text:Ich bin Mia', 'text:Ich bin 14 Jahre alt', 'text:42'] },
+  'reihe-09-orakel': { grenze: 7, a: true, zufall: /^text:(Ja|Nein|Vielleicht|Frag spaeter)$/, anfang: ['text:Frag mich'] },
+  'reihe-10-funk': { grenze: 5, a: true, anfang: ['text:Funk', 'funk:Hallo!', 'zeige:bild:YES', 'warte:30'] },
+};
+await pruefung('Die Lernreihe ist vollständig im Laufbuch erfasst', () => {
+  assert.deepEqual(lernreihe.map(b => b.id).sort(), Object.keys(REIHEN_LAUF).sort());
+  assert.deepEqual(lernreihe.map(b => b.reihe.nummer), lernreihe.map((_, i) => i + 1), 'Nummern lückenlos und in Reihenfolge');
+  assert.ok(lernreihe.every(b => b.reihe.schritte.length >= 2 && b.reihe.ziel && b.stufe));
+  assert.ok(lernreihe.every(b => !/[äöüÄÖÜß]/.test(JSON.stringify(b.workspace.blocks)) || b.id === 'reihe-00'), 'Texte auf der Matrix ohne Umlaute');
+});
+for (const beispiel of lernreihe) {
+  const cfg = REIHEN_LAUF[beispiel.id];
+  await pruefung(`Lernreihe ${beispiel.reihe.nummer} „${beispiel.name}“ läuft in Python und Simulator gleich`, async () => {
+    const ws = arbeitsraum(beispiel.workspace);
+    const python = JSON.parse(execFileSync('python3', ['-c', reihenRunner], { input: JSON.stringify(cfg) + '\n' + generatePython(ws), encoding: 'utf8', timeout: 10000 }));
+    const sim = await simReihenLauf(ws, cfg);
+    assert.equal(python.error, null, `Python: ${python.error}`);
+    assert.equal(sim.fehler, null, `Simulator: ${sim.fehler}`);
+    // Der Vorbau jedes Programms räumt die Anzeige auf (display.clear); der Simulator tut das beim Start selbst.
+    if (python.log[0] === 'leer') python.log.shift();
+    const normal = log => cfg.zufall ? log.map(e => cfg.zufall.test(e) ? 'text:#' : e) : log;
+    assert.deepEqual(normal(sim.log), normal(python.log), 'Protokolle von Board und Simulator unterscheiden sich');
+    if (cfg.zufall) assert.ok(python.log.some(e => cfg.zufall.test(e)), 'es wurde etwas gewürfelt');
+    if (cfg.erwartet) assert.deepEqual(python.log, cfg.erwartet);
+    if (cfg.anfang) assert.deepEqual(python.log.slice(0, cfg.anfang.length), cfg.anfang);
+    if (cfg.variable) assert.equal(sim.stand.find(v => v.name === cfg.variable[0])?.text, cfg.variable[1]);
+    ws.dispose();
+  });
+}
+await pruefung('Aufgabenkarte der Lernreihe: Ziel, Schritte, Stufe und Startprogramm', () => {
+  for (const b of lernreihe) {
+    const a = aufgabeAusBeispiel(b);
+    assert.equal(a.id, b.id); assert.match(a.titel, new RegExp(`^${b.reihe.nummer}\\. `));
+    assert.equal(a.start, b.workspace); assert.ok(['einsteiger', 'standard', 'alles'].includes(a.stufe));
+  }
+  assert.equal(aufgabeAusBeispiel(beispielprogramme.find(b => b.id === 'motor-m0-test')), undefined);
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({

@@ -6,7 +6,8 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
 import { AUFGABE_DATEIENDUNG } from "./aufgabe";
-import { beispielprogramme, type Beispielprogramm } from "./examples";
+import { ausprobierProgramme, type Beispielprogramm } from "./examples";
+import { lernreihe } from "./lernreihe";
 import type { ProjektEintrag } from "./storage";
 import { liesOrdnerDatei, listeOrdnerDateien, ORDNERNAME, type OrdnerDatei, type OrdnerZustand } from "./ordner";
 import { leseKuerzel, letzteSicherung, speichereKuerzel, vorZeit } from "./sicherung";
@@ -321,13 +322,37 @@ export function ProjektDialog(props: Props) {
 
         <section className="beispiele" id="projekte-inhalt-1" role="tabpanel" aria-labelledby="projekte-reiter-1" hidden={reiter !== 1}>
           <p className="beispiele-kopf">
-            Beispiele
-            <InfoIcon thema="Beispiele">
-              <p>Jedes Beispiel wird als neues Projekt angelegt. Dein offenes Projekt bleibt unverändert.</p>
+            Lernreihe
+            <InfoIcon thema="Lernreihe">
+              <p>Zehn Programme, die aufeinander aufbauen. Jedes wird als neues Projekt mit Aufgabe angelegt. Dein offenes Projekt bleibt unverändert.</p>
+              <p>Bei Programmen „mit Lücke“ fehlt absichtlich etwas, das du ergänzen sollst.</p>
+            </InfoIcon>
+          </p>
+          <ol className="beispielliste lernreihe">
+            {lernreihe.map((beispiel) => (
+              <li key={beispiel.id}>
+                <span className="reihe-nummer" aria-hidden="true">{beispiel.reihe?.nummer}</span>
+                <div>
+                  <strong>
+                    <span className="sr-only">{beispiel.reihe?.nummer}. </span>
+                    {beispiel.name}
+                    {beispiel.reihe?.luecke && <small className="reihe-luecke">mit Lücke</small>}
+                  </strong>
+                  <span>{beispiel.beschreibung}</span>
+                </div>
+                <button className="btn-secondary" onClick={() => onBeispielOeffnen(beispiel)}>Öffnen</button>
+              </li>
+            ))}
+          </ol>
+
+          <p className="beispiele-kopf">
+            Zum Ausprobieren am Calliope
+            <InfoIcon thema="Ausprobier-Programme">
+              <p>Kleine Programme, mit denen du Sensoren, Funk oder Motoren am Calliope prüfen kannst.</p>
             </InfoIcon>
           </p>
           <ul className="beispielliste">
-            {beispielprogramme.map((beispiel) => (
+            {ausprobierProgramme.map((beispiel) => (
               <li key={beispiel.id}>
                 <div>
                   <strong>{beispiel.name}</strong>
@@ -338,7 +363,7 @@ export function ProjektDialog(props: Props) {
                   className="btn-secondary"
                   onClick={() => onBeispielOeffnen(beispiel)}
                 >
-                  Als Projekt öffnen
+                  Öffnen
                 </button>
               </li>
             ))}

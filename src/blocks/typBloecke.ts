@@ -65,6 +65,25 @@ function blockeFuer(typ: Typ): Definition[] {
 
 export const typBloeckeDefinitionen: Definition[] = [
   {
+    // Zählschleife über eine Zahl-Variable. Zählt von selbst auch abwärts, wenn der Start
+    // größer ist als das Ende; der Schritt ist immer eine positive Größe.
+    type: "codelia_for",
+    message0: "zähle %1 von %2 bis %3 mit Schritt %4",
+    args0: [
+      { type: "field_codelia_number_variable", name: "VAR" },
+      { type: "input_value", name: "VON", check: "Number" },
+      { type: "input_value", name: "BIS", check: "Number" },
+      { type: "input_value", name: "SCHRITT", check: "Number" },
+    ],
+    message1: "%1",
+    args1: [{ type: "input_statement", name: "DO" }],
+    previousStatement: null,
+    nextStatement: null,
+    inputsInline: true,
+    colour: BLOCK_FARBEN.kontrolle,
+    tooltip: "Zählt die Variable von … bis … und wiederholt die Blöcke darin bei jedem Wert. Ist der Start größer als das Ende, zählt sie abwärts.",
+  },
+  {
     // Schreibt auf dem Calliope in die serielle Ausgabe, im Simulator ins Protokoll.
     type: "codelia_print",
     message0: "gib aus %1",

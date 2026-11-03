@@ -1,97 +1,40 @@
 // Kleine, sofort ausführbare Programme für den ersten Test mit einem echten
 // Calliope mini. Jedes Beispiel wird beim Auswählen als neues Projekt kopiert;
 // das aktuell offene Projekt bleibt deshalb immer erhalten.
-import type { ErweiterungId } from "../blocks/toolbox";
+import type { ErweiterungId, Stufe } from "../blocks/toolbox";
+import {
+  block,
+  zahl,
+  text,
+  eingabe,
+  schatten,
+  kette,
+  arbeitsraum,
+  warte,
+  bild,
+  zeigeText,
+  zeigeZahl,
+  wenn,
+  taste,
+  farbe,
+  funkGruppe,
+  funkSenden,
+} from "./bausteine";
+import { lernreihe } from "./lernreihe";
+import type { AufgabenInfo } from "./aufgabe";
 
-interface ProgrammBlock {
-  type: string;
-  id: string;
-  fields?: Record<string, string | number>;
-  inputs?: Record<string, { block?: ProgrammBlock; shadow?: ProgrammBlock }>;
-  next?: { block: ProgrammBlock };
+/** Angaben, mit denen ein Beispiel Teil der Lernreihe wird (und eine Aufgabenkarte bekommt). */
+export interface ReihenAngaben {
+  /** Reihenfolge in der Lernreihe, ab 1. */
+  nummer: number;
+  /** Ein Satz: Was kannst du danach? */
+  ziel: string;
+  schritte: string[];
+  /** Zusatzaufgabe für alle, die früher fertig sind. */
+  zusatz?: string;
+  /** Im Programm fehlt absichtlich etwas, das ergänzt werden soll. */
+  luecke?: boolean;
 }
-
-function block(
-  type: string,
-  id: string,
-  extras: Omit<ProgrammBlock, "type" | "id"> = {},
-): ProgrammBlock {
-  return { type, id, ...extras };
-}
-
-function zahl(id: string, wert: number): ProgrammBlock {
-  return block("math_number", id, { fields: { NUM: wert } });
-}
-
-function text(id: string, wert: string): ProgrammBlock {
-  return block("text", id, { fields: { TEXT: wert } });
-}
-
-function eingabe(block: ProgrammBlock) {
-  return { block };
-}
-
-function schatten(block: ProgrammBlock) {
-  return { shadow: block };
-}
-
-/** Verbindet Blöcke von oben nach unten, ohne ein Objekt nachträglich zu ändern. */
-function kette(...bloecke: ProgrammBlock[]): ProgrammBlock {
-  const erster = bloecke.reduceRight<ProgrammBlock | undefined>((naechster, aktuell) => (
-    naechster ? { ...aktuell, next: { block: naechster } } : aktuell
-  ), undefined);
-  // Alle Beispielprogramme enthalten mindestens den Startblock.
-  return erster as ProgrammBlock;
-}
-
-function arbeitsraum(...bloecke: ProgrammBlock[]): object {
-  return {
-    blocks: {
-      languageVersion: 0,
-      blocks: [kette(...bloecke)],
-    },
-  };
-}
-
-const warte = (id: string, millisekunden: number) => block("codelia_wait", id, {
-  inputs: { TIME: schatten(zahl(`${id}-zeit`, millisekunden)) },
-});
-
-const bild = (id: string, image: string) => block("codelia_display_image", id, {
-  fields: { IMAGE: image },
-});
-
-const zeigeText = (id: string, wert: string | ProgrammBlock) => block("codelia_display_text", id, {
-  inputs: {
-    TEXT: typeof wert === "string"
-      ? schatten(text(`${id}-text`, wert))
-      : eingabe(wert),
-  },
-});
-
-const zeigeZahl = (id: string, wert: ProgrammBlock) => block("codelia_display_number", id, {
-  inputs: { NUM: eingabe(wert) },
-});
-
-const wenn = (id: string, bedingung: ProgrammBlock, dann: ProgrammBlock) => block("controls_if", id, {
-  inputs: { IF0: eingabe(bedingung), DO0: eingabe(dann) },
-});
-
-const taste = (id: string, button: "a" | "b") => block("codelia_button_pressed", id, {
-  fields: { BUTTON: button, MODE: "was_pressed" },
-});
-
-const farbe = (id: string, wert: string) => block("colour_picker", id, {
-  fields: { COLOUR: wert },
-});
-
-const funkGruppe = (id: string, gruppe: number) => block("codelia_radio_group", id, {
-  inputs: { GRUPPE: schatten(zahl(`${id}-gruppe`, gruppe)) },
-});
-
-const funkSenden = (id: string, nachricht: string) => block("codelia_radio_send", id, {
-  inputs: { NACHRICHT: schatten(text(`${id}-nachricht`, nachricht)) },
-});
 
 export interface Beispielprogramm {
   id: string;
@@ -101,9 +44,14 @@ export interface Beispielprogramm {
   /** Pakete, die beim Öffnen des Beispiels automatisch sichtbar werden. */
   erweiterungen?: readonly ErweiterungId[];
   workspace: object;
+  /** Wie viel der Werkzeugkasten zeigt, wenn das Beispiel geöffnet wird. */
+  stufe?: Stufe;
+  /** Gesetzt bei Programmen der Lernreihe; alle anderen sind Ausprobier-Programme. */
+  reihe?: ReihenAngaben;
 }
 
-export const beispielprogramme: readonly Beispielprogramm[] = [
+/** Kleine Programme zum Prüfen von Sensoren, Funk und Motoren am echten Calliope. */
+export const ausprobierProgramme: readonly Beispielprogramm[] = [
   {
     id: "funk-sender",
     name: "Funk: Sender",
@@ -148,44 +96,6 @@ export const beispielprogramme: readonly Beispielprogramm[] = [
               ),
             ),
             warte("funk-empfaenger-pause", 30),
-          )),
-        },
-      }),
-    ),
-  },
-  {
-    id: "blinkendes-herz",
-    name: "Blinkendes Herz",
-    beschreibung: "Prüft LED-Matrix und das Ausführen einer Endlosschleife.",
-    workspace: arbeitsraum(
-      block("codelia_on_start", "start-herz"),
-      zeigeText("gruss-herz", "Hallo!"),
-      block("codelia_forever", "immer-herz", {
-        inputs: {
-          DO: eingabe(kette(
-            bild("herz-an", "HEART"),
-            warte("herz-warte-an", 500),
-            block("codelia_display_clear", "herz-aus"),
-            warte("herz-warte-aus", 500),
-          )),
-        },
-      }),
-    ),
-  },
-  {
-    id: "tasten-antwort",
-    name: "Tasten antworten",
-    beschreibung: "Taste A zeigt ein Ja, Taste B ein Nein.",
-    hinweis: "Drücke die Tasten nacheinander; die Anzeige bestätigt jeden Druck.",
-    workspace: arbeitsraum(
-      block("codelia_on_start", "start-tasten"),
-      zeigeText("tasten-hinweis", "A ja, B nein"),
-      block("codelia_forever", "immer-tasten", {
-        inputs: {
-          DO: eingabe(kette(
-            wenn("wenn-a", taste("taste-a", "a"), bild("bild-ja", "YES")),
-            wenn("wenn-b", taste("taste-b", "b"), bild("bild-nein", "NO")),
-            warte("tasten-pause", 30),
           )),
         },
       }),
@@ -371,3 +281,21 @@ export const beispielprogramme: readonly Beispielprogramm[] = [
     ),
   },
 ];
+
+/** Alle Beispiele: erst die Lernreihe, dann die Ausprobier-Programme. */
+export const beispielprogramme: readonly Beispielprogramm[] = [...lernreihe, ...ausprobierProgramme];
+
+/** Aus einem Programm der Lernreihe wird die Aufgabe für die Aufgabenkarte. */
+export function aufgabeAusBeispiel(beispiel: Beispielprogramm): AufgabenInfo | undefined {
+  if (!beispiel.reihe) return undefined;
+  const { nummer, ziel, schritte, zusatz } = beispiel.reihe;
+  return {
+    id: beispiel.id,
+    titel: `${nummer}. ${beispiel.name}`,
+    ziel,
+    schritte: [...schritte],
+    ...(zusatz ? { zusatz } : {}),
+    start: beispiel.workspace,
+    stufe: beispiel.stufe ?? "standard",
+  };
+}

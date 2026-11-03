@@ -66,6 +66,18 @@ javascriptGenerator.forBlock["codelia_var_colour_set"] = (block) => {
 javascriptGenerator.forBlock["codelia_var_bool_declare"] = javascriptGenerator.forBlock["codelia_var_bool_set"];
 javascriptGenerator.forBlock["codelia_var_colour_declare"] = javascriptGenerator.forBlock["codelia_var_colour_set"];
 
+// Zählschleife: Die Variable bekommt bei jedem Durchlauf den nächsten Wert und behält am
+// Ende den letzten, genau wie in Python (bei leerer Zählung bleibt sie unverändert).
+javascriptGenerator.forBlock["codelia_for"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const von = javascriptGenerator.valueToCode(block, "VON", Order.NONE) || "0";
+  const bis = javascriptGenerator.valueToCode(block, "BIS", Order.NONE) || "0";
+  const schritt = javascriptGenerator.valueToCode(block, "SCHRITT", Order.NONE) || "1";
+  const rumpf = javascriptGenerator.addLoopTrap(javascriptGenerator.statementToCode(block, "DO"), block);
+  const wert = javascriptGenerator.nameDB_!.getDistinctName("zaehlwert", Names.NameType.VARIABLE);
+  return `for (const ${wert} of ${M}.zaehle(${von}, ${bis}, ${schritt})) {\n  ${name} = ${wert};\n${rumpf}}\n`;
+};
+
 javascriptGenerator.forBlock["codelia_print"] = (block) => {
   const wert = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
   return `${M}.melde(${M}.text(${wert}));\n`;

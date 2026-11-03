@@ -387,6 +387,15 @@ export class Maschine implements FunkEmpfaenger {
 
   readonly zahlAusText = zahlAusText;
 
+  /** Die Werte einer Zählschleife, wie die Hilfsfunktion zaehle() auf dem Board. */
+  *zaehle(von: unknown, bis: unknown, schritt: unknown = 1): Generator<number> {
+    const start = this.ganz(von);
+    const ende = this.ganz(bis);
+    const weite = Math.abs(this.ganz(schritt)) || 1;
+    if (start <= ende) for (let i = start; i <= ende; i += weite) yield i;
+    else for (let i = start; i >= ende; i -= weite) yield i;
+  }
+
   /** Ganze Zahl wie int() in Python: Nachkommastellen fallen weg. */
   ganz(wert: unknown): number {
     const zahl = typeof wert === "boolean" ? Number(wert) : wert;

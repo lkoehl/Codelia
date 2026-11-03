@@ -64,7 +64,7 @@ import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sp
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
-import type { Beispielprogramm } from "./project/examples";
+import { aufgabeAusBeispiel, type Beispielprogramm } from "./project/examples";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
@@ -934,6 +934,12 @@ export default function App() {
   }
 
   function handleBeispielOeffnen(beispiel: Beispielprogramm) {
+    // Programme der Lernreihe öffnen als Aufgabe (mit Aufgabenkarte); ein schon begonnenes wird fortgesetzt.
+    const reihenAufgabe = aufgabeAusBeispiel(beispiel);
+    if (reihenAufgabe) {
+      oeffneAufgabe(projektAusAufgabe(reihenAufgabe));
+      return;
+    }
     const beispielName = freierName(`Beispiel — ${beispiel.name}`);
     if (wechsleZu({
       id: neueId(), name: beispielName, workspace: beispiel.workspace,

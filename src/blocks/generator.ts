@@ -344,6 +344,15 @@ pythonGenerator.forBlock["codelia_var_bool_declare"] = pythonGenerator.forBlock[
 pythonGenerator.forBlock["codelia_var_colour_declare"] = pythonGenerator.forBlock["codelia_var_colour_set"];
 
 // Umwandlung zwischen Zahl und Text; die Hilfsfunktionen stehen im Vorbau.
+pythonGenerator.forBlock["codelia_for"] = (block) => {
+  const name = pythonGenerator.getVariableName(block.getFieldValue("VAR"));
+  const von = pythonGenerator.valueToCode(block, "VON", Order.NONE) || "0";
+  const bis = pythonGenerator.valueToCode(block, "BIS", Order.NONE) || "0";
+  const schritt = pythonGenerator.valueToCode(block, "SCHRITT", Order.NONE) || "1";
+  const rumpf = pythonGenerator.addLoopTrap(pythonGenerator.statementToCode(block, "DO") || "    pass\n", block);
+  return `for ${name} in zaehle(${von}, ${bis}, ${schritt}):\n${rumpf}`;
+};
+
 pythonGenerator.forBlock["codelia_print"] = (block) => {
   const wert = pythonGenerator.valueToCode(block, "VALUE", Order.NONE) || "''";
   return `print(text_von(${wert}))\n`;
@@ -406,6 +415,13 @@ const ZAHLEN_HILFEN: [string, string][] = [
     "        if x == int(x):\n" +
     "            return str(int(x))\n" +
     "    return str(x)\n"],
+  ["zaehle(", "def zaehle(von, bis, schritt=1):\n" +
+    "    von = int(von)\n" +
+    "    bis = int(bis)\n" +
+    "    schritt = abs(int(schritt)) or 1\n" +
+    "    if von <= bis:\n" +
+    "        return range(von, bis + 1, schritt)\n" +
+    "    return range(von, bis - 1, -schritt)\n"],
   ["zahl_aus_text(", "def zahl_aus_text(t):\n" +
     "    try:\n" +
     "        return int(t)\n" +

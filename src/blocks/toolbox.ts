@@ -183,6 +183,7 @@ const basisWerkzeugkasten = {
         block("codelia_forever"),
         block("codelia_wait", mitZahlvorgaben({ TIME: 500 })),
         block("controls_repeat_ext", mitZahlvorgaben({ TIMES: 10 })),
+        block("codelia_for", mitZahlvorgaben({ VON: 1, BIS: 10, SCHRITT: 1 })),
         block("controls_whileUntil"),
         block("controls_if"), block("controls_ifelse"),
       ],
