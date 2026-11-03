@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { SchliessenIcon } from "../icons";
+import { GeraeteCheck } from "../pwa/GeraeteCheck";
 import { DATENHINWEIS, LIZENZEN, VERSION } from "../release";
 
 interface Props {
@@ -53,6 +54,8 @@ export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis }: Pr
             )}
           </section>
         )}
+
+        <GeraeteCheck />
 
         <section aria-labelledby="datenschutz-titel">
           <h3 id="datenschutz-titel">Datenschutz</h3>

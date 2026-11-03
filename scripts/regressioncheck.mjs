@@ -26,6 +26,7 @@ import { generatePython } from '../src/blocks/generator.ts';
 import { generateSimJs } from '../src/sim/generator.ts';
 import { Maschine, SimFehler, SimGestoppt } from '../src/sim/machine.ts';
 import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
+import { bewerte, formatiereGroesse } from '../src/pwa/geraetepruefung.ts';
 
 (fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
 Blockly.defineBlocksWithJsonArray(blockDefinitions);
@@ -1007,6 +1008,30 @@ await pruefung('Variable löschen: Der Zähler einer Zählschleife lässt sich l
   assert.equal(ws.getBlockById('lesen'), null);
   assert.ok(ws.getBlockById('start'), 'der Startblock bleibt');
   ws.dispose();
+});
+
+// ---------- Gerätecheck ----------
+const gutesGeraet = { sichererKontext: true, webUsb: true, serviceWorker: true, serviceWorkerAktiv: true, speichernMoeglich: true,
+  dauerhafterSpeicher: true, ordnerWahl: true, webLocks: true, platz: { benutzt: 5e6, moeglich: 5e10 }, installiert: false };
+const standVon = (umgebung) => Object.fromEntries(bewerte(umgebung).map((p) => [p.id, p.stand]));
+await pruefung('Gerätecheck: Ein Computer mit Chrome über HTTPS besteht alles', () => {
+  const stand = standVon(gutesGeraet);
+  assert.ok(Object.values(stand).every((s) => s === 'ok'), JSON.stringify(stand));
+  assert.equal(bewerte(gutesGeraet).find((p) => p.id === 'platz').kurz, '46,6 GB frei');
+});
+await pruefung('Gerätecheck: iPad mit Safari (kein USB, kein Ordner, keine Sperren) bekommt Hinweise, aber nichts fehlt', () => {
+  const stand = standVon({ ...gutesGeraet, webUsb: false, ordnerWahl: false, webLocks: false, dauerhafterSpeicher: false });
+  assert.deepEqual(stand, { https: 'ok', usb: 'warnung', offline: 'ok', speichern: 'ok', dauerhaft: 'warnung', ordner: 'warnung', fenster: 'warnung', platz: 'ok', app: 'ok' });
+  for (const p of bewerte({ ...gutesGeraet, webUsb: false }).filter((x) => x.stand !== 'ok')) assert.ok(p.hinweis.length > 20, `Hinweis zu ${p.id}`);
+});
+await pruefung('Gerätecheck: Ohne HTTPS fehlen Offline-Betrieb und sicherer Zugriff, USB geht nicht', () => {
+  const stand = standVon({ ...gutesGeraet, sichererKontext: false, serviceWorker: false, serviceWorkerAktiv: false });
+  assert.equal(stand.https, 'fehlt'); assert.equal(stand.offline, 'fehlt'); assert.equal(stand.usb, 'warnung');
+});
+await pruefung('Gerätecheck: Erster Besuch (Service Worker noch nicht aktiv) und fast voller Speicher', () => {
+  const stand = standVon({ ...gutesGeraet, serviceWorkerAktiv: false, platz: { benutzt: 4.99e9, moeglich: 5e9 }, speichernMoeglich: false });
+  assert.equal(stand.offline, 'warnung'); assert.equal(stand.platz, 'warnung'); assert.equal(stand.speichern, 'fehlt');
+  assert.equal(formatiereGroesse(120 * 1024 * 1024), '120 MB');
 });
 
 if (fehlschlaege.length) {

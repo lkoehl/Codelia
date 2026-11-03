@@ -1039,6 +1039,37 @@ body {
   font-size: 0.86rem;
 }
 
+/* Gerätecheck: eine Zeile je Punkt, links das Zeichen, rechts das Ergebnis. */
+.geraetecheck {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.geraetecheck li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 7px;
+  background: var(--paper);
+  font-size: 0.88rem;
+}
+
+.geraetecheck-zeichen {
+  font-weight: 700;
+  text-align: center;
+}
+
+.geraetecheck-ok .geraetecheck-zeichen { color: var(--ok-strong); }
+.geraetecheck-warnung .geraetecheck-zeichen { color: #8a5200; }
+.geraetecheck-fehlt .geraetecheck-zeichen { color: #b3362b; }
+.geraetecheck-kurz { color: var(--ink-soft); }
+.geraetecheck-fazit { margin: 0.5rem 0 0; font-weight: 700; }
+
 .dialog-leer {
   margin: 0 0 1rem;
   color: var(--ink-soft);
@@ -1701,6 +1732,12 @@ button:focus-visible, summary:focus-visible {
 }
 @media (pointer: coarse) {
   .icon-btn, .btn-klein { min-width: 44px; min-height: 44px; }
+  /* Alles, was man antippt, ist mindestens 44 Pixel hoch (Empfehlung von Apple und WCAG 2.5.5).
+     „!important“, weil viele Klassen weiter oben eigene Mindesthöhen von 34 bis 42 Pixeln setzen. */
+  button, select, summary,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    min-height: 44px !important;
+  }
 }
 
 /* Variablenleiste unter dem Simulator */

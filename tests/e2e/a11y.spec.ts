@@ -73,6 +73,9 @@ test("Dialog „Aufgabe für die Klasse“", async ({ page }) => {
 test("Dialog „Über Codelia“", async ({ page }) => {
   await startApp(page);
   await page.getByRole("button", { name: /Über Codelia/ }).click();
-  await expect(page.getByRole("dialog", { name: /Über Codelia/ })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: /Über Codelia/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Gerät prüfen" }).click();
+  await expect(dialog.getByRole("list", { name: "Ergebnis des Gerätechecks" })).toBeVisible();
   await pruefe(page, "ueber");
 });
