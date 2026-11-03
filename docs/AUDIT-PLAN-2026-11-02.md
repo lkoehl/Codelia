@@ -104,13 +104,18 @@ Aufwand: S unter 1 Tag, M einige Tage, L etwa eine Woche oder mehr.
 ### Reihenfolge
 Schritt 8 zuerst. Danach Phase 1, dann 19–21, dann 13–15, dann 9–12, dann Phase 5.
 
-## Stand der Umsetzung (2. November 2026)
+## Stand der Umsetzung (3. November 2026)
 
-Umgesetzt und committet: Phasen 1 bis 4 (Schritte 2 bis 6, 8 bis 23; Schritt 24 entfiel). Alle Prüfungen
-laufen grün. **Noch nicht geprüft:** echter mini 3 (USB-Übertragung, schneller Weg mit Treibern, Absturzmeldung),
-iPad und Chromebook, Ordnerwahl in Chrome, Screenreader.
+Umgesetzt und committet: Phasen 1 bis 5 (Schritte 2 bis 6, 8 bis 23, 25 bis 28; Schritt 24 entfiel). Danach hat eine
+unabhängige Prüfung von Phase 5 echte Fehler gefunden (Rückgängig über ein Zurücksetzen hinaus, Schrittmodus nach
+Neustart, Code über Block-Kennungen aus fremden Dateien, Texte der Lernreihe mit falschen Blocknamen u. a.); sie sind
+behoben und durch Tests festgehalten. Dazu kamen Browser-Tests mit Galerie und Barrierefreiheitsprüfung, ein Gerätecheck,
+eine Nachbildung des Boards (`?fakeboard`), ein Zufallsprüfer (Python gegen Simulator), eine Testklasse mit 182 Dateien
+und eine Textprüfung der Lernreihe; siehe [TESTEN.md](TESTEN.md). Alle Prüfungen laufen grün.
+**Noch nicht geprüft:** echter mini 3 (USB-Übertragung, schneller Weg mit Treibern, Absturzmeldung), iPad und Chromebook,
+Ordnerwahl in Chrome, Screenreader, Funk mit zwei Geräten.
 
-Offen: Typ einer Variablen ändern (Schritt 11), Runden und Rest als Blöcke, dunkles Design, Phase 5
-(Beispielreihe, Aufgabendatei, Schrittmodus, Einrichtungsanleitung) und Phase 6 (App.tsx aufteilen,
-Block-Spezifikationen, vitest). Ausstehende Prüfpunkte: Seriell-Dekodierung bei UTF-8-Umlauten über
-mehrere Abfragen (dapjs), Fehlermeldungen ohne „Error“ im Namen (StopIteration, SystemExit).
+Offen: Typ einer Variablen ändern (Schritt 11), Runden und Rest als Blöcke, dunkles Design, Tastaturbedienung der Blöcke
+(Schritt 27), Phase 6 (`App.tsx` aufteilen, Block-Spezifikationen), Blockly zwei Hauptversionen zurück. Ausstehende
+Prüfpunkte: Seriell-Dekodierung bei UTF-8-Umlauten über mehrere Abfragen (dapjs), Fehlermeldungen ohne „Error“ im Namen
+(StopIteration, SystemExit). Der weitere Weg in Phasen steht in [ROADMAP.md](ROADMAP.md).

@@ -3,10 +3,11 @@
 Blockly-Editor für den Calliope mini 3, als Website. Blöcke werden zu Python übersetzt
 und im Browser in eine fertige `.hex` eingebettet — ohne Server.
 
-- **Umsetzungsplan:** [docs/PLAN.md](docs/PLAN.md)
+- **Umsetzungsplan:** [docs/PLAN.md](docs/PLAN.md); **Audit und weiterer Weg:** [docs/AUDIT-PLAN-2026-11-02.md](docs/AUDIT-PLAN-2026-11-02.md), [docs/ROADMAP.md](docs/ROADMAP.md)
 - **Hardware- und API-Referenz:** [docs/hardware-mini3.md](docs/hardware-mini3.md)
 - **Durchstich zum Ausprobieren:** [spike/](spike/)
 - **Für Lehrkräfte:** [Einrichtung und Aufgaben](docs/EINRICHTUNG-LEHRKRAEFTE.md), [Lernreihe mit Lösungen](docs/LERNREIHE.md), [Datentypen](docs/DATENTYPEN.md)
+- **Testen:** [docs/TESTEN.md](docs/TESTEN.md)
 
 ## Editor (Meilenstein 2)
 
@@ -16,10 +17,19 @@ Vite + React + TypeScript + Blockly. Blöcke → Python → `.hex`, alles im Bro
 npm install
 npm run dev           # Entwicklung, http://localhost:5173
 npm run build         # Typ-Check + Produktionsbuild nach dist/
+npm run check         # alle Prüfungen ohne Browser nacheinander (rund 30 Sekunden, braucht python3)
 npm run check:blocks  # jeder Block erzeugt gültiges Python und Simulatorcode?
 npm run check:hex     # Zusatztreiber liegen nur bei Bedarf in der .hex
 npm run check:regressions # Projektdateien, Speicherfehler, Simulator und Sprachverhalten
+npm run check:texte   # die Namen in den Aufgabenkarten der Lernreihe stimmen mit der Oberfläche überein
+npm run check:board   # die USB-Übertragung gegen eine Nachbildung des Boards
+npm run check:klasse  # 182 Testdateien und eine erzeugte Klasse mit 25 Kindern
+npm run check:fuzz    # zufällige Programme: Python gegen Simulator
+npm run test:e2e      # Browser-Tests (Playwright, eigenes Teilprojekt tests/e2e; einmal `npm ci` dort)
 ```
+
+Was jede Prüfung abdeckt, wie man einen Fehler festhält und was sich nur am echten Gerät
+prüfen lässt, steht in [docs/TESTEN.md](docs/TESTEN.md).
 
 Die 1,2-MB-Firmware wird beim Bauen direkt aus `firmware/calliope-v3.hex` in das
 Bundle eingebettet — es gibt keinen Server und keinen Download zur Laufzeit.
@@ -54,17 +64,19 @@ beispielsweise den Temperaturregler beim Temperaturblock. Lose und ausgeschaltet
 Blöcke zählen nicht. Beim SCD40 richtet sich die Auswahl auch nach dem Messwert
 im Dropdown. Das Herzprogramm bleibt der schlichte Einstieg ohne geführte Aufgaben.
 
-Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB.
-Die serielle Ausgabe ist technisch vorhanden, bleibt vorerst aber aus der
-Oberfläche ausgeblendet. Wo es kein WebUSB gibt — Safari, iPad —
+Zwei Wege aufs Board: In Chrome und Edge überträgt der Editor direkt per WebUSB;
+Abstürze des Programms erscheinen auf Deutsch, und „gib aus“ schreibt in das Feld
+„Ausgabe vom Calliope“. Wo es kein WebUSB gibt — Safari, iPad —
 bleibt der Download, und die Datei wandert von Hand auf das Laufwerk `MINI`.
+Ohne Calliope lässt sich die Übertragung mit `?fakeboard` in der Adresse ausprobieren
+(nur `npm run dev` und der Testbau, siehe [scripts/fakeboard.md](scripts/fakeboard.md)).
 
 `check:regressions` führt ausgewählte generierte Programme sowohl mit CPython
 (und einer kleinen Calliope-API-Attrappe) als auch mit der Simulator-Maschine aus.
 Geprüft werden unter anderem Listen-Grenzfälle, Rechnen, Bedingungen, Schleifen,
 Temperatur und Textumwandlung. Das ersetzt nicht die Abnahme am echten mini 3.
 
-Unter den fortgeschrittenen Blöcken gibt es außerdem Funk: Calliope in derselben
+Über „Erweiterungen“ lässt sich außerdem Funk einblenden: Calliope in derselben
 Gruppe können kurze Textnachrichten senden und empfangen. Im Simulator steht dafür
 ein zweiter, lokaler Test-Calliope bereit.
 
