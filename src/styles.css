@@ -1288,11 +1288,17 @@ body {
   color: var(--accent-ink);
 }
 
+.projekt-kuerzel-zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
 .projekt-kuerzel {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 1rem;
   font-size: 0.85rem;
   color: var(--ink-soft);
 }

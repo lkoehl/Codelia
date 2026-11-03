@@ -41,6 +41,8 @@ test("Sicherung mit Blöcken aus einer neueren Fassung: ohne diese Blöcke wiede
   await sicherungWiederherstellen(page, "sammlungen/unbekannter-block-in-einem-projekt.codelia-sammlung.json");
   const frage = page.getByRole("alertdialog");
   await expect(frage).toContainText("Blöcke, die diese Fassung von Codelia nicht kennt");
+  // Die Rückfrage sagt, in welchem Projekt sie fehlen.
+  await expect(frage).toContainText("Projekt „Herz“ in der Sicherung");
   await frage.getByRole("button", { name: "Ohne diese Blöcke wiederherstellen" }).click();
   await erwarteHinweis(hinweise, "wiederhergestellt");
   expect((await zustand(page)).projekte).toBeGreaterThan(vorher);
@@ -59,6 +61,25 @@ test("Dieselbe Sicherung zweimal: Beim zweiten Mal ist alles schon da, nichts wi
   expect((await zustand(page)).projekte).toBe(nachErstem);
 });
 
+test("Block aus einer neueren Fassung mit Inhalt: Die Rückfrage nennt auch die bekannten Blöcke, die mit verloren gehen", async ({ page }) => {
+  await startApp(page);
+  const vorher = (await zustand(page)).projekte;
+  const projekt = {
+    id: "e2e-fremd", name: "Aus der Zukunft", formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z",
+    workspace: { blocks: { languageVersion: 0, blocks: [{
+      type: "codelia_on_start", id: "s",
+      next: { block: { type: "zukunftsblock", id: "f", inputs: { X: { block: { type: "codelia_display_clear", id: "k" } } } } },
+    }] } },
+  };
+  const dialog = await projekteOeffnen(page);
+  await dateiFeld(dialog).setInputFiles({ name: "zukunft.codelia.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(projekt)) });
+  const frage = page.getByRole("alertdialog");
+  await expect(frage).toContainText("Ein Block fehlt in dieser Version");
+  await expect(frage).toContainText("gehen auch ein bekannter Block verloren");
+  await frage.getByRole("button", { name: "Ohne diese Blöcke als Kopie öffnen" }).click();
+  await expect.poll(async () => (await zustand(page)).projekte).toBe(vorher + 1);
+});
+
 test("Sicherung als einzelnes Projekt geöffnet: Die Meldung sagt, was zu tun ist", async ({ page }) => {
   const hinweise = await merkeHinweise(page);
   await startApp(page);
@@ -74,6 +95,19 @@ test("Beschädigte Aufgabe in einem gesicherten Projekt: Das Projekt öffnet, un
   await dateiFeld(dialog).setInputFiles(datei("projekte/aufgabe-start-fehlt.codelia.json"));
   await erwarteHinweis(hinweise, "Aufgabe in diesem Projekt konnte nicht gelesen werden");
   await expect(page.getByRole("region", { name: /^Aufgabe:/ })).toHaveCount(0);
+});
+
+test("Sicherung mit unlesbaren Aufgabenkarten: Der Abschlusshinweis nennt, bei wie vielen Projekten die Karte fehlt", async ({ page }) => {
+  const f = beobachteFehler(page);
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  const vorher = (await zustand(page)).projekte;
+  await sicherungWiederherstellen(page, "sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json");
+  await erwarteHinweis(hinweise, "4 Projekte wurden wiederhergestellt");
+  await erwarteHinweis(hinweise, "Bei 2 Projekten fehlt die Aufgabenkarte");
+  await erwarteHinweis(hinweise, "Das Programm selbst ist da");
+  expect((await zustand(page)).projekte).toBe(vorher + 4);
+  expect(f.fehler).toEqual([]);
 });
 
 test("Zwei Aufgaben mit derselben Kennung: Die App fragt, welche Fassung gemeint ist", async ({ page }) => {
@@ -144,6 +178,35 @@ test("Gemeinsam benutztes Gerät: Mit anderem Kürzel öffnet sich ein eigenes P
   await lernreiheOeffnen(page, 1);
   await erwarteHinweis(hinweise, "Du arbeitest schon an dieser Aufgabe");
   expect((await zustand(page)).projektId).toBe(mias);
+
+  // Auch in anderer Schreibweise, wie die Autokorrektur am iPad sie macht (Leerzeichen am Ende, Kleinschreibung).
+  await kuerzel("leo ");
+  await lernreiheOeffnen(page, 1);
+  expect((await zustand(page)).projektId, "„leo “ bekam nicht das Projekt von LEO").toBe(leos);
+});
+
+test("Export eines unveränderten Projekts behält die Zeit der letzten Änderung, ein verändertes bekommt die aktuelle", async ({ page }) => {
+  const frueher = "2026-01-02T03:04:05.000Z";
+  const projekt = {
+    id: "e2e-zeit", name: "Altes Programm", formatVersion: 4, geaendertAm: frueher, rev: 1,
+    workspace: { blocks: { languageVersion: 0, blocks: [{ type: "codelia_on_start", id: "s", x: 40, y: 40 }] } },
+  };
+  await startApp(page, { speicher: { "codelia.projekt.e2e-zeit": JSON.stringify(projekt), "codelia.aktuell": "e2e-zeit" } });
+  const exportiere = async () => {
+    const dialog = await projekteOeffnen(page);
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Projektdatei sichern" }).click();
+    const datei = await (await download).path();
+    await page.keyboard.press("Escape");
+    return JSON.parse(readFileSync(datei, "utf8")) as { geaendertAm: string };
+  };
+  expect((await exportiere()).geaendertAm, "Der Export hat die Zeit der letzten Änderung überschrieben").toBe(frueher);
+  expect((await zustand(page)).gespeichert?.geaendertAm, "Der Export hat das Projekt neu gespeichert").toBe(frueher);
+
+  // Eine Änderung, die noch nicht gespeichert ist, gehört mit der aktuellen Zeit in die Datei.
+  await projektName(page).fill("Geändertes Programm");
+  const nachAenderung = (await exportiere()).geaendertAm;
+  expect(Date.parse(nachAenderung)).toBeGreaterThan(Date.parse(frueher));
 });
 
 test("Lernreihe nach einem Update: Der Aufgabentext folgt der App, das Programm des Kindes bleibt", async ({ page }) => {

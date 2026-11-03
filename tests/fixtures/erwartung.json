@@ -353,6 +353,12 @@
     "bemerkung": "Eine Kennung mit 81 Zeichen."
   },
   {
+    "datei": "aufgaben/kette-5000-zu-lang.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "Eine Aufgabe mit 5000 Blöcken in einer Reihe: Die Prüfsumme (JSON.stringify) sprengte vor dem Prüfen des Arbeitsraums den Stapel und meldete englisch „Maximum call stack size exceeded“. Die Meldung ist Deutsch."
+  },
+  {
     "datei": "aufgaben/proto-schluessel.codelia-aufgabe.json",
     "importierbar": true,
     "bemerkung": "„__proto__“ und „constructor“ als Bereichs- und Blocknamen: Sie verändern nichts und fallen (bei Bereichen) weg.",
@@ -1338,10 +1344,19 @@
     "bemerkung": "Zwei „Beim Start“-Blöcke."
   },
   {
+    "datei": "sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Zwei von vier Projekten tragen eine Aufgabe, die sich nicht lesen lässt (Schritt über 600 Zeichen; unbekannter Block im Startprogramm). Die Projekte werden wiederhergestellt, ihre Aufgabenkarten fehlen; die App nennt die Zahl im Abschlusshinweis.",
+    "erwartet": {
+      "anzahl": 4,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
+    }
+  },
+  {
     "datei": "sammlungen/doppelte-block-ids-in-einem-projekt.codelia-sammlung.json",
     "importierbar": false,
-    "meldungMuster": "ungültige Block-IDs",
-    "bemerkung": "Ein Projekt der Sicherung hat doppelte Block-IDs: Die ganze Sicherung wird abgelehnt (die Meldung nennt das Projekt nicht, wie bei ein-kaputtes-projekt)."
+    "meldungMuster": "Projekt .* in der Sicherung: .*ungültige Block-IDs",
+    "bemerkung": "Ein Projekt der Sicherung hat doppelte Block-IDs: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt. Die Meldung nennt das Projekt, wie bei ein-kaputtes-projekt."
   },
   {
     "datei": "sammlungen/ein-kaputtes-projekt.codelia-sammlung.json",
@@ -1482,8 +1497,8 @@
   {
     "datei": "sammlungen/unbekannter-block-in-einem-projekt.codelia-sammlung.json",
     "importierbar": false,
-    "meldungMuster": "2 Blöcke, die diese Version nicht kennt",
-    "bemerkung": "Ein Projekt der Sicherung enthält Blöcke aus einer neueren Version. Mit „ohne diese Blöcke wiederherstellen“ lässt sich die Sicherung trotzdem öffnen.",
+    "meldungMuster": "Projekt „Herz“ in der Sicherung: Dieses Projekt enthält 2 Blöcke, die diese Version nicht kennt",
+    "bemerkung": "Ein Projekt der Sicherung enthält Blöcke aus einer neueren Version. Die Meldung nennt das Projekt. Mit „ohne diese Blöcke wiederherstellen“ lässt sich die Sicherung trotzdem öffnen.",
     "weglassen": {
       "importierbar": true
     }

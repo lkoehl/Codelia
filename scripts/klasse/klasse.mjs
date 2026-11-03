@@ -108,6 +108,20 @@ export function kuerzelFuer(nummer) {
 }
 
 /**
+ * Wie das Kürzel eines Kindes in dessen Aufgaben (`aufgabe.fuer`) landet: Was die Autokorrektur am iPad oder die
+ * Umschalttaste daraus macht („Mia“, „mia“, „MIA “). Jedes vierte Kind trägt es sauber ein; für die übrigen muss der
+ * Vergleich in storage.ts (sucheAufgabenProjekt) Groß- und Kleinschreibung und Leerzeichen am Rand übergehen.
+ */
+export function kuerzelSchreibweise(kuerzel, nummer) {
+  switch (nummer % 4) {
+    case 1: return kuerzel.charAt(0) + kuerzel.slice(1).toLowerCase();
+    case 2: return kuerzel.toLowerCase();
+    case 3: return `${kuerzel} `;
+    default: return kuerzel;
+  }
+}
+
+/**
  * Wie sorgfältig ein Kind arbeitet: Die Wahrscheinlichkeit je Änderung hängt davon ab.
  * `luecke` ist die Wahrscheinlichkeit, dass die Lücke in einem Lückenprogramm gefüllt wird.
  */
@@ -426,8 +440,8 @@ function baueProjekt(optionen) {
   }
 }
 
-function projektAusAusgang(ausgang, ergebnis, id, name, zeit, kuerzel) {
-  const aufgabe = ausgang.aufgabe ? { ...structuredClone(ausgang.aufgabe), ...(kuerzel ? { fuer: kuerzel } : {}) } : undefined;
+function projektAusAusgang(ausgang, ergebnis, id, name, zeit, kuerzelAlsEingetragen) {
+  const aufgabe = ausgang.aufgabe ? { ...structuredClone(ausgang.aufgabe), ...(kuerzelAlsEingetragen ? { fuer: kuerzelAlsEingetragen } : {}) } : undefined;
   return {
     id,
     name,
@@ -470,6 +484,7 @@ export function erzeugeKlasse(optionen = {}) {
   for (let nummer = 0; nummer < anzahl && projekte.length < projekteGesamt; nummer++) {
     const zufall = Zufall.fuer(seed, "schueler", nummer);
     const kind = { name: VORNAMEN[nummer % VORNAMEN.length], kuerzel: kuerzelFuer(nummer), projekte: [] };
+    kind.kuerzelEingetragen = kuerzelSchreibweise(kind.kuerzel, nummer);
     kind.profil = zufall.gewichtet(Object.entries(PROFILE).map(([name, p]) => [name, p.gewicht]));
     // Stets ein paar Kinder mit kaputtem Programm und mit doppelter Aufgabe, unabhängig vom Startwert.
     kind.kaputt = nummer % 9 === 4;
@@ -502,7 +517,7 @@ export function erzeugeKlasse(optionen = {}) {
       const ergebnis = baueProjekt({ zufall: strom, schueler: kind, profil: kind.profil, ausgang, art, zeit });
       const basisName = ausgang.doppelt ? `${ausgang.basisName} Kopie` : ausgang.basisName;
       const name = ausgang.doppelt ? basisName : unordentlicherName(strom, basisName, kind);
-      const projekt = projektAusAusgang(ausgang, ergebnis, strom.uuid(), name, zeit, kind.kuerzel);
+      const projekt = projektAusAusgang(ausgang, ergebnis, strom.uuid(), name, zeit, kind.kuerzelEingetragen);
       const eintrag = {
         id: projekt.id, name, programm: ausgang.programm, art: ergebnis.art, bearbeitungen: ergebnis.angewandt,
         aufgabeId: projekt.aufgabe?.id ?? null, hatStart: ergebnis.hatStart,
@@ -519,7 +534,7 @@ export function erzeugeKlasse(optionen = {}) {
   // Wie die App beim Sichern: jüngste Projekte zuerst, jedes mit seiner Schreibnummer.
   const geordnet = [...projekte].sort((a, b) => b.projekt.geaendertAm.localeCompare(a.projekt.geaendertAm));
   const mitNummer = geordnet.map(({ projekt }, i) => ({ ...projekt, rev: 1 + ((i * 7) % 40) }));
-  const meta = { seed, schueler: kinder.map((kind) => ({ name: kind.name, kuerzel: kind.kuerzel, profil: kind.profil, projekte: kind.projekte })) };
+  const meta = { seed, schueler: kinder.map((kind) => ({ name: kind.name, kuerzel: kind.kuerzel, kuerzelEingetragen: kind.kuerzelEingetragen, profil: kind.profil, projekte: kind.projekte })) };
   return {
     seed,
     schueler: meta.schueler,

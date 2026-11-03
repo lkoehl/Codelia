@@ -148,6 +148,9 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
     throw new Error("Die Aufgabe erlaubt keinen einzigen Block. Erlaube mindestens einen Bereich.");
   }
 
+  // Erst prüfen, dann die Prüfsumme bilden: Eine sehr lange Blockreihe sprengt schon in JSON.stringify den Stapel
+  // (englisch: „Maximum call stack size exceeded“), und pruefeArbeitsraum weiß, das auf Deutsch zu sagen.
+  const start = pruefeArbeitsraum(roh.workspace, optionen);
   // Die Prüfsumme geht vom Inhalt aus, wie er in der Datei steht (Blöcke ohne Kennung bekommen beim Prüfen eine zufällige).
   const fassung = pruefsumme(JSON.stringify([roh.titel, roh.ziel, roh.schritte, roh.zusatz, roh.stufe, roh.kategorien, roh.bloecke, roh.erweiterungen, roh.zusatzbereiche, roh.workspace]));
   // Ohne Kennung entsteht sie aus dem Inhalt: Dieselbe Datei ist beim zweiten Öffnen dieselbe Aufgabe, nicht noch eine.
@@ -156,7 +159,7 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
     id,
     titel,
     schritte,
-    start: pruefeArbeitsraum(roh.workspace, optionen),
+    start,
     fassung,
   };
   const ziel = kurzerText(roh.ziel, "Ziel", MAX_TEXT);

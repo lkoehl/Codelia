@@ -21,16 +21,16 @@ Die Dateinamen sagen, worum es geht (`format3-…`, `name-…`, `proto-…`, `bl
 | kaputt | `projekte/kein-json`, `abgeschnitten`, `binaer`, `leer-0-bytes`, `html-statt-json`; `sammlungen/kein-json` | „Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?“ |
 | keine Projektdatei | `projekte/json-fremdes-objekt`, `workspace-fehlt`, `sammlung-als-einzelprojekt` | „In dieser Datei steckt kein Codelia-Projekt.“ |
 | beschädigter Arbeitsraum | `projekte/blockliste-kein-array`, `felder-kein-objekt`, `feld-wert-ungueltig`, `zwei-startbloecke` | „Dieses Projekt lässt sich nicht öffnen …“ oder eine genauere deutsche Meldung |
-| zu groß | `projekte/gross-ueber-5mb`, `bloecke-5001-zu-viele`, `verschachtelt-tiefe-201-abgelehnt`; `aufgaben/absurde-laengen-*` | „… zu groß (höchstens 5 MB)“, „… zu groß oder zu tief verschachtelt“, „… zu lang“ |
-| zu lang für den Stapel | `projekte/kette-5000-zu-lang` (300 KB) | „… zu groß oder zu tief verschachtelt“ |
+| zu groß | `projekte/gross-ueber-5mb`, `bloecke-5001-zu-viele`, `verschachtelt-tiefe-201-abgelehnt`; `aufgaben/absurde-laengen-*` | „… zu groß (höchstens 5 MB)“ (Einzeldateien und Aufgaben; Sicherungen dürfen 64 MB groß sein), „… zu groß oder zu tief verschachtelt“, „… zu lang“ |
+| zu lang für den Stapel | `projekte/kette-5000-zu-lang`, `aufgaben/kette-5000-zu-lang` (je 300 KB) | „… zu groß oder zu tief verschachtelt“ |
 | fremde Version | `projekte/format99-zukunft`, `format5-naechste-version`, `format1-uralt`; `sammlungen/zukunftsformat-in-einem-projekt`; `aufgaben/format-2` | „… aus einer anderen Fassung von Codelia (Format 99, erwartet 4) …“ |
-| fremde Version einer Sicherung | `sammlungen/format-2`, `format-99` (Format 3 und 4 gehen: `gueltig-format-3`) | „Diese Datei ist keine Codelia-Projektsicherung.“ (irreführend, siehe `befund`) |
-| unbekannte Blöcke | `projekte/unbekannte-bloecke`, `proto-blocktyp`; `aufgaben/unbekannter-block`; `sammlungen/unbekannter-block-in-einem-projekt` | „Dieses Projekt enthält 2 Blöcke, die diese Version nicht kennt.“ Einzeldateien lassen sich mit „unbekannte Blöcke weglassen“ öffnen (`weglassen` in `erwartung.json`). |
+| fremde Version einer Sicherung | `sammlungen/format-2`, `format-99` (Format 3 und 4 gehen: `gueltig-format-3`) | „Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format 99) …“ |
+| unbekannte Blöcke | `projekte/unbekannte-bloecke`, `proto-blocktyp`; `aufgaben/unbekannter-block`; `sammlungen/unbekannter-block-in-einem-projekt` | „Dieses Projekt enthält 2 Blöcke, die diese Version nicht kennt.“ Hingen bekannte Blöcke in einem unbekannten, steht „, dazu 3 bekannte Blöcke darin“ dabei; bei Sicherungen mit dem Namen des Projekts. Einzeldateien lassen sich mit „unbekannte Blöcke weglassen“ öffnen (`weglassen` in `erwartung.json`). |
 | doppelte Kennungen | `projekte/doppelte-block-ids`, `doppelte-block-id-schatten`; `sammlungen/doppelte-block-ids-in-einem-projekt` | „Dieses Projekt enthält ungültige Block-IDs.“ |
 | ungültige Kennungen | `projekte/block-id-mit-leerzeichen`, `-anfuehrungszeichen`, `-backslash`, `-zeilenumbruch`, `-umlaut`, `-zu-lang`, `-leer` | dieselbe Meldung; erlaubt sind nur die Zeichen, die Blockly selbst würfelt (`block-id-alle-erlaubten-zeichen`, `block-id-100-zeichen-ok`) |
 | gleiche Projektkennungen | `sammlungen/gueltig-gleiche-kennungen` | angenommen: Jedes Projekt einer Sicherung bekommt eine neue Kennung |
-| gleiche Aufgabenkennung | `aufgaben/gleiche-kennung-a`, `-b` | angenommen, aber die zweite Aufgabe entsteht nie, wenn die erste schon geöffnet wurde (siehe `befund`) |
-| Aufgabe in einem Projekt beschädigt | `projekte/aufgabe-*` | Das Projekt öffnet, die Aufgabe fällt still weg (siehe `befund`) |
+| gleiche Aufgabenkennung | `aufgaben/gleiche-kennung-a`, `-b` | angenommen; die Prüfsumme (`fassung`) unterscheidet die beiden, und die App fragt, welche Fassung gemeint ist (`klassenbetrieb.spec.ts`) |
+| Aufgabe in einem Projekt beschädigt | `projekte/aufgabe-*`; `sammlungen/aufgabe-unlesbar-in-zwei-projekten` | Das Projekt öffnet ohne Aufgabenkarte; der Hinweis „Die Aufgabe in diesem Projekt konnte nicht gelesen werden …“ (Einzeldatei) oder „Bei 2 Projekten fehlt die Aufgabenkarte …“ (Sicherung) sagt es (`hinweis` in `erwartung.json`) |
 
 ## erwartung.json
 
@@ -57,7 +57,7 @@ Ein Eintrag je Datei. Sie beschreibt, was der Code **heute** tut, nicht was er t
 
 ## Die virtuelle Klasse
 
-`scripts/klasse/erzeugen.mjs` baut aus den elf Programmen der Lernreihe eine Klasse mit 30 festen Vornamen (Kürzel: die ersten drei Buchstaben). Jedes Kind hat ein bis vier Projekte mit unordentlichen Namen, geänderten Zahlen und Texten, gelöschten und losen Blöcken, umbenannten Variablen und offenen Lücken. Einige Kinder haben ein halbfertiges oder ein beim Ausprobieren scheiterndes Programm oder dieselbe Aufgabe zweimal. Gleicher `--seed`, gleiche Klasse (Byte für Byte).
+`scripts/klasse/erzeugen.mjs` baut aus den elf Programmen der Lernreihe eine Klasse mit 30 festen Vornamen (Kürzel: die ersten drei Buchstaben). Jedes Kind hat ein bis vier Projekte mit unordentlichen Namen, geänderten Zahlen und Texten, gelöschten und losen Blöcken, umbenannten Variablen und offenen Lücken. Einige Kinder haben ein halbfertiges oder ein beim Ausprobieren scheiterndes Programm oder dieselbe Aufgabe zweimal. Gleicher `--seed`, gleiche Klasse (Byte für Byte). In den Aufgaben (`aufgabe.fuer`) steht das Kürzel so, wie Kinder es eintragen: sauber, „Mia“, „mia“ oder „MIA “ mit Leerzeichen (`kuerzelSchreibweise` in `klasse.mjs`; `kuerzelEingetragen` in `_klasse`). `klassencheck.mjs` fordert damit, dass die Aufgabensuche Schreibweisen übergeht.
 
 ```
 npm run klasse:erzeugen -- --schueler 25 --seed 7 --ausgabe /tmp/klasse.codelia-sammlung.json

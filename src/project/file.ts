@@ -35,7 +35,9 @@ export interface SammlungsOptionen extends ImportOptionen {
   uebersprungen?: UebersprungenesProjekt[];
 }
 
-const beschreibe = (u: UebersprungenesProjekt) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`);
+const megabyte = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
+
+const beschreibe = (u: Pick<UebersprungenesProjekt, "nummer" | "name">) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`);
 
 /** Mindestens ein Projekt der Sicherung ist beschädigt. Die Meldung nennt das erste, `beschaedigt` hat alle. */
 export class SammlungBeschaedigtFehler extends Error {
@@ -47,6 +49,11 @@ export class SammlungBeschaedigtFehler extends Error {
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
 const SAMMLUNG_FORMAT = "codelia-projektsammlung";
+
+/** Einzelprojekte und Aufgabendateien: Mehr ist beschädigt oder falsch benannt. */
+const MAX_EINZELDATEI = 5 * 1024 * 1024;
+/** Eine Sicherung hält alle Projekte eines Geräts (Lehrkräfte mit mehreren Kursen); der Export prüft dieselbe Grenze, die der Import liest. */
+const MAX_SAMMLUNG = 64 * 1024 * 1024;
 
 /** Macht aus einem Projektnamen einen brauchbaren Dateinamen. */
 export function dateinameFuer(name: string, kuerzel = ""): string {
@@ -74,7 +81,10 @@ export function exportiereProjekt(projekt: Projekt, kuerzel = ""): void {
   merkeSicherung();
 }
 
-/** Sichert alle lokalen Projekte in einer einzigen, portablen Datei. */
+/**
+ * Sichert alle lokalen Projekte in einer einzigen, portablen Datei. Wirft, bevor etwas heruntergeladen wird, wenn
+ * die Datei größer würde, als Codelia sie wieder einliest: Sonst steht „gesichert“ da, und die Wiederherstellung scheitert.
+ */
 export function exportiereProjektsammlung(projekte: readonly Projekt[], kuerzel = ""): void {
   const inhalt = {
     typ: SAMMLUNG_FORMAT,
@@ -82,7 +92,11 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[], kuerzel 
     erstelltAm: new Date().toISOString(),
     projekte,
   };
-  ladeDateiHerunter(JSON.stringify(inhalt, null, 2), sammlungsDateiname(kuerzel));
+  const datei = new Blob([JSON.stringify(inhalt, null, 2)], { type: "application/json" });
+  if (datei.size > MAX_SAMMLUNG) {
+    throw new Error(`Diese Sicherung wäre größer als ${megabyte(MAX_SAMMLUNG)} und ließe sich nicht wieder einlesen. Lösche Projekte, die du nicht mehr brauchst, und versuche es noch einmal.`);
+  }
+  ladeDateiHerunter(datei, sammlungsDateiname(kuerzel));
   merkeSicherung();
 }
 
@@ -126,7 +140,7 @@ export async function importiereDatei(
  * bekommt mit `beschaedigteUeberspringen` die übrigen Projekte und in `uebersprungen` die Liste der anderen.
  */
 export async function importiereProjektsammlung(datei: File, optionen: SammlungsOptionen = {}): Promise<Projekt[]> {
-  const wert = await liesJson(datei);
+  const wert = await liesJson(datei, MAX_SAMMLUNG, "Projektsicherung");
   const sammlung = wert as {
     typ?: unknown;
     formatVersion?: unknown;
@@ -141,7 +155,7 @@ export async function importiereProjektsammlung(datei: File, optionen: Sammlungs
     const andereFassung = sammlung?.typ === SAMMLUNG_FORMAT && sammlung.formatVersion !== undefined &&
       (!kannMigrieren(sammlung.formatVersion) || sammlung.formatVersion < 3);
     if (andereFassung) {
-      throw new Error(`Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format ${String(sammlung?.formatVersion)}) und lässt sich nicht öffnen.`);
+      throw new Error(`Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format ${sammlung?.formatVersion ?? "unbekannt"}) und lässt sich nicht öffnen.`);
     }
     throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
   }
@@ -154,9 +168,12 @@ export async function importiereProjektsammlung(datei: File, optionen: Sammlungs
     try {
       gelesen.push(projektAusWert(p, false, { ...optionen, behalteZeit: true }));
     } catch (fehler) {
-      if (fehler instanceof UnbekannteBloeckeFehler || !(fehler instanceof Error)) throw fehler;
+      if (!(fehler instanceof Error)) throw fehler;
       const name = (p as { name?: unknown } | null)?.name;
-      beschaedigt.push({ nummer: index + 1, name: typeof name === "string" ? name.trim().slice(0, 40) : "", grund: fehler.message });
+      const projekt = { nummer: index + 1, name: typeof name === "string" ? name.trim().slice(0, 40) : "" };
+      // Die Rückfrage („ohne diese Blöcke wiederherstellen?“) soll sagen, in welchem Projekt sie fehlen.
+      if (fehler instanceof UnbekannteBloeckeFehler) throw new UnbekannteBloeckeFehler(fehler.anzahl, fehler.mitverloren, beschreibe(projekt));
+      beschaedigt.push({ ...projekt, grund: fehler.message });
     }
   });
   if (beschaedigt.length) {
@@ -184,17 +201,23 @@ export function trenneSchonVorhandene(neue: readonly Projekt[], vorhandene: read
 }
 
 /**
- * Ein Ersatzzeichen (�) im Text heißt: Die Datei war nicht UTF-8 (ältere Editoren speichern „ANSI“), und die
+ * Ein Ersatzzeichen (�) im Text heißt: Die Datei war vielleicht nicht UTF-8 (ältere Editoren speichern „ANSI“), und die
  * Umlaute sind beim Lesen schon verloren. Dann lieber ablehnen, als das Projekt mit kaputten Namen zu öffnen.
+ * Das Zeichen kann aber auch echt im Text stehen: JSON.stringify schreibt es unmaskiert, der Export ist dann gültiges
+ * UTF-8. Darum entscheiden die Bytes: Abgelehnt wird nur, wenn sie sich nicht als UTF-8 lesen lassen.
  */
-export function pruefeKodierung(text: string): void {
-  if (text.includes("\uFFFD")) {
+export function pruefeKodierung(text: string, bytes: Uint8Array): void {
+  if (!text.includes("\uFFFD")) return;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
     throw new Error("Diese Datei ist nicht als UTF-8 gespeichert: Umlaute und Sonderzeichen darin sind unleserlich. Speichere sie im Editor mit der Kodierung „UTF-8“ und öffne sie noch einmal.");
   }
 }
 
-async function liesJson(datei: File): Promise<unknown> {
-  if (datei.size > 5 * 1024 * 1024) throw new Error("Diese Projektdatei ist zu groß (höchstens 5 MB).");
+async function liesJson(datei: File, grenze = MAX_EINZELDATEI, was = "Projektdatei"): Promise<unknown> {
+  if (datei.size > grenze) throw new Error(`Diese ${was} ist zu groß (höchstens ${megabyte(grenze)}).`);
+  // text() bleibt die Quelle des Textes (Chrome erkennt UTF-16 mit Kennung); die Bytes dienen nur der Entscheidung bei U+FFFD.
   const text = await datei.text().catch(() => "");
   let wert: unknown;
   try {
@@ -203,7 +226,7 @@ async function liesJson(datei: File): Promise<unknown> {
     throw new Error("Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?");
   }
   // Erst nach dem Lesen: Eine Binärdatei ist „nicht lesbar“, eine Latin-1-Datei dagegen gültiges JSON mit kaputten Umlauten.
-  pruefeKodierung(text);
+  if (text.includes("\uFFFD")) pruefeKodierung(text, new Uint8Array(await datei.arrayBuffer()));
   return wert;
 }
 

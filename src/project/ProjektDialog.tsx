@@ -76,16 +76,40 @@ export function ProjektDialog(props: Props) {
   const sammlungRef = useRef<HTMLInputElement>(null);
   const [loeschKandidat, setLoeschKandidat] = useState<string | null>(null);
   const [ordnerDateien, setOrdnerDateien] = useState<OrdnerDatei[] | null>(null);
+  /** Der Ordner oder eine Datei darin ließ sich nicht lesen. Das ist nicht dasselbe wie ein leerer Ordner. */
+  const [ordnerMeldung, setOrdnerMeldung] = useState<string | null>(null);
   const [kuerzel, setKuerzel] = useState(leseKuerzel);
   const sicherung = letzteSicherung();
 
   async function zeigeOrdnerDateien() {
-    try { setOrdnerDateien(await listeOrdnerDateien()); } catch { setOrdnerDateien([]); }
+    setOrdnerMeldung(null);
+    try {
+      setOrdnerDateien(await listeOrdnerDateien());
+    } catch {
+      setOrdnerDateien(null);
+      setOrdnerMeldung(`Der Ordner „${ORDNERNAME}“ lässt sich gerade nicht lesen. Ist er noch verbunden und freigegeben?`);
+    }
   }
 
   async function oeffneOrdnerDatei(name: string) {
-    try { onImportieren(await liesOrdnerDatei(name)); } catch { setOrdnerDateien([]); }
+    let datei: File;
+    try {
+      datei = await liesOrdnerDatei(name);
+    } catch {
+      // Die übrigen Dateien bleiben in der Liste; vielleicht lässt sich eine andere öffnen.
+      setOrdnerMeldung("Diese Datei lässt sich im Ordner gerade nicht lesen.");
+      return;
+    }
+    setOrdnerMeldung(null);
+    onImportieren(datei);
   }
+
+  // Wird der Ordner getrennt oder die Erlaubnis entzogen, gelten Liste und Lesewarnung nicht mehr.
+  useEffect(() => {
+    if (ordner.verbunden && ordner.bereit) return;
+    setOrdnerDateien(null);
+    setOrdnerMeldung(null);
+  }, [ordner.verbunden, ordner.bereit]);
 
   useEffect(() => {
     const vorherigerFokus = document.activeElement;
@@ -256,7 +280,7 @@ export function ProjektDialog(props: Props) {
                   <button
                     className="btn-secondary"
                     onClick={onOrdnerVerbinden}
-                    title={`Sichert deine Projekte zusätzlich als Dateien in einem Ordner „${ORDNERNAME}“.`}
+                    title={`Legt alle deine Projekte zusätzlich als Dateien in einem Ordner „${ORDNERNAME}“ ab.`}
                   >
                     Ordner „{ORDNERNAME}“ wählen
                   </button>
@@ -275,6 +299,7 @@ export function ProjektDialog(props: Props) {
                 )}
               </div>
               {ordner.fehler && <p className="dialog-leer" role="alert">Der Ordner lässt sich gerade nicht beschreiben.</p>}
+              {ordnerMeldung && <p className="dialog-leer" role="alert">{ordnerMeldung}</p>}
               {ordnerDateien && (ordnerDateien.length === 0 ? (
                 <p className="dialog-leer">Keine Projektdateien im Ordner.</p>
               ) : (
@@ -283,7 +308,7 @@ export function ProjektDialog(props: Props) {
                     <li key={datei.name}>
                       <button className="projekt-oeffnen" onClick={() => oeffneOrdnerDatei(datei.name)}>
                         <span className="projekt-name">{datei.name.replace(DATEIENDUNG, "")}</span>
-                        <span className="projekt-zeit">{zeitpunkt(new Date(datei.geaendert).toISOString())}</span>
+                        <span className="projekt-zeit">{datei.geaendert ? zeitpunkt(new Date(datei.geaendert).toISOString()) : ""}</span>
                       </button>
                     </li>
                   ))}
@@ -400,15 +425,21 @@ export function ProjektDialog(props: Props) {
           }}
         />
 
-        <label className="projekt-kuerzel" title="Wird vor den Dateinamen gesetzt, damit auf gemeinsamen Geräten nichts verwechselt wird.">
-          Dein Kürzel{" "}
-          <input
-            value={kuerzel}
-            maxLength={12}
-            onChange={(e) => { setKuerzel(e.target.value); speichereKuerzel(e.target.value); }}
-            placeholder="z. B. AB"
-          />
-        </label>
+        <div className="projekt-kuerzel-zeile">
+          <label className="projekt-kuerzel" title="Wird vor den Dateinamen gesetzt, damit auf gemeinsamen Geräten nichts verwechselt wird.">
+            Dein Kürzel{" "}
+            <input
+              value={kuerzel}
+              maxLength={12}
+              onChange={(e) => { setKuerzel(e.target.value); speichereKuerzel(e.target.value); }}
+              placeholder="z. B. AB"
+            />
+          </label>
+          <InfoIcon thema="Dein Kürzel" ausrichtung="rechts">
+            <p>Nimm ein Kürzel, das nur du in deiner Klasse hast. Wer dasselbe Kürzel einträgt, teilt sich die Aufgaben mit dir.</p>
+            <p>Trage es ein, bevor du eine Aufgabe zum ersten Mal öffnest. Sonst findet Codelia deine frühere Arbeit nicht in der Aufgabe. Sie steht aber weiter in der Liste.</p>
+          </InfoIcon>
+        </div>
 
 
       </div>

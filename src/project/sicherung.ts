@@ -35,11 +35,12 @@ export function speichereStandardStufe(stufe: string): void {
 }
 
 export function leseKuerzel(): string {
-  try { return localStorage.getItem(KUERZEL_SCHLUESSEL) ?? ""; } catch { return ""; }
+  try { return (localStorage.getItem(KUERZEL_SCHLUESSEL) ?? "").trim(); } catch { return ""; }
 }
 
 export function speichereKuerzel(kuerzel: string): void {
-  try { localStorage.setItem(KUERZEL_SCHLUESSEL, kuerzel); } catch { /* nur Komfort */ }
+  // Ohne Leerzeichen am Rand: Sie landen sonst in jedem Dateinamen und in jeder Aufgabe, die das Kind öffnet.
+  try { localStorage.setItem(KUERZEL_SCHLUESSEL, kuerzel.trim()); } catch { /* nur Komfort */ }
 }
 
 /** „vor 5 Min.“, „vor 2 Std.“ oder „vor 3 Tagen“. */

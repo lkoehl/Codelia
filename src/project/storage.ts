@@ -101,6 +101,16 @@ function lies(id: string): Projekt | null {
   }
 }
 
+/**
+ * Die Zeit der letzten Änderung, die Export, Sicherung und Ordner für das offene Projekt schreiben: Nur ein Projekt mit
+ * ungesicherten Änderungen ist „jetzt“ geändert. Sonst bliebe von der Reihenfolge „zuletzt geändert“ nach jeder Sicherung
+ * nichts übrig, denn dann trüge das gerade offene Projekt immer die Zeit der Sicherung.
+ */
+export function aenderungszeitFuerAbzug(ungesichert: boolean, gespeichertAm: string | undefined, jetzt = new Date()): string {
+  if (!ungesichert && gespeichertAm !== undefined && !Number.isNaN(Date.parse(gespeichertAm))) return gespeichertAm;
+  return jetzt.toISOString();
+}
+
 /** Alle Projekte, zuletzt geändertes zuerst. */
 export function listeProjekte(): ProjektEintrag[] {
   const eintraege: ProjektEintrag[] = [];
@@ -256,15 +266,24 @@ export interface AufgabenTreffer {
 }
 
 /**
+ * Das Kürzel, wie der Vergleich es sieht: „Mia“, „mia“ und „MIA “ (Autokorrektur am iPad hängt gern ein Leerzeichen an)
+ * sind dasselbe Kind. Die Schreibweise zur Anzeige bleibt, wie sie eingetragen wurde.
+ */
+export function kuerzelSchluessel(kuerzel: string): string {
+  return kuerzel.trim().toLocaleLowerCase("de");
+}
+
+/**
  * Gibt es schon ein Projekt zu dieser Aufgabe? Dann wird es wieder geöffnet statt doppelt angelegt.
  * Gesucht wird nur unter den Projekten desselben Kürzels: Auf einem gemeinsam benutzten Gerät soll niemand das
  * Projekt eines anderen Kindes bekommen. Ein Projekt mit derselben Fassung gewinnt vor einem mit anderer.
  */
 export function sucheAufgabenProjekt(aufgabeId: string, fuer = "", fassung?: string): AufgabenTreffer | null {
   let andere: AufgabenTreffer | null = null;
+  const gesucht = kuerzelSchluessel(fuer);
   for (const eintrag of listeProjekte()) {
     const aufgabe = ladeProjekt(eintrag.id)?.aufgabe;
-    if (aufgabe?.id !== aufgabeId || (aufgabe.fuer ?? "") !== fuer) continue;
+    if (aufgabe?.id !== aufgabeId || kuerzelSchluessel(aufgabe.fuer ?? "") !== gesucht) continue;
     if (!fassung || !aufgabe.fassung || aufgabe.fassung === fassung) return { id: eintrag.id, gleicheFassung: true };
     andere ??= { id: eintrag.id, gleicheFassung: false };
   }

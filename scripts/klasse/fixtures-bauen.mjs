@@ -277,6 +277,8 @@ lege("projekte/kette-tiefe-200-ok.codelia.json", kompakt(projekt("Kette 201", re
 lege("projekte/kette-tiefe-201-ok.codelia.json", kompakt(projekt("Kette 202", reihe(201))));
 lege("projekte/kette-5000-zu-lang.codelia.json", reiheAlsText(5000,
   `{"id":"fixture-kette-5000","name":"Kette 5000","formatVersion":4,"geaendertAm":"${ZEIT}","erweiterungen":[],"zusatzbereiche":[],"workspace":{"blocks":{"languageVersion":0,"blocks":[`));
+lege("aufgaben/kette-5000-zu-lang.codelia-aufgabe.json", reiheAlsText(5000,
+  `{"typ":"codelia-aufgabe","formatVersion":1,"id":"fixture-kette-5000-aufgabe","titel":"Kette 5000","schritte":["Probiere es aus."],"workspace":{"blocks":{"languageVersion":0,"blocks":[`));
 lege("projekte/verschachtelt-tiefe-200-ok.codelia.json", kompakt(projekt("Tiefe 200", verschachtelt(200))));
 lege("projekte/verschachtelt-tiefe-201-abgelehnt.codelia.json", kompakt(projekt("Tiefe 201", verschachtelt(201))));
 lege("projekte/gross-ueber-5mb.codelia.json", (() => {
@@ -477,6 +479,14 @@ lege("sammlungen/projekt-mit-langer-reihe.codelia-sammlung.json", kompakt(sammlu
 lege("sammlungen/zukunftsformat-in-einem-projekt.codelia-sammlung.json", schoen(sammlung([p1, { ...p2, id: "fixture-k6", formatVersion: 99 }])));
 lege("sammlungen/doppelte-block-ids-in-einem-projekt.codelia-sammlung.json", schoen(sammlung([
   p1, { ...p2, id: "fixture-k7", workspace: { blocks: { languageVersion: 0, blocks: [block("codelia_on_start", "gleich"), block("codelia_display_clear", "gleich")] } } }, p3,
+])));
+// Zwei Projekte mit Aufgabe, die sich nicht lesen lässt (Schritt über 600 Zeichen; Block aus einer neueren Fassung im Startprogramm): Die Programme sind da, die Karten fehlen.
+const aufgabeMitStart = (zusatz) => ({ id: "fixture-karte", titel: "Aufgabe", schritte: ["Probiere es aus."], start: aufgabenStart, ...zusatz });
+lege("sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json", schoen(sammlung([
+  p1,
+  projekt("Karte zu lang", hallo(), { id: "fixture-u1", aufgabe: aufgabeMitStart({ schritte: ["x".repeat(601)] }) }),
+  p2,
+  projekt("Karte aus neuerer Fassung", hallo(), { id: "fixture-u2", aufgabe: aufgabeMitStart({ start: { blocks: { languageVersion: 0, blocks: [{ type: "gibt_es_nicht", id: "g" }] } } }) }),
 ])));
 // Eine Klasse, wie die Lehrkraft sie nach dem Einsammeln hätte (25 Kinder, Startwert 7, ohne Aufgaben aus tests/fixtures).
 lege("sammlungen/klasse-25.codelia-sammlung.json", schoen(erzeugeKlasse({ schueler: 25, seed: 7 }).sammlung));

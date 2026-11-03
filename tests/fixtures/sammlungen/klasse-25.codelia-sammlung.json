@@ -620,7 +620,7 @@
         "stufe": "einsteiger",
         "fassung": "1pa7qj5z2zj",
         "eingebaut": true,
-        "fuer": "MAX"
+        "fuer": "MAX "
       },
       "rev": 8
     },
@@ -706,7 +706,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "MAX"
+        "fuer": "MAX "
       },
       "rev": 15
     },
@@ -846,7 +846,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "GRE"
+        "fuer": "gre"
       },
       "rev": 22
     },
@@ -1049,7 +1049,7 @@
         "stufe": "standard",
         "fassung": "29a0lalxnpi",
         "eingebaut": true,
-        "fuer": "JAN"
+        "fuer": "Jan"
       },
       "rev": 29
     },
@@ -1907,7 +1907,7 @@
         "stufe": "einsteiger",
         "fassung": "1pa7qj5z2zj",
         "eingebaut": true,
-        "fuer": "TIM"
+        "fuer": "TIM "
       },
       "rev": 17
     },
@@ -2402,7 +2402,7 @@
         "stufe": "standard",
         "fassung": "7ntazcv2kq",
         "eingebaut": true,
-        "fuer": "CLA"
+        "fuer": "cla"
       },
       "rev": 24
     },
@@ -2505,7 +2505,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "TIM"
+        "fuer": "TIM "
       },
       "rev": 31
     },
@@ -2806,7 +2806,7 @@
         "stufe": "standard",
         "fassung": "22lnen1hcxu",
         "eingebaut": true,
-        "fuer": "CLA"
+        "fuer": "cla"
       },
       "rev": 38
     },
@@ -3301,7 +3301,7 @@
         "stufe": "standard",
         "fassung": "7ntazcv2kq",
         "eingebaut": true,
-        "fuer": "FEL"
+        "fuer": "Fel"
       },
       "rev": 5
     },
@@ -3701,7 +3701,7 @@
         "stufe": "standard",
         "fassung": "22lnen1hcxu",
         "eingebaut": true,
-        "fuer": "FEL"
+        "fuer": "Fel"
       },
       "rev": 19
     },
@@ -4154,7 +4154,7 @@
         "stufe": "standard",
         "fassung": "7ntazcv2kq",
         "eingebaut": true,
-        "fuer": "CLA"
+        "fuer": "cla"
       },
       "rev": 26
     },
@@ -4393,7 +4393,7 @@
         "stufe": "standard",
         "fassung": "29a0lalxnpi",
         "eingebaut": true,
-        "fuer": "FEL"
+        "fuer": "Fel"
       },
       "rev": 33
     },
@@ -5090,7 +5090,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "LUI"
+        "fuer": "LUI "
       },
       "rev": 14
     },
@@ -5491,7 +5491,7 @@
         "ziel": "Du speicherst mehrere Werte in einer Liste und greifst über die Position darauf zu.",
         "schritte": [
           "Klicke auf „Ausprobieren“. Warte, bis der Text „Frag mich“ durchgelaufen ist, und drücke dann A: Der Calliope antwortet zufällig. Warte vor dem nächsten Druck, bis die Antwort durchgelaufen ist.",
-          "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Ziehe aus dem Bereich „Text“ einen Textblock in das neue Feld und schreibe die Antwort hinein. Muss dafür noch etwas anderes im Programm geändert werden?",
+          "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Schreibe die neue Antwort in das neue Feld. Muss dafür noch etwas anderes im Programm geändert werden?",
           "Warum steht im Programm „Länge der Liste“ minus 1? Tipp: Die erste Position in einer Liste ist die 0."
         ],
         "zusatz": "Zeige zusätzlich die Nummer der Antwort an.",
@@ -5770,9 +5770,9 @@
           }
         },
         "stufe": "standard",
-        "fassung": "2oici91vjb",
+        "fassung": "fzvj474m42",
         "eingebaut": true,
-        "fuer": "EMI"
+        "fuer": "emi"
       },
       "rev": 28
     },
@@ -6267,7 +6267,7 @@
         "stufe": "standard",
         "fassung": "7ntazcv2kq",
         "eingebaut": true,
-        "fuer": "EMI"
+        "fuer": "emi"
       },
       "rev": 35
     },
@@ -6453,7 +6453,7 @@
         "stufe": "standard",
         "fassung": "29a0lalxnpi",
         "eingebaut": true,
-        "fuer": "JON"
+        "fuer": "Jon"
       },
       "rev": 2
     },
@@ -6729,7 +6729,7 @@
         "stufe": "standard",
         "fassung": "1gys4ajjfd3",
         "eingebaut": true,
-        "fuer": "JON"
+        "fuer": "Jon"
       },
       "rev": 9
     },
@@ -7676,7 +7676,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "FIN"
+        "fuer": "FIN "
       },
       "rev": 37
     },
@@ -8167,7 +8167,7 @@
         "stufe": "einsteiger",
         "fassung": "kj0uakfmj7",
         "eingebaut": true,
-        "fuer": "LEA"
+        "fuer": "lea"
       },
       "rev": 11
     },
@@ -8435,7 +8435,7 @@
         "stufe": "einsteiger",
         "fassung": "1cj0zdkbgtw",
         "eingebaut": true,
-        "fuer": "LEA"
+        "fuer": "lea"
       },
       "rev": 18
     },
@@ -8776,7 +8776,7 @@
         "stufe": "einsteiger",
         "fassung": "kj0uakfmj7",
         "eingebaut": true,
-        "fuer": "LEA"
+        "fuer": "lea"
       },
       "rev": 25
     },
@@ -9117,7 +9117,7 @@
         "stufe": "einsteiger",
         "fassung": "kj0uakfmj7",
         "eingebaut": true,
-        "fuer": "NOA"
+        "fuer": "Noa"
       },
       "rev": 32
     },
@@ -10650,7 +10650,7 @@
         "stufe": "standard",
         "fassung": "7ntazcv2kq",
         "eingebaut": true,
-        "fuer": "ELI"
+        "fuer": "ELI "
       },
       "rev": 27
     },
@@ -11142,7 +11142,7 @@
         "stufe": "standard",
         "fassung": "22lnen1hcxu",
         "eingebaut": true,
-        "fuer": "ELI"
+        "fuer": "ELI "
       },
       "rev": 1
     },
@@ -11351,7 +11351,7 @@
         "stufe": "standard",
         "fassung": "29a0lalxnpi",
         "eingebaut": true,
-        "fuer": "ELI"
+        "fuer": "ELI "
       },
       "rev": 8
     },
@@ -11445,7 +11445,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "SOP"
+        "fuer": "sop"
       },
       "rev": 15
     },
@@ -11802,7 +11802,7 @@
         "stufe": "einsteiger",
         "fassung": "kj0uakfmj7",
         "eingebaut": true,
-        "fuer": "PAU"
+        "fuer": "Pau"
       },
       "rev": 22
     },
@@ -12393,7 +12393,7 @@
         "stufe": "einsteiger",
         "fassung": "1cj0zdkbgtw",
         "eingebaut": true,
-        "fuer": "PAU"
+        "fuer": "Pau"
       },
       "rev": 36
     },
@@ -13262,7 +13262,7 @@
         "stufe": "standard",
         "fassung": "1gys4ajjfd3",
         "eingebaut": true,
-        "fuer": "LEO"
+        "fuer": "LEO "
       },
       "rev": 17
     },
@@ -13928,7 +13928,7 @@
         "stufe": "standard",
         "fassung": "qdeyrffox0",
         "eingebaut": true,
-        "fuer": "LEO"
+        "fuer": "LEO "
       },
       "rev": 31
     },
@@ -14230,7 +14230,7 @@
         "ziel": "Du speicherst mehrere Werte in einer Liste und greifst über die Position darauf zu.",
         "schritte": [
           "Klicke auf „Ausprobieren“. Warte, bis der Text „Frag mich“ durchgelaufen ist, und drücke dann A: Der Calliope antwortet zufällig. Warte vor dem nächsten Druck, bis die Antwort durchgelaufen ist.",
-          "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Ziehe aus dem Bereich „Text“ einen Textblock in das neue Feld und schreibe die Antwort hinein. Muss dafür noch etwas anderes im Programm geändert werden?",
+          "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Schreibe die neue Antwort in das neue Feld. Muss dafür noch etwas anderes im Programm geändert werden?",
           "Warum steht im Programm „Länge der Liste“ minus 1? Tipp: Die erste Position in einer Liste ist die 0."
         ],
         "zusatz": "Zeige zusätzlich die Nummer der Antwort an.",
@@ -14509,9 +14509,9 @@
           }
         },
         "stufe": "standard",
-        "fassung": "2oici91vjb",
+        "fassung": "fzvj474m42",
         "eingebaut": true,
-        "fuer": "LEO"
+        "fuer": "LEO "
       },
       "rev": 38
     },
@@ -14862,7 +14862,7 @@
         "stufe": "standard",
         "fassung": "1f42pm8rprw",
         "eingebaut": true,
-        "fuer": "EMM"
+        "fuer": "emm"
       },
       "rev": 5
     },
@@ -15312,7 +15312,7 @@
         "stufe": "standard",
         "fassung": "1f42pm8rprw",
         "eingebaut": true,
-        "fuer": "EMM"
+        "fuer": "emm"
       },
       "rev": 19
     },
@@ -15448,7 +15448,7 @@
         "stufe": "einsteiger",
         "fassung": "1mn4aro7em2",
         "eingebaut": true,
-        "fuer": "BEN"
+        "fuer": "Ben"
       },
       "rev": 26
     },
@@ -16356,6 +16356,7 @@
       {
         "name": "Mia",
         "kuerzel": "MIA",
+        "kuerzelEingetragen": "MIA",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -16404,6 +16405,7 @@
       {
         "name": "Ben",
         "kuerzel": "BEN",
+        "kuerzelEingetragen": "Ben",
         "profil": "chaotisch",
         "projekte": [
           {
@@ -16424,6 +16426,7 @@
       {
         "name": "Emma",
         "kuerzel": "EMM",
+        "kuerzelEingetragen": "emm",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16471,6 +16474,7 @@
       {
         "name": "Leon",
         "kuerzel": "LEO",
+        "kuerzelEingetragen": "LEO ",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -16521,6 +16525,7 @@
       {
         "name": "Hannah",
         "kuerzel": "HAN",
+        "kuerzelEingetragen": "HAN",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16583,6 +16588,7 @@
       {
         "name": "Paul",
         "kuerzel": "PAU",
+        "kuerzelEingetragen": "Pau",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -16618,6 +16624,7 @@
       {
         "name": "Sophia",
         "kuerzel": "SOP",
+        "kuerzelEingetragen": "sop",
         "profil": "chaotisch",
         "projekte": [
           {
@@ -16640,6 +16647,7 @@
       {
         "name": "Elias",
         "kuerzel": "ELI",
+        "kuerzelEingetragen": "ELI ",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16686,6 +16694,7 @@
       {
         "name": "Lina",
         "kuerzel": "LIN",
+        "kuerzelEingetragen": "LIN",
         "profil": "chaotisch",
         "projekte": [
           {
@@ -16752,6 +16761,7 @@
       {
         "name": "Noah",
         "kuerzel": "NOA",
+        "kuerzelEingetragen": "Noa",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16787,6 +16797,7 @@
       {
         "name": "Lea",
         "kuerzel": "LEA",
+        "kuerzelEingetragen": "lea",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16838,6 +16849,7 @@
       {
         "name": "Finn",
         "kuerzel": "FIN",
+        "kuerzelEingetragen": "FIN ",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -16872,6 +16884,7 @@
       {
         "name": "Marie",
         "kuerzel": "MAR",
+        "kuerzelEingetragen": "MAR",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16918,6 +16931,7 @@
       {
         "name": "Jonas",
         "kuerzel": "JON",
+        "kuerzelEingetragen": "Jon",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -16951,6 +16965,7 @@
       {
         "name": "Emily",
         "kuerzel": "EMI",
+        "kuerzelEingetragen": "emi",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -16984,6 +16999,7 @@
       {
         "name": "Luis",
         "kuerzel": "LUI",
+        "kuerzelEingetragen": "LUI ",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17017,6 +17033,7 @@
       {
         "name": "Anna",
         "kuerzel": "ANN",
+        "kuerzelEingetragen": "ANN",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17035,6 +17052,7 @@
       {
         "name": "Felix",
         "kuerzel": "FEL",
+        "kuerzelEingetragen": "Fel",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17097,6 +17115,7 @@
       {
         "name": "Clara",
         "kuerzel": "CLA",
+        "kuerzelEingetragen": "cla",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -17156,6 +17175,7 @@
       {
         "name": "Tim",
         "kuerzel": "TIM",
+        "kuerzelEingetragen": "TIM ",
         "profil": "ordentlich",
         "projekte": [
           {
@@ -17190,6 +17210,7 @@
       {
         "name": "Nele",
         "kuerzel": "NEL",
+        "kuerzelEingetragen": "NEL",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17223,6 +17244,7 @@
       {
         "name": "Jan",
         "kuerzel": "JAN",
+        "kuerzelEingetragen": "Jan",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17257,6 +17279,7 @@
       {
         "name": "Greta",
         "kuerzel": "GRE",
+        "kuerzelEingetragen": "gre",
         "profil": "durchschnitt",
         "projekte": [
           {
@@ -17277,6 +17300,7 @@
       {
         "name": "Max",
         "kuerzel": "MAX",
+        "kuerzelEingetragen": "MAX ",
         "profil": "chaotisch",
         "projekte": [
           {
@@ -17313,6 +17337,7 @@
       {
         "name": "Ida",
         "kuerzel": "IDA",
+        "kuerzelEingetragen": "IDA",
         "profil": "durchschnitt",
         "projekte": [
           {

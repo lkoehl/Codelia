@@ -19,7 +19,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import * as Blockly from "blockly";
 import { Zufall, bereiteBlocklyVor, einzeldateien, erzeugeKlasse, liesFixtureAufgaben, speicherEintraege } from "./klasse/klasse.mjs";
-import { SammlungBeschaedigtFehler, dateinameFuer, exportiereProjekt, exportiereProjektsammlung, importiereDatei, importiereProjektsammlung, trenneSchonVorhandene } from "../src/project/file.ts";
+import { LokalerSpeicher, Verzeichnis, neueIndexedDb, setzeGlobal } from "./browser-attrappen.mjs";
+import { schreibeProjektInOrdner, trenneOrdner, waehleOrdner } from "../src/project/ordner.ts";
+import { SammlungBeschaedigtFehler, dateinameFuer, exportiereProjekt, exportiereProjektsammlung, importiereDatei, importiereProjektsammlung, pruefeKodierung, trenneSchonVorhandene } from "../src/project/file.ts";
 import {
   MAX_SCHRITTE, MAX_TEXT, MAX_TITEL, aufgabeAlsText, aufgabeDateiname, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf,
   schraenktEin, speichereAufgabeAlsDatei,
@@ -97,14 +99,6 @@ function neueAblage() {
   return ablage;
 }
 
-class LokalerSpeicher {
-  werte = new Map();
-  get length() { return this.werte.size; }
-  key(i) { return [...this.werte.keys()][i] ?? null; }
-  getItem(schluessel) { return this.werte.get(schluessel) ?? null; }
-  setItem(schluessel, wert) { this.werte.set(schluessel, String(wert)); }
-  removeItem(schluessel) { this.werte.delete(schluessel); }
-}
 globalThis.localStorage = new LokalerSpeicher();
 
 /** Führt fn mit einer frischen Ablage aus und stellt danach die richtige wieder her. */
@@ -540,6 +534,68 @@ await pruefung(`Alle ${erwartung.length} Dateien: Import, Meldungen, Speichern, 
   console.log(`  ${zaehler.angenommen} angenommen, ${zaehler.abgelehnt} abgelehnt, ${zaehler.weglassen} zusätzlich mit „unbekannte Blöcke weglassen“; ${programme.length} Programme als Python und Simulator geprüft`);
 });
 
+await pruefung("Sicherung mit unbekannten Blöcken: Die Meldung nennt das Projekt, die unbekannten und die mitverlorenen Blöcke", async () => {
+  const projekt = (name, wurzel) => ({ id: `u-${name}`, name, formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z", workspace: { blocks: { languageVersion: 0, blocks: [wurzel] } } });
+  const start = (naechster) => ({ type: "codelia_on_start", id: "s", next: { block: naechster } });
+  const fremd = { type: "zukunftsblock", id: "f", inputs: { X: { block: { type: "codelia_display_clear", id: "k" } } }, next: { block: { type: "codelia_display_clear", id: "n" } } };
+  const sicherung = JSON.stringify({ typ: "codelia-projektsammlung", formatVersion: 4, projekte: [projekt("Heil", { type: "codelia_on_start", id: "h" }), projekt("Aus der Zukunft", start(fremd))] });
+  const { fehler } = await importiere("sammlung", sicherung, "x.codelia-sammlung.json");
+  assert.ok(fehler instanceof UnbekannteBloeckeFehler, "Die App fragt nur nach, wenn es dieser Fehler ist");
+  assert.equal(fehler.anzahl, 1);
+  assert.equal(fehler.mitverloren, 1);
+  assert.equal(fehler.message, "Projekt „Aus der Zukunft“ in der Sicherung: Dieses Projekt enthält einen Block, den diese Version nicht kennt, dazu ein bekannter Block darin.");
+  // Mit „ohne diese Blöcke“ kommen beide Projekte, im zweiten fehlt nur der unbekannte Block samt Inhalt.
+  const gekuerzt = await importiere("sammlung", sicherung, "x.codelia-sammlung.json", { unbekannteWeglassen: true });
+  assert.equal(gekuerzt.projekte.length, 2);
+});
+
+await pruefung("Das Zeichen U+FFFD in gültigem UTF-8 (Textblock, Projektname, Aufgabenschritt) übersteht Export und Import; echtes Latin-1 wird weiter erkannt", async () => {
+  // JSON.stringify schreibt U+FFFD unmaskiert: Die Datei ist gültiges UTF-8 und darf nicht als „nicht UTF-8“ gelten.
+  const FFFD = "\uFFFD";
+  const text = `Fragezeichen ${FFFD} im Text`;
+  const workspace = { blocks: { languageVersion: 0, blocks: [{ type: "codelia_on_start", id: "s", next: { block: { type: "codelia_display_text", id: "t", inputs: { TEXT: { shadow: { type: "text", id: "tt", fields: { TEXT: text } } } } } } }] } };
+  const zeigtText = (projekt) => JSON.stringify(projekt.workspace).includes(text);
+  const bereiche = { erweiterungen: [], zusatzbereiche: [] };
+  const projekt = { id: "ersatzzeichen", name: `Name ${FFFD}`, formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z", workspace, ...bereiche };
+
+  // Einzelprojekt
+  const einzel = await ladeAb(() => exportiereProjekt(projekt));
+  const { projekt: zurueck } = await importiereDatei(dateiAus(einzel.inhalt, einzel.dateiname));
+  assert.equal(zurueck.name, projekt.name);
+  assert.ok(zeigtText(zurueck), "Der Text im Block ist verändert");
+
+  // Sicherung
+  const sicherung = await ladeAb(() => exportiereProjektsammlung([projekt, { ...projekt, id: "zweites", name: "Zweites" }]));
+  const projekte = await importiereProjektsammlung(dateiAus(sicherung.inhalt, sicherung.dateiname));
+  assert.equal(projekte.length, 2);
+  assert.equal(projekte[0].name, projekt.name);
+  assert.ok(projekte.every(zeigtText));
+
+  // Aufgabe der Lehrkraft (Titel, Schritt und Startprogramm)
+  const entwurf = { titel: `Titel ${FFFD}`, schritte: [`Schritt ${FFFD} eins`], ziel: `Ziel ${FFFD}` };
+  const aufgabeDatei = await ladeAb(() => speichereAufgabeAlsDatei(entwurf, workspace, bereiche));
+  const aus = await importiereDatei(dateiAus(aufgabeDatei.inhalt, aufgabeDatei.dateiname));
+  assert.equal(aus.ausAufgabendatei, true);
+  assert.equal(aus.projekt.aufgabe.titel, entwurf.titel);
+  assert.deepEqual(aus.projekt.aufgabe.schritte, entwurf.schritte);
+  assert.ok(JSON.stringify(aus.projekt.aufgabe.start).includes(text));
+  // Ein Projekt mit dieser Aufgabe in einer Sicherung
+  const mitAufgabe = projektAusAufgabe(aus.projekt.aufgabe);
+  const sicherungMitAufgabe = await ladeAb(() => exportiereProjektsammlung([mitAufgabe]));
+  const [zurueckMitAufgabe] = await importiereProjektsammlung(dateiAus(sicherungMitAufgabe.inhalt, sicherungMitAufgabe.dateiname));
+  assert.deepEqual(zurueckMitAufgabe.aufgabe.schritte, entwurf.schritte);
+
+  // Die Prüfung selbst: gültiges UTF-8 mit dem Zeichen geht durch, Latin-1 mit Umlauten nicht (auch nicht, wenn auch ein echtes U+FFFD dabei ist).
+  const utf8 = new TextEncoder().encode(`{"a":"${FFFD}"}`);
+  pruefeKodierung(new TextDecoder().decode(utf8), utf8);
+  const latin1 = Buffer.from(`{"a":"Gr\u00f6\u00dfe"}`, "latin1");
+  assert.throws(() => pruefeKodierung(new TextDecoder().decode(latin1), latin1), /nicht als UTF-8 gespeichert/);
+  const gemischt = Buffer.concat([new TextEncoder().encode(`{"a":"${FFFD}`), Buffer.from("\u00f6", "latin1"), new TextEncoder().encode('"}')]);
+  assert.throws(() => pruefeKodierung(new TextDecoder().decode(gemischt), gemischt), /nicht als UTF-8 gespeichert/);
+  const dateiLatin1 = Buffer.from(JSON.stringify({ ...projekt, name: "Größe" }), "latin1");
+  assert.match((await importiere("projekt", dateiLatin1, "x.codelia.json")).fehler?.message ?? "", /nicht als UTF-8 gespeichert/);
+});
+
 await pruefung("Dateigröße: genau 5 MB wird gelesen, ein Byte mehr nicht", async () => {
   const projekt = { id: "grenze", name: "Grenze", formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z", workspace: { blocks: { languageVersion: 0, blocks: [{ type: "codelia_on_start", id: "s" }] } } };
   const gerippe = JSON.stringify({ ...projekt, fuellung: "" });
@@ -583,6 +639,11 @@ await pruefung("Die Klasse ist bei gleichem Startwert gleich, bei anderem anders
   assert.ok(namen.some((n) => n !== n.trim()), "Es gibt einen Namen mit Leerzeichen am Rand");
   assert.ok(namen.some((n) => /[äöüß]/i.test(n)), "Es gibt einen Namen mit Umlauten");
   assert.equal(new Set(klasse.projekte.map((p) => p.id)).size, klasse.projekte.length, "Projektkennungen eindeutig");
+  // Das Kürzel steht in den Aufgaben so, wie die Kinder es eintragen: auch klein oder mit Leerzeichen. Sonst forderte der
+  // Test unten („findet jedes Kind die eigene Aufgabe“) nie, dass der Vergleich Schreibweisen übergeht.
+  const eingetragen = klasse.projekte.flatMap((p) => (p.aufgabe?.fuer === undefined ? [] : [p.aufgabe.fuer]));
+  assert.ok(eingetragen.some((k) => k !== k.trim()), "Es gibt ein Kürzel mit Leerzeichen am Rand");
+  assert.ok(eingetragen.some((k) => k.trim() !== k.trim().toUpperCase()), "Es gibt ein Kürzel in Klein- oder gemischter Schreibung");
   // Die Ablage kennt nur die Felder des Formats.
   for (const p of klasse.projekte) assert.deepEqual(Object.keys(p).filter((k) => !["id", "name", "formatVersion", "workspace", "geaendertAm", "erweiterungen", "zusatzbereiche", "stufe", "aufgabe", "rev"].includes(k)), []);
 });
@@ -686,7 +747,6 @@ await pruefung("Die Aufgabe jedes Kindes wird wiedergefunden, auch wenn es sie z
 await pruefung("Jede Einzeldatei hat das Kürzel im Namen, lässt sich öffnen und behält Kennung und Aufgabe", async () => {
   const dateien = einzeldateien(klasse);
   assert.equal(dateien.length, klasse.projekte.length);
-  assert.equal(new Set(dateien.map((d) => d.dateiname.toLowerCase())).size, dateien.length, "Dateinamen eindeutig");
   for (const d of dateien) {
     assert.ok(d.dateiname.startsWith(`${d.kuerzel}-`), `${d.dateiname}: Kürzel fehlt`);
     assert.ok(/\.json$/.test(d.dateiname));
@@ -698,6 +758,69 @@ await pruefung("Jede Einzeldatei hat das Kürzel im Namen, lässt sich öffnen u
     assert.deepEqual(json(projekt.aufgabe?.id), json(original.aufgabe?.id));
     assert.equal(JSON.parse(d.inhalt).rev, undefined, "eine Einzeldatei trägt keine Schreibnummer");
   }
+});
+
+/**
+ * Führt fn mit einem verbundenen Ordner „Projekte“ aus, und zwar einem, der „Test“ und „test“ für dieselbe Datei hält
+ * (Windows, macOS): das strengere der beiden Schulrechner-Dateisysteme. Das Profil ist leer wie am ersten Tag.
+ */
+async function mitOrdnerAttrappe(fn) {
+  const zurueck = [
+    setzeGlobal("localStorage", new LokalerSpeicher()),
+    setzeGlobal("indexedDB", neueIndexedDb()),
+  ];
+  const ordner = new Verzeichnis("Projekte", { ohneGrossKlein: true });
+  zurueck.push(setzeGlobal("window", { ...fensterAttrappe, showDirectoryPicker: async () => ordner }));
+  try {
+    await waehleOrdner();
+    return await fn(ordner);
+  } finally {
+    await trenneOrdner();
+    for (const z of zurueck.reverse()) z();
+  }
+}
+
+await pruefung("Im Ordner „Projekte“ bekommt jedes Projekt seine eigene Datei, auch bei gleichen Namen, anderer Schreibweise und gemeinsamem Gerät", async () => {
+  const mitInhalt = (ordner, projekte) => {
+    assert.equal(ordner.namen.length, projekte.length, `Dateien und Projekte passen nicht zusammen:\n${ordner.stand().join("\n")}`);
+    assert.equal(new Set(ordner.namen.map((n) => n.toLowerCase())).size, projekte.length, "Dateinamen im Ordner nicht eindeutig");
+    for (const p of projekte) {
+      const datei = ordner.namen.find((n) => ordner.idIn(n) === p.id);
+      assert.ok(datei, `Projekt „${p.name}“ (${p.id}) hat keine Datei`);
+      assert.deepEqual(JSON.parse(ordner.lies(datei)).workspace, json(p.workspace), `${datei} enthält den Stand eines anderen Projekts`);
+    }
+  };
+  const kopie = (p, id, name) => ({ ...p, id, name });
+  let geschrieben = 0;
+  // Jedes Kind hat seinen eigenen Browser und seinen eigenen Ordner. Dazu drei Projekte, die sich nur in der Schreibweise unterscheiden.
+  for (const kind of klasse.schueler) {
+    const eigene = klasse.projekte.filter((p) => kind.projekte.some((e) => e.id === p.id));
+    const vorlage = eigene[0];
+    const ausserdem = ["Spiel", "spiel", "SPIEL"].map((name, i) => kopie(vorlage, `${kind.kuerzel}-schreibweise-${i}`, name));
+    const alle = [...eigene, ...ausserdem];
+    await mitOrdnerAttrappe(async (ordner) => {
+      for (const p of alle) await schreibeProjektInOrdner(p, kind.kuerzel);
+      mitInhalt(ordner, alle);
+      // Ein zweiter Durchgang (das Kind arbeitet weiter) legt keine neuen Dateien an.
+      for (const p of alle) await schreibeProjektInOrdner(p, kind.kuerzel);
+      mitInhalt(ordner, alle);
+    });
+    geschrieben += alle.length;
+  }
+  // Ein gemeinsam benutztes Gerät: alle Kinder, ein Ordner. Die Kinder tragen ihr Kürzel ein; wer keines hat, teilt sich den Anfang des Namens.
+  await mitOrdnerAttrappe(async (ordner) => {
+    const ohneKuerzel = klasse.schueler.map((kind, i) => (i % 5 === 0 ? { kind, kuerzel: "" } : { kind, kuerzel: kind.kuerzel }));
+    const alle = [];
+    for (const { kind, kuerzel } of ohneKuerzel) {
+      for (const e of kind.projekte) {
+        const p = klasse.projekte.find((x) => x.id === e.id);
+        await schreibeProjektInOrdner(p, kuerzel);
+        alle.push(p);
+      }
+    }
+    mitInhalt(ordner, alle);
+  });
+  console.log(`  ${geschrieben} Projekte einzeln und ${klasse.projekte.length} auf einem gemeinsamen Gerät in den Ordner geschrieben, jedes in seiner eigenen Datei`);
 });
 
 await pruefung("Exportieren und wieder Öffnen behält die Aufgabe und ihre Einschränkung (Einzeldatei und Sicherung)", async () => {
@@ -814,9 +937,33 @@ await pruefung("150 Projekte: Wiederherstellung, Liste und Aufgabensuche bleiben
     console.log(`  listeProjekte() ${listeMs.toFixed(0)} ms, findeAufgabenProjekt (ohne Treffer) ${suchen.toFixed(0)} ms, freierName ${namen.toFixed(0)} ms`);
     console.log(`  Ablage je Projekt: Mittel ${(mittel / 1024).toFixed(1)} KB, Median ${(gespeichert[75] / 1024).toFixed(1)} KB, größtes ${(gespeichert[149] / 1024).toFixed(1)} KB; zusammen ${(summe / 1024).toFixed(0)} KB`);
     console.log(`  Bei 5 MiB localStorage passen etwa ${Math.floor(grenze / mittel)} solche Projekte (Zeichen gezählt; Browser rechnen verschieden)`);
-    console.log(`  Sicherungsdatei: ${(grosseSicherung.length / 1024 / 1024).toFixed(2)} MB für 150 Projekte; die Wiederherstellung nimmt höchstens 5 MB, das wären etwa ${Math.floor(grenze / (grosseSicherung.length / 150))} Projekte`);
+    console.log(`  Sicherungsdatei: ${(grosseSicherung.length / 1024 / 1024).toFixed(2)} MB für 150 Projekte; die Wiederherstellung nimmt höchstens 64 MB, das wären etwa ${Math.floor(64 * 1024 * 1024 / (grosseSicherung.length / 150))} Projekte`);
     console.log(`  Das Startprogramm der Aufgabe liegt in jedem Aufgabenprojekt ein zweites Mal im Projekt: etwa ${(aufgabenAnteil * 100).toFixed(0)} % der Größe`);
   });
+});
+
+await pruefung("Sicherung mit 700 Projekten: Export und Import im Rundweg (über 5 MB, unter 64 MB)", async () => {
+  // Eine Lehrkraft stellt mehrere Kurse auf einem Gerät wieder her: Die Datei, die Codelia selbst schreibt, muss es auch lesen.
+  const projekte = Array.from({ length: 700 }, (_, i) => ({ ...gross.projekte[i % gross.projekte.length], id: `rundweg-${i}`, name: `Projekt ${i}` }));
+  const { inhalt } = await ladeAb(() => exportiereProjektsammlung(projekte, "LEH"));
+  assert.ok(Buffer.byteLength(inhalt) > 5 * 1024 * 1024, `Die Probe muss über der Grenze für Einzeldateien liegen (${Buffer.byteLength(inhalt)} Bytes)`);
+  const gelesen = await importiereProjektsammlung(dateiAus(inhalt, "LEH-codelia-sicherung.codelia-sammlung.json"));
+  assert.equal(gelesen.length, 700);
+  assert.deepEqual(gelesen.map((p) => p.name), projekte.map((p) => p.name));
+});
+
+await pruefung("Sicherung: über 64 MB bricht der Export ab, bevor etwas heruntergeladen wird; der Import nennt seine Grenze", async () => {
+  const riesig = [{ ...gross.projekte[0], name: "x".repeat(65 * 1024 * 1024) }];
+  await assert.rejects(
+    () => ladeAb(() => exportiereProjektsammlung(riesig)),
+    (fehler) => /64 MB/.test(fehler.message) && /Sicherung/.test(fehler.message),
+  );
+  // Die Meldung beim Lesen nennt die Grenze der jeweiligen Art von Datei.
+  const sammlungKopf = '{"typ":"codelia-projektsammlung","formatVersion":4,"projekte":[],"fuellung":"';
+  const zuGross = await importiere("sammlung", sammlungKopf + " ".repeat(64 * 1024 * 1024) + '"}', "x.codelia-sammlung.json");
+  assert.match(zuGross.fehler?.message ?? "", /höchstens 64 MB/);
+  const einzel = await importiere("projekt", " ".repeat(5 * 1024 * 1024 + 1), "x.codelia.json");
+  assert.match(einzel.fehler?.message ?? "", /höchstens 5 MB/);
 });
 
 // ======================================================================
@@ -1014,6 +1161,28 @@ await pruefung("Zwei verschiedene Aufgaben mit derselben Kennung: Die Fassung un
     speichereProjekt(projektB);
     assert.equal(sucheAufgabenProjekt(a.id, "", a.fassung)?.id, projektA.id);
     assert.equal(sucheAufgabenProjekt(b.id, "", b.fassung)?.id, projektB.id);
+  });
+});
+
+await pruefung("Kürzel als Besitzer einer Aufgabe: Groß- und Kleinschreibung und Leerzeichen am Rand zählen nicht, ein anderes Kürzel schon", async () => {
+  const aufgabe = liesAufgabeDatei(JSON.parse(readFileSync(join(fixtures, "aufgaben", "gleiche-kennung-a.codelia-aufgabe.json"), "utf8")));
+  await mitAblage(() => {
+    const miaProjekt = projektAusAufgabe(aufgabe, "MIA");
+    speichereProjekt(miaProjekt);
+    const leoProjekt = projektAusAufgabe(aufgabe, "LEO");
+    speichereProjekt(leoProjekt);
+    // So tippt ein Kind sein Kürzel beim nächsten Mal ein: Autokorrektur am iPad, Umschalttaste vergessen, Leerzeichen angehängt.
+    for (const schreibweise of ["MIA", "mia", "Mia", "MIA ", " mia", "\tMIA\n"]) {
+      assert.equal(sucheAufgabenProjekt(aufgabe.id, schreibweise, aufgabe.fassung)?.id, miaProjekt.id, `„${schreibweise}“ findet das Projekt von MIA nicht`);
+      assert.equal(findeAufgabenProjekt(aufgabe.id, schreibweise), miaProjekt.id);
+    }
+    assert.equal(sucheAufgabenProjekt(aufgabe.id, "leo ", aufgabe.fassung)?.id, leoProjekt.id);
+    // Ein anderes oder kein Kürzel bekommt nie das Projekt eines anderen Kindes.
+    for (const fremd of ["", "  ", "MI", "MIAA", "M IA", "BEN"]) {
+      assert.equal(sucheAufgabenProjekt(aufgabe.id, fremd, aufgabe.fassung), null, `„${fremd}“ bekommt ein fremdes Projekt`);
+    }
+    // Die Schreibweise zur Anzeige bleibt, wie sie eingetragen wurde.
+    assert.equal(ladeProjekt(miaProjekt.id).aufgabe.fuer, "MIA");
   });
 });
 

@@ -21,16 +21,29 @@ function klemmeKoordinate(wert: unknown): number {
   return typeof wert === "number" && Number.isFinite(wert) ? Math.max(-KOORDINATEN_GRENZE, Math.min(KOORDINATEN_GRENZE, wert)) : 0;
 }
 
-/** Zwei Variablen, die im erzeugten Python denselben Namen bekämen („Größe“ und „Groesse“), bekommen verschiedene. */
-function macheVariablenNamenEindeutig(variablen: unknown): void {
+/**
+ * Zwei Variablen, die im erzeugten Python denselben Namen bekämen („Größe“ und „Groesse“), bekommen verschiedene.
+ * Je Ausgangsname wird gemerkt, wo die Suche nach einer freien Zahl endete: Belegte Namen werden nie wieder frei,
+ * also muss die nächste gleichnamige Variable dort weitersuchen. Sonst kostete die Suche bei n gleichnamigen
+ * Variablen n² Schritte (8000 Stück: gut 9 Sekunden).
+ */
+export function macheVariablenNamenEindeutig(variablen: unknown): void {
   if (!Array.isArray(variablen)) return;
+  const schluessel = (name: string) => sichererName(name).toLowerCase();
   const belegt = new Set<string>();
+  const naechsteZahl = new Map<string, number>();
   for (const variable of variablen) {
     if (!objekt(variable) || typeof variable.name !== "string") continue;
-    let name = variable.name;
-    for (let n = 2; belegt.has(sichererName(name).toLowerCase()); n++) name = `${variable.name} ${n}`;
+    const ausgang = variable.name;
+    let name = ausgang;
+    if (belegt.has(schluessel(name))) {
+      let n = naechsteZahl.get(ausgang) ?? 2;
+      while (belegt.has(schluessel(`${ausgang} ${n}`))) n++;
+      naechsteZahl.set(ausgang, n + 1);
+      name = `${ausgang} ${n}`;
+    }
     variable.name = name;
-    belegt.add(sichererName(name).toLowerCase());
+    belegt.add(schluessel(name));
   }
 }
 
@@ -51,23 +64,46 @@ export interface PruefOptionen {
 
 /** Das Projekt enthält Blöcke aus einer anderen Version von Codelia. */
 export class UnbekannteBloeckeFehler extends Error {
-  constructor(readonly anzahl: number) {
-    super(`Dieses Projekt enthält ${anzahl === 1 ? "einen Block, den" : `${anzahl} Blöcke, die`} diese Version nicht kennt.`);
+  /**
+   * @param anzahl die unbekannten Blöcke selbst
+   * @param mitverloren bekannte Blöcke, die in deren Eingängen hingen und mit verschwinden
+   * @param projekt bei einer Sicherung: das Projekt, in dem sie stehen
+   */
+  constructor(readonly anzahl: number, readonly mitverloren = 0, readonly projekt = "") {
+    const dazu = mitverloren === 0 ? "" : `, dazu ${mitverloren === 1 ? "ein bekannter Block" : `${mitverloren} bekannte Blöcke`} darin`;
+    super(`${projekt ? `Projekt ${projekt} in der Sicherung: ` : ""}Dieses Projekt enthält ${anzahl === 1 ? "einen Block, den" : `${anzahl} Blöcke, die`} diese Version nicht kennt${dazu}.`);
   }
+}
+
+/** Bekannte Blöcke in einer Reihe und in deren Eingängen, ohne Platzhalter (die sind ohnehin nur Vorgaben). Reihen laufen in einer Schleife: Sie dürfen lang sein. */
+function zaehleBekannte(erster: unknown): number {
+  let anzahl = 0;
+  for (let block = erster; objekt(block); block = objekt(block.next) ? block.next.block : undefined) {
+    if (typeof block.type === "string" && Object.hasOwn(Blockly.Blocks, block.type)) anzahl++;
+    if (objekt(block.inputs)) {
+      for (const eingabe of Object.values(block.inputs)) if (objekt(eingabe)) anzahl += zaehleBekannte(eingabe.block);
+    }
+  }
+  return anzahl;
 }
 
 /**
  * Entfernt Blöcke mit unbekanntem Typ. Folgeblöcke rücken nach, damit eine
  * Reihe nicht abreißt; Eingaben, die dadurch leer werden, bleiben leer.
+ * Was in den Eingängen eines unbekannten Blocks hing, geht mit: `mitverloren` zählt die bekannten Blöcke darunter.
  */
-export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; anzahl: number } {
+export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; anzahl: number; mitverloren: number } {
   const kopie = structuredClone(wert) as Record<string, unknown>;
   let anzahl = 0;
+  let mitverloren = 0;
   function saeubere(block: unknown): Record<string, unknown> | null {
     if (!objekt(block) || typeof block.type !== "string") return null;
     const folgt = objekt(block.next) ? block.next.block : undefined;
     if (!Object.hasOwn(Blockly.Blocks, block.type)) {
       anzahl++;
+      if (objekt(block.inputs)) {
+        for (const eingabe of Object.values(block.inputs)) if (objekt(eingabe)) mitverloren += zaehleBekannte(eingabe.block);
+      }
       return folgt === undefined ? null : saeubere(folgt);
     }
     if (objekt(block.inputs)) {
@@ -95,7 +131,7 @@ export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; a
       return neu;
     }).filter(Boolean);
   }
-  return { workspace: kopie, anzahl };
+  return { workspace: kopie, anzahl, mitverloren };
 }
 
 /** Vollständig laden, bevor der sichtbare Arbeitsraum angefasst wird. */
@@ -136,7 +172,7 @@ function pruefeFunktionen(bloecke: Record<string, unknown>[]): void {
 function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object {
   if (!objekt(wert)) throw new ProjektFehler("In dieser Datei fehlt ein gültiger Arbeitsraum.");
   const gekuerzt = entferneUnbekannteBloecke(wert);
-  if (gekuerzt.anzahl > 0 && !optionen.unbekannteWeglassen) throw new UnbekannteBloeckeFehler(gekuerzt.anzahl);
+  if (gekuerzt.anzahl > 0 && !optionen.unbekannteWeglassen) throw new UnbekannteBloeckeFehler(gekuerzt.anzahl, gekuerzt.mitverloren);
   wert = optionen.unbekannteWeglassen ? gekuerzt.workspace : structuredClone(wert);
   const daten = wert as Record<string, unknown>;
   let anzahl = 0;

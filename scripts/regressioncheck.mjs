@@ -15,11 +15,12 @@ import { importiereProjekt, importiereDatei, importiereProjektsammlung, dateinam
 import { zahlAlsText } from '../src/sim/values.ts';
 import { pruefsumme } from '../src/project/aufgabe.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf, schraenktEin, speichereAufgabeAlsDatei } from '../src/project/aufgabe.ts';
-import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
+import { FORMAT_VERSION, aenderungszeitFuerAbzug, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
-import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
+import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, macheVariablenNamenEindeutig, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
+import { sichererName } from '../src/blocks/namen.ts';
 import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
 import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
@@ -326,6 +327,37 @@ await pruefung('Letztes Projekt wird erst nach erfolgreichem Ersatz gelöscht', 
   assert.equal(ladeProjekt('letztes'), null);
   assert.equal(listeProjekte().length, 1);
 });
+await pruefung('Löschen des geöffneten Projekts wechselt nicht zu einem Projekt, das in einem anderen Fenster offen ist', () => {
+  neuerSpeicher();
+  speichereProjekt(projekt('offen', defaultProgram, { geaendertAm: '2026-09-15T12:00:00Z' }), { behalteZeit: true });
+  speichereProjekt(projekt('woanders', defaultProgram, { geaendertAm: '2026-09-15T12:03:00Z' }), { behalteZeit: true });
+  speichereProjekt(projekt('frei', defaultProgram, { geaendertAm: '2026-09-15T12:01:00Z' }), { behalteZeit: true });
+  const ziele = [];
+  assert.equal(loescheMitWechsel('offen', 'offen', ziel => { ziele.push(ziel.id); return true; }, new Set(['woanders'])), true);
+  assert.deepEqual(ziele, ['frei'], 'das jüngste Projekt ist woanders offen: das nächste freie ist das Ziel');
+  assert.equal(ladeProjekt('offen'), null);
+});
+await pruefung('Löschen des geöffneten Projekts legt ein neues an, wenn alle anderen in einem anderen Fenster offen sind', () => {
+  neuerSpeicher();
+  speichereProjekt(projekt('offen'));
+  speichereProjekt(projekt('woanders'));
+  const ziele = [];
+  loescheMitWechsel('offen', 'offen', ziel => { ziele.push(ziel); return true; }, new Set(['woanders']));
+  assert.equal(ziele.length, 1);
+  assert.notEqual(ziele[0].id, 'woanders');
+  assert.notEqual(ziele[0].id, 'offen');
+  assert.ok(ladeProjekt('woanders'), 'das Projekt im anderen Fenster bleibt');
+});
+await pruefung('Löschen eines anderen Projekts wechselt nichts', () => {
+  neuerSpeicher();
+  speichereProjekt(projekt('offen'));
+  speichereProjekt(projekt('weg'));
+  let gewechselt = false;
+  loescheMitWechsel('weg', 'offen', () => { gewechselt = true; return true; }, new Set(['offen']));
+  assert.equal(gewechselt, false);
+  assert.equal(ladeProjekt('weg'), null);
+  assert.ok(ladeProjekt('offen'));
+});
 await pruefung('Sammlungsimport ist bei Speicherknappheit vollständig rücknehmbar', () => {
   neuerSpeicher(); speichereProjekt(projekt('bestand')); speicher.limit = 2;
   assert.throws(() => speichereNeueProjekte([projekt('neu1'),projekt('neu2')]));
@@ -342,6 +374,16 @@ await pruefung('Eine beschädigte Sammlung wird vor dem Speichern abgelehnt', as
   neuerSpeicher();
   await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion:3,projekte:[projekt('gut'),projekt('kaputt',{blocks:{blocks:[{type:'unknown'}]}})]})));
   assert.equal(listeProjekte().length, 0);
+});
+await pruefung('Eine Sicherung ohne Formatangabe (null) meldet nichts von „Format null“', async () => {
+  for (const formatVersion of [null, 99, 'x']) {
+    await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion,projekte:[]})), (fehler) => {
+      assert.match(fehler.message, /anderen Fassung von Codelia/);
+      assert.doesNotMatch(fehler.message, /Format null|Format undefined/);
+      return true;
+    });
+  }
+  await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion:null,projekte:[]})), /Format unbekannt/);
 });
 await pruefung('Blockierter Browser-Speicher liefert kein falsches Speicherergebnis', () => {
   neuerSpeicher(); speicher.blockiert = true;
@@ -666,6 +708,31 @@ await pruefung('Unbekannte Blöcke: Ablehnen mit Zahl, oder gekürzte Kopie ohne
   assert.deepEqual(ws.getAllBlocks(true).map(b => b.type).filter(t => !t.startsWith('math_')), ['codelia_on_start', 'codelia_display_number']);
   assert.equal(entferneUnbekannteBloecke(defaultProgram).anzahl, 0);
   ws.dispose();
+});
+await pruefung('Unbekannte Blöcke: Bekannte Blöcke in einem unbekannten Block gehen mit verloren und werden gezählt (keine Platzhalter, keine Folgeblöcke)', () => {
+  const rechnung = { type: 'math_arithmetic', fields: { OP: 'ADD' }, inputs: { A: { block: num(1) }, B: { shadow: num(2) } } };
+  const mitFremdem = (fremd) => ({ blocks: { blocks: [{ type: 'codelia_on_start', next: { block: {
+    ...fremd, next: { block: { type: 'codelia_display_clear' } } } } }] } });
+  // Drei bekannte Blöcke hängen im Eingang (Anzeige, Rechnung, Zahl); der Platzhalter „2“ und der Folgeblock zählen nicht.
+  const fremd = { type: 'zukunftsblock_a', inputs: {
+    X: { block: { type: 'codelia_display_number', inputs: { NUM: { block: rechnung } } }, shadow: num(9) },
+    Y: { shadow: num(7) },
+  } };
+  const ergebnis = entferneUnbekannteBloecke(mitFremdem(fremd));
+  assert.equal(ergebnis.anzahl, 1, 'anzahl zählt weiter nur die unbekannten Blöcke');
+  assert.equal(ergebnis.mitverloren, 3);
+  // Der Folgeblock bleibt erhalten und rückt nach.
+  const start = ergebnis.workspace.blocks.blocks[0];
+  assert.equal(start.next.block.type, 'codelia_display_clear');
+  assert.throws(() => pruefeArbeitsraum(mitFremdem(fremd)), e =>
+    e instanceof UnbekannteBloeckeFehler && e.anzahl === 1 && e.mitverloren === 3 && /einen Block, den diese Version nicht kennt, dazu 3 bekannte Blöcke darin\./.test(e.message));
+  // Ein verschachtelter unbekannter Block: Seine bekannten Kinder zählen mit, er selbst nicht als bekannter Block.
+  const tief = { type: 'zukunftsblock_a', inputs: { X: { block: { type: 'zukunftsblock_b', inputs: { Y: { block: { type: 'codelia_display_clear' } } } } } } };
+  assert.equal(entferneUnbekannteBloecke(mitFremdem(tief)).mitverloren, 1);
+  // Ein einzelner mitverlorener Block steht in der Einzahl; ohne Mitverlorene bleibt die Meldung wie bisher.
+  const eins = { type: 'zukunftsblock_a', inputs: { X: { block: { type: 'codelia_display_clear' } } } };
+  assert.throws(() => pruefeArbeitsraum(mitFremdem(eins)), e => /dazu ein bekannter Block darin\./.test(e.message));
+  assert.throws(() => pruefeArbeitsraum(mitFremdem({ type: 'zukunftsblock_a' })), e => e.mitverloren === 0 && e.message === 'Dieses Projekt enthält einen Block, den diese Version nicht kennt.');
 });
 await pruefung('Stufen: Einsteiger zeigt wenig, Alles zeigt jede Erweiterung, Standard folgt dem Projekt', () => {
   const typen = kasten => { const t = []; (function lauf(w){ if (!w || typeof w !== 'object') return; if (typeof w.type === 'string') t.push(w.type); Object.values(w).forEach(lauf); })(kasten); return t; };
@@ -1129,6 +1196,65 @@ await pruefung('Import: gleichnamige Variablen, absurde Koordinaten und Steuerze
   assert.equal(ergebnis.blocks.blocks[0].next.block.inputs.TEXT.shadow.fields.TEXT, 'a\nbc\nd');
   // Der Aufrufer behält sein Objekt unverändert.
   assert.equal(programm.variables[1].name, 'Wert');
+});
+await pruefung('Zeit der letzten Änderung beim Export: nur ungesicherte Änderungen sind „jetzt“', () => {
+  const jetzt = new Date('2026-11-03T10:00:00.000Z');
+  const frueher = '2026-01-02T03:04:05.000Z';
+  assert.equal(aenderungszeitFuerAbzug(false, frueher, jetzt), frueher, 'unverändert: gespeicherte Zeit');
+  assert.equal(aenderungszeitFuerAbzug(true, frueher, jetzt), jetzt.toISOString(), 'ungesichert: jetzt');
+  assert.equal(aenderungszeitFuerAbzug(false, undefined, jetzt), jetzt.toISOString(), 'noch nie gespeichert: jetzt');
+  assert.equal(aenderungszeitFuerAbzug(false, 'kein Datum', jetzt), jetzt.toISOString(), 'unbrauchbare gespeicherte Zeit: jetzt');
+  assert.equal(aenderungszeitFuerAbzug(true, undefined, jetzt), jetzt.toISOString());
+});
+await pruefung('Gleichnamige Variablen: dieselben Namen wie mit der einfachen Suche, und auch 8000 davon brauchen keine Sekunden', () => {
+  // Die einfache Fassung (jede Variable sucht ab „ 2“), als Maßstab: Das Ergebnis muss Bit für Bit gleich bleiben.
+  const einfach = (variablen) => {
+    const belegt = new Set();
+    for (const variable of variablen) {
+      if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string') continue;
+      let name = variable.name;
+      for (let n = 2; belegt.has(sichererName(name).toLowerCase()); n++) name = `${variable.name} ${n}`;
+      variable.name = name;
+      belegt.add(sichererName(name).toLowerCase());
+    }
+  };
+  const namen = (variablen) => variablen.map((v) => v.name);
+  const feste = () => ['x', 'x 2', 'X', 'x', 'Größe', 'Groesse', 'Größe', 'x', 'x 3', 'X 2', 'x'].map((name, i) => ({ name, id: `v${i}` }));
+  const a = feste(); macheVariablenNamenEindeutig(a);
+  const b = feste(); einfach(b);
+  assert.deepEqual(namen(a), namen(b));
+  // „X“ ist im Python dasselbe wie „x“ (und „x 3“ dasselbe wie „X 3“); jeder Name ist am Ende einzeln.
+  assert.deepEqual(namen(a), ['x', 'x 2', 'X 3', 'x 4', 'Größe', 'Groesse 2', 'Größe 3', 'x 5', 'x 3 2', 'X 2 2', 'x 6']);
+  // Zufallsdaten: ähnliche, sich überlappende Namen, dazu Einträge, die keine Variable sind.
+  let zustand = 12345;
+  const zufall = (bis) => { zustand = (Math.imul(zustand, 1103515245) + 12345) >>> 0; return zustand % bis; };
+  const vorrat = ['x', 'x 2', 'x 3', 'X', 'X 2', 'Größe', 'Groesse', 'GROESSE 2', 'Größe 2', '', ' ', 'a b', 'a_b', 'a  b', '2x', 'v_2x', 'Zähler', 'Zaehler'];
+  for (let lauf = 0; lauf < 300; lauf++) {
+    const liste = Array.from({ length: zufall(60) }, (_, i) => (zufall(12) === 0 ? [null, 5, 'text', { name: 7 }][zufall(4)] : { name: vorrat[zufall(vorrat.length)], id: `z${i}` }));
+    const links = structuredClone(liste); macheVariablenNamenEindeutig(links);
+    const rechts = structuredClone(liste); einfach(rechts);
+    assert.deepEqual(links, rechts, `Lauf ${lauf}`);
+  }
+  macheVariablenNamenEindeutig(undefined); macheVariablenNamenEindeutig({});
+  // Die einfache Suche brauchte bei 8000 gleichnamigen Variablen gut 9 Sekunden (quadratisch); die Grenze ist großzügig.
+  const viele = Array.from({ length: 8000 }, (_, i) => ({ name: 'x', id: `v${i}` }));
+  const t0 = performance.now();
+  macheVariablenNamenEindeutig(viele);
+  const dauer = performance.now() - t0;
+  assert.ok(dauer < 2000, `8000 gleichnamige Variablen brauchen ${dauer.toFixed(0)} ms`);
+  assert.equal(new Set(viele.map((v) => v.name.toLowerCase())).size, 8000);
+  assert.deepEqual(namen(viele).slice(0, 3), ['x', 'x 2', 'x 3']);
+  assert.equal(viele[7999].name, 'x 8000');
+});
+await pruefung('Eine Aufgabe mit sehr langer Blockreihe meldet sich auf Deutsch, nicht mit „Maximum call stack size exceeded“', () => {
+  const reihe = (n) => { let folge; for (let i = n; i >= 1; i--) folge = { type: 'codelia_display_clear', id: `k${i}`, ...(folge ? { next: { block: folge } } : {}) }; return { blocks: { languageVersion: 0, blocks: [{ type: 'codelia_on_start', id: 'start', next: { block: folge } }] } }; };
+  // JSON.stringify sprengt den Stapel schon bei der Prüfsumme; geprüft wird deshalb zuerst der Arbeitsraum.
+  assert.throws(
+    () => liesAufgabeDatei({ typ: 'codelia-aufgabe', formatVersion: 1, id: 'kette', titel: 'Kette', schritte: ['a'], workspace: reihe(5000) }),
+    (fehler) => /zu groß oder zu tief verschachtelt/.test(fehler.message) && !/call stack/i.test(fehler.message),
+  );
+  // Eine kurze Reihe bleibt in Ordnung.
+  assert.equal(liesAufgabeDatei({ typ: 'codelia-aufgabe', formatVersion: 1, id: 'kurz', titel: 'Kurz', schritte: ['a'], workspace: reihe(300) }).id, 'kurz');
 });
 await pruefung('Import: Funktionen ohne Definition, mit Eingaben oder Rückgabewert werden mit deutscher Meldung abgelehnt', () => {
   const def = { type: 'procedures_defnoreturn', id: 'd1', fields: { NAME: 'Herz' } };

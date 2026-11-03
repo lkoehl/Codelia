@@ -38,6 +38,7 @@ import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
   FORMAT_VERSION,
+  aenderungszeitFuerAbzug,
   sucheAufgabenProjekt,
   freierName,
   listeProjekte,
@@ -299,7 +300,7 @@ export default function App() {
   const [simCode, setSimCode] = useState<string | null>(null);
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
   const [importFrage, setImportFrage] = useState<Projekt | null>(null);
-  const [unbekanntFrage, setUnbekanntFrage] = useState<{ anzahl: number; weiter: () => void } | null>(null);
+  const [unbekanntFrage, setUnbekanntFrage] = useState<{ anzahl: number; mitverloren: number; weiter: () => void } | null>(null);
   /** Die Aufgabendatei hat eine Kennung, die es schon gibt, aber einen anderen Inhalt. */
   const [fassungFrage, setFassungFrage] = useState<{ neu: Projekt; bisheriges: string } | null>(null);
   /** Frage bei der Wiederherstellung einer Sicherung (beschädigte Projekte, unbekannte Blöcke). */
@@ -930,6 +931,7 @@ export default function App() {
         // Das Original bleibt unberührt; geöffnet wird nur eine gekürzte Kopie.
         setUnbekanntFrage({
           anzahl: error.anzahl,
+          mitverloren: error.mitverloren,
           weiter: () => {
             if (wechsleZu({
               ...projekt,
@@ -1062,7 +1064,8 @@ export default function App() {
     return {
       ...aktuellRef.current, formatVersion: FORMAT_VERSION,
       workspace: Blockly.serialization.workspaces.save(ws),
-      geaendertAm: new Date().toISOString(), ...bereicheRef.current, stufe: stufeRef.current,
+      geaendertAm: aenderungszeitFuerAbzug(dirtyRef.current, ladeProjekt(aktuellRef.current.id)?.geaendertAm),
+      ...bereicheRef.current, stufe: stufeRef.current,
       ...(aufgabeRef.current ? { aufgabe: aufgabeRef.current } : {}),
     };
   }
@@ -1110,7 +1113,13 @@ export default function App() {
     // Auch bei vollem Browserspeicher enthält der Download die letzten Änderungen.
     const projekte = alleProjekte();
     if (!projekte.length) return;
-    exportiereProjektsammlung(projekte, leseKuerzel());
+    try {
+      exportiereProjektsammlung(projekte, leseKuerzel());
+    } catch (fehler) {
+      // Zu groß zum Wiederherstellen: Es wurde nichts heruntergeladen und nichts als „gesichert“ vermerkt.
+      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Sicherung konnte nicht erstellt werden." });
+      return;
+    }
     setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
   }
 
@@ -1194,9 +1203,10 @@ export default function App() {
         throw new Error("Die Aufgabe lässt sich nicht laden. Bist du online?");
       });
       if (!antwort.ok) throw new Error("Die Aufgabe wurde nicht gefunden.");
-      const text = await antwort.text();
+      const bytes = new Uint8Array(await antwort.arrayBuffer());
+      const text = new TextDecoder("utf-8").decode(bytes);
       if (text.length > 5 * 1024 * 1024) throw new Error("Die Aufgabe ist zu groß.");
-      pruefeKodierung(text);
+      pruefeKodierung(text, bytes);
       let wert: unknown;
       try { wert = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Aufgabe."); }
       const projekt = projektAusAufgabe(liesAufgabeDatei(wert));
@@ -1316,6 +1326,7 @@ export default function App() {
       if (fehler instanceof UnbekannteBloeckeFehler) {
         setUnbekanntFrage({
           anzahl: fehler.anzahl,
+          mitverloren: fehler.mitverloren,
           weiter: () => {
             void importiereDatei(datei, { unbekannteWeglassen: true }).then(({ projekt: gekuerzt, ausAufgabendatei }) => {
               if (ausAufgabendatei) {
@@ -1355,7 +1366,8 @@ export default function App() {
   async function handleSammlungImportieren(datei: File, optionen: SammlungsOptionen = {}) {
     try {
       const uebersprungen: UebersprungenesProjekt[] = [];
-      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen });
+      const hinweise: string[] = [];
+      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen, hinweise });
       // Zweimal wiederherstellen soll nicht alles verdoppeln: Was es mit gleichem Inhalt schon gibt, bleibt, wie es ist.
       const vorhandene = listeProjekte().map((eintrag) => ladeProjekt(eintrag.id)).filter((p): p is Projekt => p !== null);
       const { neu, doppelt } = trenneSchonVorhandene(gelesen, vorhandene);
@@ -1371,7 +1383,11 @@ export default function App() {
         const namen = uebersprungen.slice(0, 3).map((u) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`)).join(", ");
         teile.push(`${uebersprungen.length} beschädigt und übersprungen: ${namen}${uebersprungen.length > 3 ? " …" : ""}.`);
       }
-      setToast({ kind: uebersprungen.length ? "error" : "ok", text: teile.join(" ") });
+      // Jeder Hinweis steht für ein Projekt, dessen Aufgabenkarte sich nicht lesen ließ (wie bei einer Einzeldatei).
+      if (hinweise.length) {
+        teile.push(`Bei ${hinweise.length} ${hinweise.length === 1 ? "Projekt fehlt" : "Projekten fehlt"} die Aufgabenkarte, weil sie sich nicht lesen ließ (vielleicht stammt sie aus einer neueren Fassung von Codelia). Das Programm selbst ist da.`);
+      }
+      setToast({ kind: uebersprungen.length || hinweise.length ? "error" : "ok", text: teile.join(" ") });
     } catch (fehler) {
       if (fehler instanceof UnbekannteBloeckeFehler && !optionen.unbekannteWeglassen) {
         setSammlungFrage({
@@ -2041,6 +2057,12 @@ export default function App() {
           titel={`${unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version`}
           onAbbrechen={() => setUnbekanntFrage(null)}
         >
+          {unbekanntFrage.mitverloren > 0 && (
+            <p>
+              Mit {unbekanntFrage.anzahl === 1 ? "diesem Block" : "diesen Blöcken"} gehen auch{" "}
+              {unbekanntFrage.mitverloren === 1 ? "ein bekannter Block" : `${unbekanntFrage.mitverloren} bekannte Blöcke`} verloren, die daran hingen.
+            </p>
+          )}
           <div className="dialog-aktionen">
             <button
               className="btn-primary"
