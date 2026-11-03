@@ -154,6 +154,8 @@ export class CalliopeVerbindung {
    * wieder die Wartezeit auf eine REPL, die nicht antwortet.
    */
   private replUnbrauchbar = false;
+  /** Läuft gerade eine Übertragung? Dann wird jede weitere abgewiesen. */
+  private uebertragungLaeuft = false;
   private callbacks: CalliopeCallbacks;
   private einstellungen: CalliopeEinstellungen;
   /** Meldet den Beobachter für „abgezogen“ ab — nur gesetzt, wenn er eingesetzt wurde. */
@@ -329,6 +331,17 @@ export class CalliopeVerbindung {
    * Deshalb lohnt der Umweg über die REPL so deutlich.
    */
   async uebertragen(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
+    // Zwei Übertragungen zugleich teilen sich Mitschnitt und rohe REPL und stören sich: Die zweite wartet nicht, sie entfällt.
+    if (!this.link || this.uebertragungLaeuft) return false;
+    this.uebertragungLaeuft = true;
+    try {
+      return await this.uebertragenOhneSperre(hex, dateien);
+    } finally {
+      this.uebertragungLaeuft = false;
+    }
+  }
+
+  private async uebertragenOhneSperre(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     if (!this.link) return false;
     this.callbacks.onStatus("uebertraegt");
     this.callbacks.onFortschritt(0);
@@ -448,11 +461,12 @@ export class CalliopeVerbindung {
         "Übertragen",
       );
       protokoll("Übertragung fertig");
-      this.callbacks.onStatus("verbunden");
+      this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
       return true;
     } catch (fehler) {
       protokoll("Übertragung fehlgeschlagen:", fehler);
-      this.callbacks.onStatus("verbunden");
+      // Wurde das Kabel mitten im Flashen gezogen, hat beiAbziehen schon „getrennt“ gemeldet: Dabei bleibt es.
+      this.callbacks.onStatus(this.link ? "verbunden" : "getrennt");
       this.callbacks.onFehler(uebersetzeFehler(fehler));
       return false;
     } finally {
@@ -468,7 +482,11 @@ export class CalliopeVerbindung {
     this.link = null;
     this.geraet = null;
     this.seriellLaeuft = false;
-    if (!link) return;
+    if (!link) {
+      // Schon getrennt (zum Beispiel abgezogen): Die Oberfläche soll das auch erfahren, statt auf „verbunden“ zu stehen.
+      if (this.usbVorhanden()) this.callbacks.onStatus("getrennt");
+      return;
+    }
     try {
       if (liefSeriell) link.stopSerialRead();
       await link.disconnect();

@@ -6,7 +6,7 @@ import {
   type Projekt,
 } from "./storage";
 import { projektBereiche } from "./areas";
-import { pruefeArbeitsraum, type PruefOptionen } from "./workspace";
+import { pruefeArbeitsraum, UnbekannteBloeckeFehler, type PruefOptionen } from "./workspace";
 import { ladeDateiHerunter } from "./download";
 import { merkeSicherung } from "./sicherung";
 import { istStufe } from "../blocks/toolbox";
@@ -19,12 +19,23 @@ const SAMMLUNG_FORMAT = "codelia-projektsammlung";
 
 /** Macht aus einem Projektnamen einen brauchbaren Dateinamen. */
 export function dateinameFuer(name: string, kuerzel = ""): string {
-  const bereinige = (text: string) => text
+  const vorne = bereinigeFuerDateiname(kuerzel);
+  // Dateisysteme lehnen Namen über 255 Byte ab; Umlaute zählen doppelt. 60 Zeichen bleiben weit darunter.
+  const mitte = bereinigeFuerDateiname(name).slice(0, 60).replace(/-+$/g, "");
+  return (vorne ? `${vorne}-` : "") + (mitte || "projekt") + DATEIENDUNG;
+}
+
+function bereinigeFuerDateiname(text: string): string {
+  return text
     .trim()
     .replace(/[^\p{L}\p{N}_-]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-  const vorne = bereinige(kuerzel);
-  return (vorne ? `${vorne}-` : "") + (bereinige(name) || "projekt") + DATEIENDUNG;
+}
+
+/** Der Dateiname einer Sicherung: Mit dem Kürzel der Schülerin oder des Schülers, damit 25 Sicherungen in einem Ordner nicht gleich heißen. */
+export function sammlungsDateiname(kuerzel = ""): string {
+  const vorne = bereinigeFuerDateiname(kuerzel).slice(0, 20);
+  return (vorne ? `${vorne}-` : "") + `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`;
 }
 
 export function exportiereProjekt(projekt: Projekt, kuerzel = ""): void {
@@ -33,14 +44,14 @@ export function exportiereProjekt(projekt: Projekt, kuerzel = ""): void {
 }
 
 /** Sichert alle lokalen Projekte in einer einzigen, portablen Datei. */
-export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
+export function exportiereProjektsammlung(projekte: readonly Projekt[], kuerzel = ""): void {
   const inhalt = {
     typ: SAMMLUNG_FORMAT,
     formatVersion: FORMAT_VERSION,
     erstelltAm: new Date().toISOString(),
     projekte,
   };
-  ladeDateiHerunter(JSON.stringify(inhalt, null, 2), `codelia-sicherung${SAMMLUNG_DATEIENDUNG}`);
+  ladeDateiHerunter(JSON.stringify(inhalt, null, 2), sammlungsDateiname(kuerzel));
   merkeSicherung();
 }
 
@@ -71,6 +82,9 @@ export async function importiereDatei(
   if (istAufgabeDatei(wert)) {
     return { projekt: projektAusAufgabe(liesAufgabeDatei(wert, optionen)), ausAufgabendatei: true };
   }
+  if ((wert as { typ?: unknown } | null)?.typ === SAMMLUNG_FORMAT) {
+    throw new Error("Das ist eine Projektsicherung mit mehreren Projekten. Öffne sie im Fenster „Projekte“ mit „Sicherung wiederherstellen“.");
+  }
   return { projekt: projektAusWert(wert, true, optionen), ausAufgabendatei: false };
 }
 
@@ -91,12 +105,27 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
     !kannMigrieren(sammlung.formatVersion) || sammlung.formatVersion < 3 ||
     !Array.isArray(sammlung.projekte)
   ) {
+    const andereFassung = sammlung?.typ === SAMMLUNG_FORMAT && sammlung.formatVersion !== undefined &&
+      (!kannMigrieren(sammlung.formatVersion) || sammlung.formatVersion < 3);
+    if (andereFassung) {
+      throw new Error(`Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format ${String(sammlung?.formatVersion)}) und lässt sich nicht öffnen.`);
+    }
     throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
   }
   if (sammlung.projekte.length === 0) {
     throw new Error("In dieser Projektsicherung sind keine Projekte enthalten.");
   }
-  return sammlung.projekte.map((p) => projektAusWert(p));
+  return sammlung.projekte.map((p, index) => {
+    try {
+      return projektAusWert(p);
+    } catch (fehler) {
+      // Bei 25 Projekten in einer Datei muss die Meldung sagen, welches gemeint ist.
+      if (fehler instanceof UnbekannteBloeckeFehler || !(fehler instanceof Error)) throw fehler;
+      const name = (p as { name?: unknown } | null)?.name;
+      const wer = typeof name === "string" && name.trim() ? `„${name.trim().slice(0, 40)}“` : `Nr. ${index + 1}`;
+      throw new Error(`Projekt ${wer} in der Sicherung: ${fehler.message}`);
+    }
+  });
 }
 
 async function liesJson(datei: File): Promise<unknown> {
@@ -126,7 +155,8 @@ function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptione
   return {
     id: behalteId && typeof p.id === "string" && p.id ? p.id : neueId(),
     formatVersion: FORMAT_VERSION,
-    name: p.name,
+    // Steuerzeichen (Zeilenumbruch, Umkehrung der Schreibrichtung …) und ein leerer Name hätten in Liste, Titelzeile und Dateiname nichts zu suchen.
+    name: p.name.replace(/\p{C}+/gu, " ").trim() || "Mein Programm",
     workspace,
     ...projektBereiche(workspace, p),
     ...(istStufe(p.stufe) ? { stufe: p.stufe } : {}),

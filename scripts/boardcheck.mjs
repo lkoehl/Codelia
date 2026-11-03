@@ -74,18 +74,6 @@ const infos = { get liste() { return kontext.getStore().infos; } };
 // Bekannte Fehler: gewünschtes Verhalten, das heute nicht stimmt
 // ---------------------------------------------------------------------------
 const BEKANNT = {
-  emojiGrenze: {
-    id: 'emoji-grenze',
-    wo: 'src/device/repl.ts dateiSchreibProgramm — schneidet den Text nach UTF-16-Einheiten; ein Emoji über der 128er-Grenze wird zu zwei U+FFFD',
-  },
-  abziehenFlash: {
-    id: 'abziehen-flash',
-    wo: 'src/device/calliope.ts vollFlashen — setzt nach einem Fehlschlag unbedingt „verbunden“, auch wenn beiAbziehen schon „getrennt“ gemeldet hat; trennen() meldet ohne Verbindung nichts mehr',
-  },
-  gleichzeitig: {
-    id: 'gleichzeitig',
-    wo: 'src/device/calliope.ts uebertragen — keine Sperre gegen eine zweite Übertragung während der ersten',
-  },
   zeichenverlust: {
     id: 'zeichenverlust',
     wo: 'src/device/calliope.ts ueberRepl — nach dem Schreiben wird nichts zurückgelesen oder geprüft',
@@ -647,7 +635,7 @@ pruefung('Ein Emoji über der 128-Zeichen-Grenze eines Skriptstücks bleibt heil
   assert.equal(await k.v.uebertragen('', { 'main.py': inhalt }), 'schnell');
   gleicheBytes(k.board.bytes('main.py'), kodiere(inhalt), 'main.py');
   await ende(k);
-}, { bekannt: BEKANNT.emojiGrenze });
+});
 
 // ---------- Rückfall und Fehler ----------
 pruefung('Fremde Firmware: die REPL schweigt, es wird vollständig geflasht, danach geht es schnell', async () => {
@@ -840,7 +828,7 @@ pruefung('Abziehen während des Flashens, Ereignis vor dem Fehlschlag: Endstatus
       `und weder Übertragen noch Trennen ändern etwas (danach: „${k.log.status.at(-1)}“) — nur Neuladen hilft`);
   }
   await ende(k);
-}, { bekannt: BEKANNT.abziehenFlash });
+});
 
 pruefung('Wieder anstecken: neu verbinden und übertragen klappt, der Rückfall-Merker ist zurückgesetzt', async () => {
   const k = await verbunden({ trenntNachSchreiben: 4, abziehReihenfolge: 'ereignis-zuerst' });
@@ -904,7 +892,7 @@ pruefung('Zwei Übertragungen kurz hintereinander (Doppelklick) verfälschen nic
   assert.ok(JSON.stringify(ist) === JSON.stringify(hexDerDateien(erstes.dateien)) || JSON.stringify(ist) === JSON.stringify(hexDerDateien(zweites.dateien)),
     'auf dem Board liegt eines der beiden Programme vollständig');
   await ende(k);
-}, { bekannt: BEKANNT.gleichzeitig, lang: true });
+}, { lang: true });
 
 pruefung('Ein verlorenes Zeichen auf dem Weg zum Board bleibt nicht unbemerkt', async () => {
   // Das einzige „Q“ steckt mitten im Text von main.py; es geht auf der UART verloren.

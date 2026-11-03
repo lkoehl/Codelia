@@ -30,15 +30,6 @@
       "beispiel": "beim Start: zeige_zahl(((99999 * 3) ** 4))   Python 8099676004859967600081, Simulator 8.099676004859968e+21"
     },
     {
-      "id": "ganze-zahl-mit-nachkommastellen",
-      "status": "offen",
-      "warum": "Der Simulator rundet jede Zahl mit Math.round(x * 10000) / 10000, auch ganze (src/sim/values.ts, zahlAlsText). Ab etwa 3 · 10^13 geht dabei Genauigkeit verloren: Eine ganze Zahl erscheint mit Nachkommastellen (281462092005375 wird 281462092005374.97, 123456789012345 wird 123456789012345.02). Auf dem Board (Python, lange ganze Zahlen) bleibt sie ganz. Behebbar, indem ganze Zahlen vor dem Runden unverändert bleiben.",
-      "art": "ereignis",
-      "python": "\\d{13}",
-      "sim": "\\d{13}\\.\\d",
-      "beispiel": "beim Start: zeige_zahl(123456789012345)   Board 123456789012345, Simulator 123456789012345.02"
-    },
-    {
       "id": "ganze-zahl-ueber-2-hoch-53",
       "status": "offen",
       "warum": "Ganze Zahlen rechnen Python und die Firmware (MICROPY_LONGINT_IMPL_MPZ in mpconfigport.h) beliebig genau, der Simulator mit 64-Bit-Kommazahlen: ab 2^53 (etwa 9 · 10^15) stimmen beim Rechnen die letzten Stellen nicht mehr. Die Datei nennt nur Zahlen über 1e21.",

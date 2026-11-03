@@ -1070,11 +1070,10 @@
     }
   },
   {
-    "datei": "projekte/kette-5000-stapelueberlauf.codelia.json",
+    "datei": "projekte/kette-5000-zu-lang.codelia.json",
     "importierbar": false,
-    "meldungMuster": "Maximum call stack size exceeded",
-    "bemerkung": "5000 Blöcke in einer Reihe (300 KB): weit unter der Größengrenze, weit über der Tiefengrenze von 200.",
-    "befund": "Schon ab etwa 1000 Blöcken in einer Reihe meldet der Import auf Englisch „Maximum call stack size exceeded“ statt „zu groß oder zu tief verschachtelt“: Die Kopie mit structuredClone und die Rekursion in entferneUnbekannteBloecke (workspace.ts Zeile 30) laufen vor der Tiefenprüfung (Zeile 78) und sprengen den Stapel. Im Editor erscheint der englische Text als Hinweis. Fix: die Tiefe zuerst ohne Rekursion zählen oder den RangeError abfangen und die deutsche Meldung geben."
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "5000 Blöcke in einer Reihe (300 KB): weit unter der Größengrenze von 5 MB, aber so lang, dass Kopieren und Laden den Stapel des Browsers sprengen. Die Meldung ist Deutsch."
   },
   {
     "datei": "projekte/kette-tiefe-200-ok.codelia.json",
@@ -1085,11 +1084,12 @@
     }
   },
   {
-    "datei": "projekte/kette-tiefe-201-abgelehnt.codelia.json",
-    "importierbar": false,
-    "meldungMuster": "zu groß oder zu tief",
-    "bemerkung": "Startblock und 201 Blöcke hintereinander. Obwohl nichts verschachtelt ist, zählt jeder Folgeblock als eine Ebene tiefer.",
-    "befund": "Eine flache Reihe von mehr als 201 Blöcken gilt als „zu tief verschachtelt“ (workspace.ts blockPruefen zählt auch next als Tiefe). Der Editor speichert so ein Programm, öffnet es aber beim nächsten Start nicht mehr (pruefeArbeitsraum in App.tsx) und lässt es auch nicht aus einer Sicherung wiederherstellen. Fix: Tiefe nur für Eingaben und Statement-Eingänge zählen, next nur gegen die Gesamtzahl."
+    "datei": "projekte/kette-tiefe-201-ok.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Startblock und 201 Blöcke hintereinander. Nichts ist verschachtelt, die Reihe ist nur lang: Sie lässt sich öffnen (der Editor speichert sie ja auch).",
+    "erwartet": {
+      "name": "Kette 202"
+    }
   },
   {
     "datei": "projekte/kodierung-latin1.codelia.json",
@@ -1138,11 +1138,10 @@
   {
     "datei": "projekte/name-emoji-steuerzeichen.codelia.json",
     "importierbar": true,
-    "bemerkung": "Zeilenumbruch, Emoji, Rechts-nach-links-Zeichen und unsichtbares Zeichen im Namen.",
+    "bemerkung": "Zeilenumbruch, Emoji, Rechts-nach-links-Zeichen und unsichtbares Zeichen im Namen: Die Steuerzeichen werden beim Import zu Leerzeichen, Leerraum am Rand fällt weg.",
     "erwartet": {
-      "name": "Mein\nProgramm 😀 ‮gnp.exe​"
-    },
-    "befund": "Steuerzeichen im Namen (Zeilenumbruch, U+202E) werden übernommen und erscheinen so in Liste und Titelzeile."
+      "name": "Mein Programm 😀  gnp.exe"
+    }
   },
   {
     "datei": "projekte/name-html-skript.codelia.json",
@@ -1161,19 +1160,18 @@
   {
     "datei": "projekte/name-leer.codelia.json",
     "importierbar": true,
-    "bemerkung": "Der Name ist die leere Zeichenkette.",
+    "bemerkung": "Der Name ist die leere Zeichenkette: Es wird „Mein Programm“.",
     "erwartet": {
-      "name": ""
+      "name": "Mein Programm"
     }
   },
   {
     "datei": "projekte/name-nur-leerzeichen.codelia.json",
     "importierbar": true,
-    "bemerkung": "Der Name besteht nur aus Leerzeichen.",
+    "bemerkung": "Der Name besteht nur aus Leerzeichen: Es wird „Mein Programm“.",
     "erwartet": {
-      "name": "   "
-    },
-    "befund": "Ein Name aus Leerzeichen (oder leer) wird unverändert übernommen: In der Projektliste erscheint ein Eintrag, der leer aussieht. Fix: beim Import trimmen und bei leerem Ergebnis „Mein Programm“ einsetzen (file.ts projektAusWert)."
+      "name": "Mein Programm"
+    }
   },
   {
     "datei": "projekte/name-pfad-trick.codelia.json",
@@ -1186,11 +1184,10 @@
   {
     "datei": "projekte/name-sehr-lang.codelia.json",
     "importierbar": true,
-    "bemerkung": "Projektname mit rund 2400 Zeichen. Der Import kennt kein Längenlimit.",
+    "bemerkung": "Projektname mit rund 2400 Zeichen. Der Import kennt kein Längenlimit, aber der Dateiname beim Export wird auf 60 Zeichen gekürzt.",
     "erwartet": {
-      "dateinameZuLang": true
-    },
-    "befund": "Der Projektname hat keine Längengrenze: Der Dateiname beim Export (und im Ordner „Projekte“) wird über 255 Byte lang, was Dateisysteme ablehnen. Fix: Namen beim Import und bei der Eingabe kürzen oder den Dateinamen kürzen (file.ts dateinameFuer)."
+      "dateinameZuLang": false
+    }
   },
   {
     "datei": "projekte/name-umlaute.codelia.json",
@@ -1264,9 +1261,8 @@
   {
     "datei": "projekte/sammlung-als-einzelprojekt.codelia.json",
     "importierbar": false,
-    "meldungMuster": "kein Codelia-Projekt",
-    "bemerkung": "Eine Sicherung wurde als einzelne Datei geöffnet.",
-    "befund": "Wer eine Sicherung statt eines Projekts öffnet, bekommt nur „kein Codelia-Projekt“. Ein Hinweis auf „Sicherung wiederherstellen“ wäre hilfreicher (file.ts importiereDatei)."
+    "meldungMuster": "Projektsicherung mit mehreren Projekten",
+    "bemerkung": "Eine Sicherung wurde als einzelne Datei geöffnet."
   },
   {
     "datei": "projekte/text-nullzeichen.codelia.json",
@@ -1378,9 +1374,8 @@
   {
     "datei": "sammlungen/ein-kaputtes-projekt.codelia-sammlung.json",
     "importierbar": false,
-    "meldungMuster": "Blockliste ist beschädigt",
-    "bemerkung": "Das mittlere von drei Projekten ist beschädigt: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt.",
-    "befund": "Die Meldung nennt nicht, welches der Projekte beschädigt ist, und die ganze Sicherung scheitert. Bei 25 Projekten ist die Fehlersuche mühsam (file.ts importiereProjektsammlung: map ohne Index)."
+    "meldungMuster": "Projekt .* in der Sicherung: .*Blockliste ist beschädigt",
+    "bemerkung": "Das mittlere von drei Projekten ist beschädigt: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt. Die Meldung nennt das Projekt."
   },
   {
     "datei": "sammlungen/ein-projekt-ohne-arbeitsraum.codelia-sammlung.json",
@@ -1403,14 +1398,13 @@
   {
     "datei": "sammlungen/format-2.codelia-sammlung.json",
     "importierbar": false,
-    "meldungMuster": "keine Codelia-Projektsicherung",
-    "bemerkung": "Sicherungen gibt es erst ab Fassung 3.",
-    "befund": "Eine Sicherung mit zu alter oder zu neuer Fassung (2, 99) meldet „keine Codelia-Projektsicherung“ statt „aus einer anderen Fassung“ (file.ts importiereProjektsammlung); die Lehrkraft sucht den Fehler an der falschen Stelle."
+    "meldungMuster": "anderen Fassung von Codelia",
+    "bemerkung": "Sicherungen gibt es erst ab Fassung 3."
   },
   {
     "datei": "sammlungen/format-99.codelia-sammlung.json",
     "importierbar": false,
-    "meldungMuster": "keine Codelia-Projektsicherung",
+    "meldungMuster": "anderen Fassung von Codelia",
     "bemerkung": "Eine Sicherung aus einer Fassung, die es nicht gibt."
   },
   {
@@ -1495,10 +1489,11 @@
   },
   {
     "datei": "sammlungen/projekt-mit-langer-reihe.codelia-sammlung.json",
-    "importierbar": false,
-    "meldungMuster": "zu groß oder zu tief",
-    "bemerkung": "Ein einziges Projekt mit 202 Blöcken in einer Reihe macht die ganze Sicherung unlesbar.",
-    "befund": "Siehe projekte/kette-tiefe-201-abgelehnt: Ein langes Programm lässt die ganze Sicherung scheitern, obwohl alle anderen Projekte in Ordnung sind."
+    "importierbar": true,
+    "bemerkung": "Ein Projekt mit 202 Blöcken in einer Reihe: Die Sicherung lässt sich wiederherstellen.",
+    "erwartet": {
+      "anzahl": 2
+    }
   },
   {
     "datei": "sammlungen/projekte-kein-array.codelia-sammlung.json",

@@ -163,8 +163,11 @@ for (const e of erwartung.filter((x) => x.importierbar)) {
       // Die Datei mit 5000 Blöcken braucht beim Zeichnen mehrere Sekunden, auf einem belasteten Rechner länger.
       await expect(dialog).toBeHidden({ timeout: 40_000 });
       const name = e.erwartet?.name;
-      // Namen mit Zeilenumbruch oder nur aus Leerzeichen sind im Namensfeld nicht wiederzuerkennen.
-      if (name !== undefined && name.trim() !== "" && !name.includes("\n")) await expect(page.getByLabel("Projektname")).toHaveValue(name);
+      if (name !== undefined) {
+        // Heißt schon ein Projekt so (zum Beispiel das Startprojekt „Mein Programm“), hängt die App „ (2)“ an.
+        const maske = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\(\\d+\\))?$`);
+        await expect(page.getByLabel("Projektname")).toHaveValue(maske);
+      }
     }
     const erlaubt = ERLAUBTE_KONSOLE[e.datei];
     expect(f.fehler.filter((t) => !erlaubt?.test(t))).toEqual([]);

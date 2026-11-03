@@ -35,6 +35,9 @@ import { generatePython } from "../src/blocks/generator.ts";
 import { generateSimJs } from "../src/sim/generator.ts";
 import { Maschine, SimFehler, SimGestoppt } from "../src/sim/machine.ts";
 
+/** So heißt ein Projekt nach dem Import: ohne Steuerzeichen und Leerraum am Rand, und ein leerer Name wird „Mein Programm“ (file.ts projektAusWert). */
+const nachImport = (name) => name.replace(/\p{C}+/gu, " ").trim() || "Mein Programm";
+
 const wurzel = process.cwd();
 const fixtures = join(wurzel, "tests/fixtures");
 if (!existsSync(join(fixtures, "erwartung.json"))) throw new Error("tests/fixtures/erwartung.json fehlt. Bitte im Projektverzeichnis ausführen.");
@@ -576,7 +579,7 @@ await pruefung("Die Sicherung der Klasse lässt sich wiederherstellen: alle Proj
     const projekte = await liesKlassenSicherung();
     const lesen = performance.now() - t;
     assert.equal(projekte.length, klasse.projekte.length);
-    const originale = klasse.projekte.map((p) => p.name);
+    const originale = klasse.projekte.map((p) => nachImport(p.name));
     t = performance.now();
     speichereNeueProjekte(projekte);
     const speichern = performance.now() - t;
@@ -673,7 +676,7 @@ await pruefung("Jede Einzeldatei hat das Kürzel im Namen, lässt sich öffnen u
     const original = klasse.projekte.find((p) => p.id === d.projektId);
     assert.equal(ausAufgabendatei, false);
     assert.equal(projekt.id, original.id, "Einzeldateien behalten ihre Kennung");
-    assert.equal(projekt.name, original.name);
+    assert.equal(projekt.name, nachImport(original.name));
     assert.deepEqual(json(projekt.aufgabe?.id), json(original.aufgabe?.id));
     assert.equal(JSON.parse(d.inhalt).rev, undefined, "eine Einzeldatei trägt keine Schreibnummer");
   }

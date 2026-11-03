@@ -11,7 +11,8 @@ import { HINWEISE } from './lernreihe-hinweise.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aufgabeAusBeispiel } from '../src/project/examples.ts';
-import { importiereProjekt, importiereDatei, importiereProjektsammlung } from '../src/project/file.ts';
+import { importiereProjekt, importiereDatei, importiereProjektsammlung, dateinameFuer, sammlungsDateiname } from '../src/project/file.ts';
+import { zahlAlsText } from '../src/sim/values.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf, schraenktEin, speichereAufgabeAlsDatei } from '../src/project/aufgabe.ts';
 import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
@@ -1008,6 +1009,20 @@ await pruefung('Variable löschen: Der Zähler einer Zählschleife lässt sich l
   assert.equal(ws.getBlockById('lesen'), null);
   assert.ok(ws.getBlockById('start'), 'der Startblock bleibt');
   ws.dispose();
+});
+
+await pruefung('Dateinamen: Sicherungen tragen das Kürzel, sehr lange Projektnamen werden gekürzt', () => {
+  assert.equal(sammlungsDateiname('MIA'), 'MIA-codelia-sicherung.codelia-sammlung.json');
+  assert.equal(sammlungsDateiname(''), 'codelia-sicherung.codelia-sammlung.json');
+  assert.ok(Buffer.byteLength(dateinameFuer('ä'.repeat(2400), 'MIA')) <= 255, 'Dateiname über 255 Byte');
+  assert.ok(dateinameFuer('   ').startsWith('projekt'));
+});
+await pruefung('Zahl als Text: Ganze Zahlen bleiben unverändert, Kommazahlen werden auf vier Stellen gerundet', () => {
+  assert.equal(zahlAlsText(123456789012345), '123456789012345');
+  assert.equal(zahlAlsText(-5), '-5');
+  assert.equal(zahlAlsText(0.1 + 0.2), '0.3');
+  assert.equal(zahlAlsText(2 / 3), '0.6667');
+  assert.equal(zahlAlsText(-0), '0');
 });
 
 // ---------- Gerätecheck ----------

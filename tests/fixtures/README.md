@@ -21,8 +21,8 @@ Die Dateinamen sagen, worum es geht (`format3-…`, `name-…`, `proto-…`, `bl
 | kaputt | `projekte/kein-json`, `abgeschnitten`, `binaer`, `leer-0-bytes`, `html-statt-json`; `sammlungen/kein-json` | „Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?“ |
 | keine Projektdatei | `projekte/json-fremdes-objekt`, `workspace-fehlt`, `sammlung-als-einzelprojekt` | „In dieser Datei steckt kein Codelia-Projekt.“ |
 | beschädigter Arbeitsraum | `projekte/blockliste-kein-array`, `felder-kein-objekt`, `feld-wert-ungueltig`, `zwei-startbloecke` | „Dieses Projekt lässt sich nicht öffnen …“ oder eine genauere deutsche Meldung |
-| zu groß | `projekte/gross-ueber-5mb`, `bloecke-5001-zu-viele`, `kette-tiefe-201-abgelehnt`, `verschachtelt-tiefe-201-abgelehnt`; `aufgaben/absurde-laengen-*` | „… zu groß (höchstens 5 MB)“, „… zu groß oder zu tief verschachtelt“, „… zu lang“ |
-| zu tief für den Stapel | `projekte/kette-5000-stapelueberlauf` (300 KB) | englisch „Maximum call stack size exceeded“ (siehe `befund`) |
+| zu groß | `projekte/gross-ueber-5mb`, `bloecke-5001-zu-viele`, `verschachtelt-tiefe-201-abgelehnt`; `aufgaben/absurde-laengen-*` | „… zu groß (höchstens 5 MB)“, „… zu groß oder zu tief verschachtelt“, „… zu lang“ |
+| zu lang für den Stapel | `projekte/kette-5000-zu-lang` (300 KB) | „… zu groß oder zu tief verschachtelt“ |
 | fremde Version | `projekte/format99-zukunft`, `format5-naechste-version`, `format1-uralt`; `sammlungen/zukunftsformat-in-einem-projekt`; `aufgaben/format-2` | „… aus einer anderen Fassung von Codelia (Format 99, erwartet 4) …“ |
 | fremde Version einer Sicherung | `sammlungen/format-2`, `format-99` (Format 3 und 4 gehen: `gueltig-format-3`) | „Diese Datei ist keine Codelia-Projektsicherung.“ (irreführend, siehe `befund`) |
 | unbekannte Blöcke | `projekte/unbekannte-bloecke`, `proto-blocktyp`; `aufgaben/unbekannter-block`; `sammlungen/unbekannter-block-in-einem-projekt` | „Dieses Projekt enthält 2 Blöcke, die diese Version nicht kennt.“ Einzeldateien lassen sich mit „unbekannte Blöcke weglassen“ öffnen (`weglassen` in `erwartung.json`). |

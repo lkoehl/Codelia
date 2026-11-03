@@ -51,11 +51,29 @@ export function dateiSchreibProgramm(
   stueckGroesse = 128,
 ): string {
   const zeilen = [`f=open(${pythonBytesLiteral(dateiname)},'wb')`];
-  for (let i = 0; i < inhalt.length; i += stueckGroesse) {
-    zeilen.push(`f.write(${pythonBytesLiteral(inhalt.slice(i, i + stueckGroesse))})`);
+  for (const stueck of inStuecke(inhalt, stueckGroesse)) {
+    zeilen.push(`f.write(${pythonBytesLiteral(stueck)})`);
   }
   zeilen.push("f.close()");
   return zeilen.join("\r\n");
+}
+
+/**
+ * Zerlegt Text in Stücke von höchstens `groesse` UTF-16-Einheiten, ohne ein Zeichen außerhalb der Grundebene
+ * (zum Beispiel ein Emoji aus zwei Einheiten) in der Mitte zu trennen: Jede Hälfte allein würde zu U+FFFD.
+ */
+export function inStuecke(text: string, groesse: number): string[] {
+  const stuecke: string[] = [];
+  let aktuell = "";
+  for (const zeichen of text) {
+    if (aktuell && aktuell.length + zeichen.length > groesse) {
+      stuecke.push(aktuell);
+      aktuell = "";
+    }
+    aktuell += zeichen;
+  }
+  if (aktuell) stuecke.push(aktuell);
+  return stuecke;
 }
 
 /** Zerlegt Text in Häppchen, die durch einen seriellen Befehl passen. */

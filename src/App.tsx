@@ -1076,7 +1076,7 @@ export default function App() {
       .filter((projekt): projekt is Projekt => projekt !== null);
     if (aktuell) projekte.unshift(aktuell);
     if (!projekte.length) return;
-    exportiereProjektsammlung(projekte);
+    exportiereProjektsammlung(projekte, leseKuerzel());
     setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
   }
 
@@ -1375,20 +1375,28 @@ export default function App() {
     }
   }
 
+  const uebertragungStartetRef = useRef(false);
   async function handleUebertragen() {
-    const ergebnis = await erzeugeHex();
-    if (!ergebnis) return;
-    const weg = await mini.uebertragen(ergebnis.hex, ergebnis.dateien);
-    if (weg === "schnell") {
-      setToast({
-        kind: "ok",
-        text: "Übertragen. Dein Programm läuft jetzt auf dem Calliope mini.",
-      });
-    } else if (weg === "vollstaendig") {
-      setToast({
-        kind: "ok",
-        text: "Übertragen. Beim ersten Mal wird die Firmware mit geschrieben — ab jetzt geht es schnell.",
-      });
+    // Schon der Weg bis zum Beginn (Hex bauen, nachladen) dauert Sekunden: Ein zweiter Klick darin startet keine zweite Übertragung.
+    if (uebertragungStartetRef.current) return;
+    uebertragungStartetRef.current = true;
+    try {
+      const ergebnis = await erzeugeHex();
+      if (!ergebnis) return;
+      const weg = await mini.uebertragen(ergebnis.hex, ergebnis.dateien);
+      if (weg === "schnell") {
+        setToast({
+          kind: "ok",
+          text: "Übertragen. Dein Programm läuft jetzt auf dem Calliope mini.",
+        });
+      } else if (weg === "vollstaendig") {
+        setToast({
+          kind: "ok",
+          text: "Übertragen. Beim ersten Mal wird die Firmware mit geschrieben — ab jetzt geht es schnell.",
+        });
+      }
+    } finally {
+      uebertragungStartetRef.current = false;
     }
   }
 

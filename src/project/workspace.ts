@@ -66,6 +66,19 @@ export function entferneUnbekannteBloecke(wert: unknown): { workspace: object; a
 
 /** Vollständig laden, bevor der sichtbare Arbeitsraum angefasst wird. */
 export function pruefeArbeitsraum(wert: unknown, optionen: PruefOptionen = {}): object {
+  try {
+    return pruefeArbeitsraumIntern(wert, optionen);
+  } catch (fehler) {
+    // Eine sehr lange Reihe sprengt irgendwo den Stapel des Browsers (Kopie, Aufräumen, Laden in Blockly):
+    // Die Meldung dazu ist Englisch und sagt nichts. Die Datei ist zu groß, und das steht dann auch da.
+    if (fehler instanceof RangeError || (fehler instanceof Error && /call stack/i.test(fehler.message))) {
+      throw new Error("Dieses Projekt ist zu groß oder zu tief verschachtelt.");
+    }
+    throw fehler;
+  }
+}
+
+function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object {
   if (!objekt(wert)) throw new Error("In dieser Datei fehlt ein gültiger Arbeitsraum.");
   const gekuerzt = entferneUnbekannteBloecke(wert);
   if (gekuerzt.anzahl > 0 && !optionen.unbekannteWeglassen) throw new UnbekannteBloeckeFehler(gekuerzt.anzahl);
@@ -74,29 +87,36 @@ export function pruefeArbeitsraum(wert: unknown, optionen: PruefOptionen = {}): 
   let anzahl = 0;
   const ids = new Set<string>();
   const liveBloecke: Record<string, unknown>[] = [];
-  function blockPruefen(block: unknown, tiefe = 0, live = true): void {
-    if (++anzahl > 5000 || tiefe > 200) throw new Error("Dieses Projekt ist zu groß oder zu tief verschachtelt.");
-    if (!objekt(block) || typeof block.type !== "string" || !Object.hasOwn(Blockly.Blocks, block.type)) {
-      throw new Error("Dieses Projekt enthält einen unbekannten oder beschädigten Block.");
-    }
-    block.id ??= Blockly.utils.idGenerator.genUid();
-    if (typeof block.id !== "string" || !BLOCK_ID_ZEICHEN.test(block.id) || ids.has(block.id)) {
-      throw new Error("Dieses Projekt enthält ungültige Block-IDs.");
-    }
-    ids.add(block.id);
-    if (live) liveBloecke.push(block);
-    if (block.fields !== undefined && !objekt(block.fields)) throw new Error("Die Felder eines Blocks sind beschädigt.");
-    if (block.inputs !== undefined) {
-      if (!objekt(block.inputs)) throw new Error("Die Eingaben eines Blocks sind beschädigt.");
-      for (const input of Object.values(block.inputs)) {
-        if (!objekt(input)) throw new Error("Eine Blockverbindung ist beschädigt.");
-        if (input.block !== undefined) blockPruefen(input.block, tiefe + 1, live);
-        if (input.shadow !== undefined) blockPruefen(input.shadow, tiefe + 1, live && input.block === undefined);
+  /**
+   * Prüft einen Block und alles, was darunter und dahinter hängt. Die Folgeblöcke einer Reihe werden
+   * nacheinander abgearbeitet, nicht ineinander: Eine lange Reihe ist nicht „tief verschachtelt“ (der Editor
+   * speichert sie ja auch), und der Stapel wächst nur mit der Verschachtelung durch Eingaben.
+   */
+  function blockPruefen(erster: unknown, tiefe = 0, live = true): void {
+    let block: unknown = erster;
+    while (block !== undefined) {
+      if (++anzahl > 5000 || tiefe > 200) throw new Error("Dieses Projekt ist zu groß oder zu tief verschachtelt.");
+      if (!objekt(block) || typeof block.type !== "string" || !Object.hasOwn(Blockly.Blocks, block.type)) {
+        throw new Error("Dieses Projekt enthält einen unbekannten oder beschädigten Block.");
       }
-    }
-    if (block.next !== undefined) {
+      block.id ??= Blockly.utils.idGenerator.genUid();
+      if (typeof block.id !== "string" || !BLOCK_ID_ZEICHEN.test(block.id) || ids.has(block.id)) {
+        throw new Error("Dieses Projekt enthält ungültige Block-IDs.");
+      }
+      ids.add(block.id);
+      if (live) liveBloecke.push(block);
+      if (block.fields !== undefined && !objekt(block.fields)) throw new Error("Die Felder eines Blocks sind beschädigt.");
+      if (block.inputs !== undefined) {
+        if (!objekt(block.inputs)) throw new Error("Die Eingaben eines Blocks sind beschädigt.");
+        for (const input of Object.values(block.inputs)) {
+          if (!objekt(input)) throw new Error("Eine Blockverbindung ist beschädigt.");
+          if (input.block !== undefined) blockPruefen(input.block, tiefe + 1, live);
+          if (input.shadow !== undefined) blockPruefen(input.shadow, tiefe + 1, live && input.block === undefined);
+        }
+      }
+      if (block.next === undefined) break;
       if (!objekt(block.next) || !block.next.block) throw new Error("Eine Blockverbindung ist beschädigt.");
-      blockPruefen(block.next.block, tiefe + 1, live);
+      block = block.next.block;
     }
   }
   if (daten.blocks !== undefined) {

@@ -39,6 +39,8 @@ export function listeEntfernen(liste: unknown, index: unknown): void {
 export function zahlAlsText(zahl: number): string {
   if (Number.isNaN(zahl)) return "nan";
   if (!Number.isFinite(zahl)) return zahl < 0 ? "-inf" : "inf";
+  // Ganze Zahlen bleiben, wie sie sind: Math.round(zahl * 1e4) / 1e4 macht aus 123456789012345 sonst 123456789012345.02.
+  if (Number.isInteger(zahl)) return String(Math.trunc(zahl) || 0);
   const gerundet = Math.round(zahl * 1e4) / 1e4;
   return Number.isInteger(gerundet) ? String(Math.trunc(gerundet) || 0) : String(gerundet);
 }

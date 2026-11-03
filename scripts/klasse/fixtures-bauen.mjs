@@ -274,8 +274,8 @@ lege("projekte/falsche-verbindung.codelia.json", schoen(projekt("Falsche Verbind
 lege("projekte/bloecke-5000-grenze-ok.codelia.json", kompakt(projekt("5000 Blöcke", loseBloecke(4999))));
 lege("projekte/bloecke-5001-zu-viele.codelia.json", kompakt(projekt("5001 Blöcke", loseBloecke(5000))));
 lege("projekte/kette-tiefe-200-ok.codelia.json", kompakt(projekt("Kette 201", reihe(200))));
-lege("projekte/kette-tiefe-201-abgelehnt.codelia.json", kompakt(projekt("Kette 202", reihe(201))));
-lege("projekte/kette-5000-stapelueberlauf.codelia.json", reiheAlsText(5000,
+lege("projekte/kette-tiefe-201-ok.codelia.json", kompakt(projekt("Kette 202", reihe(201))));
+lege("projekte/kette-5000-zu-lang.codelia.json", reiheAlsText(5000,
   `{"id":"fixture-kette-5000","name":"Kette 5000","formatVersion":4,"geaendertAm":"${ZEIT}","erweiterungen":[],"zusatzbereiche":[],"workspace":{"blocks":{"languageVersion":0,"blocks":[`));
 lege("projekte/verschachtelt-tiefe-200-ok.codelia.json", kompakt(projekt("Tiefe 200", verschachtelt(200))));
 lege("projekte/verschachtelt-tiefe-201-abgelehnt.codelia.json", kompakt(projekt("Tiefe 201", verschachtelt(201))));
