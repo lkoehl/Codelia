@@ -7,6 +7,7 @@ import "./typedVariables";
 import "./declarations";
 import { BLOCK_FARBEN } from "./palette";
 import { typBloeckeDefinitionen } from "./typBloecke";
+import "./funktionen";
 
 const COLOR_AKTION = BLOCK_FARBEN.aktion;
 const COLOR_SENSOREN = BLOCK_FARBEN.sensoren;

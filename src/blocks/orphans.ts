@@ -2,6 +2,7 @@
 // ausgeführt. Damit das sichtbar ist, werden ihre Kettenanfänger ausgegraut
 // (eigener Disabled-Grund) und bekommen eine Warnung.
 import * as Blockly from "blockly";
+import { FUNKTION_DEFINIEREN } from "./funktionen";
 const ORPHAN_REASON = "codelia_nicht_angestoepselt";
 
 const WARNTHELM =
@@ -19,7 +20,7 @@ export function updateOrphanBlocks(workspace: Blockly.Workspace): void {
     const loseAnfaenge = new Set(
       workspace
         .getTopBlocks(false)
-        .filter((block) => !block.isShadow() && block.type !== "codelia_on_start"),
+        .filter((block) => !block.isShadow() && block.type !== "codelia_on_start" && block.type !== FUNKTION_DEFINIEREN),
     );
 
     // Nur tatsächlich geänderte Markierungen anfassen. Das vermeidet unnötige

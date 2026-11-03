@@ -21,6 +21,9 @@ const UEBERSETZUNGEN: [RegExp, (meldung: string) => string][] = [
   [/^IndexError/, () => "Diese Position gibt es in der Liste nicht. Die Positionen beginnen bei 0."],
   [/^MemoryError/, () => "Der Speicher des Calliope ist voll. Vereinfache das Programm."],
   [/^(ImportError|ModuleNotFoundError)/, () => "Ein Zusatzprogramm fehlt auf dem Calliope. Verbinde ihn neu und übertrage noch einmal."],
+  [/^RuntimeError/, (m) => /recursion/i.test(m)
+    ? "Eine Funktion ruft sich immer wieder selbst auf. Prüfe, ob sie irgendwann aufhört."
+    : "Das Programm ist auf dem Calliope stehen geblieben."],
   [/^TypeError/, () => "Hier passen die Werte nicht zusammen, zum Beispiel Text und Zahl. Prüfe die Blöcke an dieser Stelle."],
   [/^ValueError/, () => "Ein Wert ist hier nicht erlaubt, etwa ein Text, der keine Zahl ist, oder eine Zahl außerhalb des erlaubten Bereichs."],
   [/^OSError/, () => "Ein angeschlossenes Gerät antwortet nicht. Prüfe Kabel und Stecker des Sensors."],

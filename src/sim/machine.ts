@@ -87,6 +87,8 @@ const MAX_ARBEIT_AM_STUECK_MS = 4;
 const BLOCK_PAUSE_MS = 450;
 
 export type Tempo = "normal" | "langsam" | "schritt";
+/** So tief dürfen Funktionen ineinander aufgerufen werden (auf dem Board gilt die Grenze von MicroPython). */
+const MAX_AUFRUFTIEFE = 40;
 
 const LEERSPALTE = [0, 0, 0, 0, 0];
 
@@ -256,6 +258,21 @@ export class Maschine implements FunkEmpfaenger {
     this.schrittTor?.();
   }
 
+  // ---------- Eigene Funktionen ----------
+
+  private aufrufTiefe = 0;
+
+  /** Beim Betreten einer Funktion: Eine Funktion, die sich endlos selbst ruft, soll nicht die Seite blockieren. */
+  funktionStart(): void {
+    if (++this.aufrufTiefe > MAX_AUFRUFTIEFE) {
+      throw new SimFehler("Eine Funktion ruft sich immer wieder selbst auf. Prüfe, ob sie irgendwann aufhört.");
+    }
+  }
+
+  funktionEnde(): void {
+    this.aufrufTiefe = Math.max(0, this.aufrufTiefe - 1);
+  }
+
   // ---------- Variablen ----------
 
   private variablen: { name: string; typ: string; lies: () => unknown }[] = [];
@@ -291,6 +308,7 @@ export class Maschine implements FunkEmpfaenger {
     this.variablen = [];
     this.aktiverBlock = null;
     this.wartetAufSchritt = false;
+    this.aufrufTiefe = 0;
     this.protokoll = [];
     this.gestenSpeicher.clear();
     this.funkWarteschlange = [];

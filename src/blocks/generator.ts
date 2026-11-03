@@ -5,6 +5,7 @@ import type * as Blockly from "blockly";
 import { pythonGenerator, Order } from "blockly/python";
 import { matrixAusBlock } from "./matrix";
 import { aktiveBloecke } from "./program";
+import { FUNKTION_DEFINIEREN } from "./funktionen";
 import { installiereNamensregeln, RESERVIERT_PYTHON } from "./namen";
 
 installiereNamensregeln(pythonGenerator, RESERVIERT_PYTHON);
@@ -532,6 +533,11 @@ export function generatePython(workspace: Blockly.Workspace): string {
       "    return ergebnis if ergebnis is not None else ''\n";
   }
 
+  // Eigene Funktionen stehen für sich im Arbeitsraum; ihre Definitionen kommen vor den Startcode.
+  for (const funktion of workspace.getBlocksByType(FUNKTION_DEFINIEREN, false)) {
+    if (funktion.isEnabled()) pythonGenerator.blockToCode(funktion);
+  }
+
   let startCode = "";
   for (const hat of workspace.getBlocksByType("codelia_on_start")) {
     if (!hat.isEnabled()) continue;
@@ -552,8 +558,12 @@ export function generatePython(workspace: Blockly.Workspace): string {
   // Leerzeile zwischen Vorbau und eigentlichem Programm — sonst klebt etwa
   // die Motor-Hilfsfunktion direkt am ersten Block.
   // Hilfsfunktionen für Text und Zahlen stehen nur im Programm, wenn es sie braucht.
+  // Auch Blöcke in eigenen Funktionen können die Hilfen brauchen; ihr Code liegt in den Definitionen.
+  const definitionen = Object.values(
+    (pythonGenerator as unknown as { definitions_: Record<string, string> }).definitions_,
+  ).join("\n");
   for (const [aufruf, hilfe] of ZAHLEN_HILFEN) {
-    if (startCode.includes(aufruf)) prelude += (prelude ? "\n" : "") + hilfe;
+    if (startCode.includes(aufruf) || definitionen.includes(aufruf)) prelude += (prelude ? "\n" : "") + hilfe;
   }
   const fertig = pythonGenerator.finish(
     prelude ? prelude + "\n" + startCode : startCode,

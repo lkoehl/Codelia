@@ -11,6 +11,7 @@ export const BLOCK_FARBEN = {
   leds: "#B94A14",
   variablen: "#803DE0",
   listen: "#4B6128",
+  funktionen: "#546A9A",
   // Erweiterungen und optionale Bereiche. Auch sie erreichen 4,5:1 zur weißen
   // Schrift; scripts/regressioncheck.mjs prüft jeden Eintrag dieser Liste.
   bodenfeuchte: "#5B7F2F",

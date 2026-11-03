@@ -47,6 +47,7 @@ export function codeliaTheme() {
       math_blocks: blockStil(BLOCK_FARBEN.mathematik),
       text_blocks: blockStil(BLOCK_FARBEN.text),
       list_blocks: blockStil(BLOCK_FARBEN.listen),
+      procedure_blocks: blockStil(BLOCK_FARBEN.funktionen),
       colour_blocks: blockStil(BLOCK_FARBEN.leds),
       variable_blocks: blockStil(BLOCK_FARBEN.variablen),
       variable_dynamic_blocks: blockStil(BLOCK_FARBEN.variablen),

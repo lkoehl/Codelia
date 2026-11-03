@@ -415,15 +415,39 @@ const zaehlProgramm = (von, bis, schritt) => {
     { type: 'codelia_for', fields: { VAR: { id: 'z1' } }, inputs: { VON: inp(num(von)), BIS: inp(num(bis)), SCHRITT: inp(num(schritt)), DO: inp(show(z)) } },
     show(z));
 };
+// Eigene Funktionen: Definition und Aufrufe stehen im Arbeitsraum nebeneinander.
+const aufruf = name => ({ type: 'procedures_callnoreturn', extraState: { name } });
+const funktionDef = (name, ...rumpf) => {
+  let kette = null;
+  for (const b of [...rumpf].reverse()) kette = { ...b, ...(kette ? { next: { block: kette } } : {}) };
+  return { type: 'procedures_defnoreturn', x: 400, y: 20, fields: { NAME: name }, inputs: kette ? { STACK: { block: kette } } : {} };
+};
+const mitFunktionen = (programmJson, ...definitionen) => ({ ...programmJson, blocks: { blocks: [...programmJson.blocks.blocks, ...definitionen] } });
+const zaehlerFunktion = mitFunktionen(
+  mitVariable({ name: 'Punkte', id: 'pf', type: 'Zahl' },
+    { type: 'codelia_var_number_declare', fields: { VAR: { id: 'pf' } }, inputs: { VALUE: inp(num(0)) } },
+    aufruf('plus eins'), aufruf('plus eins'), aufruf('plus eins')),
+  funktionDef('plus eins',
+    { type: 'codelia_var_number_change', fields: { VAR: { id: 'pf' } }, inputs: { DELTA: inp(num(1)) } },
+    show({ type: 'codelia_var_number_get', fields: { VAR: { id: 'pf' } } })));
+const funktionRuftFunktion = mitFunktionen(
+  program(aufruf('Größe zeigen'), aufruf('Größe zeigen')),
+  funktionDef('Größe zeigen', show(num(7)), aufruf('Zwei mal')),
+  funktionDef('Zwei mal', show(num(8))));
+const endlosRekursion = mitFunktionen(program(aufruf('Immer wieder')), funktionDef('Immer wieder', aufruf('Immer wieder')));
 // Feste Erwartungen: Beide Seiten müssen nicht nur übereinstimmen, sondern das Richtige zeigen.
 const ERWARTET = {
   'Division ohne .0': ['3'], 'Division mit Rest': ['3.5'], 'Drittel auf vier Stellen': ['0.3333'],
   'Text mit Kommazahl': ['Wert: 3'], 'Text aus Zahl': ['2.5'], 'Zahl aus Text': ['42'], 'Kommazahl aus Text': ['7'],
   'Zählschleife aufwärts': ['1', '2', '3', '4', '4'], 'Zählschleife abwärts mit Schritt': ['10', '7', '4', '1', '1'],
   'Zählschleife mit Kommazahlen': ['1', '2', '3', '4', '4'], 'Zählschleife mit Start gleich Ende': ['5', '5'],
+  'Funktion ändert eine Variable': ['1', '2', '3'], 'Funktion ruft Funktion auf': ['7', '8', '7', '8'],
   'Listenindex mit Kommazahl': ['8'], 'Wiederholung mit Kommazahl': ['7', '7'], 'Wahrheitswert-Variable': ['9'],
 };
 const runtimeCases = [
+  ['Funktion ändert eine Variable', zaehlerFunktion],
+  ['Funktion ruft Funktion auf', funktionRuftFunktion],
+  ['Funktion ruft sich endlos selbst auf', endlosRekursion],
   ['Zählschleife aufwärts', zaehlProgramm(1, 4, 1)],
   ['Zählschleife abwärts mit Schritt', zaehlProgramm(10, 1, 3)],
   ['Zählschleife mit Kommazahlen', zaehlProgramm(1.9, 4.2, 1)],
@@ -712,6 +736,7 @@ const REIHEN_LAUF = {
   'reihe-08-text-zahl': { grenze: 10, erwartet: ['text:Ich bin Mia', 'text:Ich bin 14 Jahre alt', 'text:42'] },
   'reihe-09-orakel': { grenze: 7, a: true, zufall: /^text:(Ja|Nein|Vielleicht|Frag spaeter)$/, anfang: ['text:Frag mich'] },
   'reihe-10-funk': { grenze: 5, a: true, anfang: ['text:Funk', 'funk:Hallo!', 'zeige:bild:YES', 'warte:30'] },
+  'reihe-11-funktion': { grenze: 12, erwartet: ['text:Los', ...Array(3).fill(['zeige:bild:HEART_SMALL', 'warte:200', 'zeige:bild:HEART', 'warte:200']).flat()] },
 };
 await pruefung('Die Lernreihe ist vollständig im Laufbuch erfasst', () => {
   assert.deepEqual(lernreihe.map(b => b.id).sort(), Object.keys(REIHEN_LAUF).sort());
@@ -807,6 +832,28 @@ await pruefung('Fehler: Der Block, an dem es schiefging, ist bekannt', async () 
   await assert.rejects(new AsyncFunction('m', generateSimJs(ws))(m), e => e instanceof SimFehler);
   assert.equal(m.aktiverBlock, 'kaputt');
   m.ausFunknetzEntfernen(); ws.dispose();
+});
+await pruefung('Funktionen zählen zum Programm: Eingaben im Simulator, Verwaisen und Prüfung', () => {
+  const programm = mitFunktionen(program(aufruf('messen')), funktionDef('messen', show({ type: 'codelia_light' })));
+  const ws = arbeitsraum(programm);
+  assert.equal(simulatorEingaben(ws).licht, true, 'Der Lichtregler gehört zum Block in der Funktion');
+  updateOrphanBlocks(ws);
+  const def = ws.getBlocksByType('procedures_defnoreturn', false)[0];
+  assert.ok(def.isEnabled() && def.getDisabledReasons().size === 0, 'Eine Funktion ist kein loser Block');
+  assert.ok(ws.getBlocksByType('codelia_display_number', false)[0].getDisabledReasons().size === 0);
+  const lose = arbeitsraum({ blocks: { blocks: [{ type: 'codelia_on_start' }, { type: 'codelia_display_clear' }] } });
+  updateOrphanBlocks(lose);
+  assert.ok(lose.getBlocksByType('codelia_display_clear', false)[0].getDisabledReasons().size > 0, 'lose Blöcke bleiben markiert');
+  assert.ok(pruefeArbeitsraum(programm));
+  assert.match(generatePython(ws), /def messen\(\):\n\s+display\.scroll\(text_von\(\(display\.read_light_level/);
+  ws.dispose(); lose.dispose();
+});
+await pruefung('Funktionen: Name mit Umlaut wird lesbar, Typen der Parameter gibt es nicht', () => {
+  const ws = arbeitsraum(funktionRuftFunktion);
+  const python = generatePython(ws);
+  assert.match(python, /def Groesse_zeigen\(\):/); assert.match(python, /Groesse_zeigen\(\)\nGroesse_zeigen\(\)/);
+  assert.equal(Object.hasOwn(ws.getBlocksByType('procedures_defnoreturn', false)[0], 'arguments_') ? ws.getBlocksByType('procedures_defnoreturn', false)[0].arguments_.length : 0, 0);
+  ws.dispose();
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({

@@ -17,6 +17,7 @@ import { Names } from "blockly";
 import type * as Blockly from "blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import { matrixAusBlock } from "../blocks/matrix";
+import { FUNKTION_DEFINIEREN } from "../blocks/funktionen";
 import { installiereNamensregeln, RESERVIERT_SIMULATOR } from "../blocks/namen";
 
 installiereNamensregeln(javascriptGenerator, RESERVIERT_SIMULATOR);
@@ -76,6 +77,21 @@ javascriptGenerator.forBlock["codelia_for"] = (block) => {
   const rumpf = javascriptGenerator.addLoopTrap(javascriptGenerator.statementToCode(block, "DO"), block);
   const wert = javascriptGenerator.nameDB_!.getDistinctName("zaehlwert", Names.NameType.VARIABLE);
   return `for (const ${wert} of ${M}.zaehle(${von}, ${bis}, ${schritt})) {\n  ${name} = ${wert};\n${rumpf}}\n`;
+};
+
+// Eigene Funktionen: Die Definition wird zu einer async-Funktion, der Aufruf wartet auf sie.
+javascriptGenerator.forBlock["procedures_defnoreturn"] = (block) => {
+  const name = javascriptGenerator.nameDB_!.getName(block.getFieldValue("NAME"), Names.NameType.PROCEDURE);
+  const rumpf = javascriptGenerator.statementToCode(block, "STACK");
+  // definitions_ ist in Blocklys Typen geschützt, wird aber von allen Generatoren so benutzt.
+  (javascriptGenerator as unknown as { definitions_: Record<string, string> }).definitions_[`%${name}`] =
+    `async function ${name}() {\n  ${M}.funktionStart();\n${rumpf}  ${M}.funktionEnde();\n}`;
+  return null;
+};
+
+javascriptGenerator.forBlock["procedures_callnoreturn"] = (block) => {
+  const name = javascriptGenerator.nameDB_!.getName(block.getFieldValue("NAME"), Names.NameType.PROCEDURE);
+  return `await ${name}();\n`;
 };
 
 javascriptGenerator.forBlock["codelia_print"] = (block) => {
@@ -388,6 +404,11 @@ export function generateSimJs(workspace: Blockly.Workspace): string {
     .filter((variable) => workspace.getVariableUsesById(variable.getId()).length > 0)
     .map((variable) =>
     `[${JSON.stringify(variable.name)}, ${JSON.stringify(variable.type || "Zahl")}, () => ${javascriptGenerator.getVariableName(variable.getId())}]`);
+  // Die Definitionen eigener Funktionen kommen vor das Programm.
+  for (const funktion of workspace.getBlocksByType(FUNKTION_DEFINIEREN, false)) {
+    if (funktion.isEnabled()) javascriptGenerator.blockToCode(funktion);
+  }
+
   let code = variablen.length ? `${M}.beobachte([${variablen.join(", ")}]);\n` : "";
   for (const hut of workspace.getBlocksByType("codelia_on_start")) {
     if (!hut.isEnabled()) continue;

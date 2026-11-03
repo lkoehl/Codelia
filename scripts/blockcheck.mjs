@@ -39,6 +39,7 @@ const BLOECKE_DYNAMISCHER_KATEGORIEN = {
     "codelia_var_bool_set", "codelia_var_bool_get", "codelia_var_colour_set", "codelia_var_colour_get",
     "variables_set", "variables_get", "math_change",
   ],
+  CODELIA_FUNCTIONS: ["procedures_defnoreturn", "procedures_callnoreturn"],
   CODELIA_LISTS: [
     "lists_create_empty", "lists_create_with", "codelia_var_list_get",
     "codelia_list_append", "codelia_list_length", "codelia_list_is_empty",
@@ -85,6 +86,20 @@ const ergebnis = { programme: {}, fehler: [], simFehler: [], uebersprungen: [] }
 for (const typ of typen) {
   const ws = new Blockly.Workspace();
   try {
+    if (typ === "procedures_defnoreturn" || typ === "procedures_callnoreturn") {
+      // Funktionsblöcke stehen für sich im Arbeitsraum: Definition und Aufruf prüft man nur zusammen.
+      Blockly.serialization.workspaces.load({ blocks: { blocks: [
+        { type: "codelia_on_start", next: { block: { type: "procedures_callnoreturn", extraState: { name: "pruefe" } } } },
+        { type: "procedures_defnoreturn", x: 300, y: 0, fields: { NAME: "pruefe" }, inputs: { STACK: { block: { type: "codelia_display_clear" } } } },
+      ] } }, ws);
+      ergebnis.programme[typ] = generatePython(ws);
+      try {
+        new AsyncFunction("m", generateSimJs(ws));
+      } catch (fehler) {
+        ergebnis.simFehler.push({ typ, meldung: String(fehler?.message ?? fehler) });
+      }
+      continue;
+    }
     const hut = ws.newBlock("codelia_on_start");
     const block = ws.newBlock(typ);
     if (START_DEKLARATIONEN.has(typ)) {

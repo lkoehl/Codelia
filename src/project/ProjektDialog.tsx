@@ -324,7 +324,7 @@ export function ProjektDialog(props: Props) {
           <p className="beispiele-kopf">
             Lernreihe
             <InfoIcon thema="Lernreihe">
-              <p>Zehn Programme, die aufeinander aufbauen. Jedes wird als neues Projekt mit Aufgabe angelegt. Dein offenes Projekt bleibt unverändert.</p>
+              <p>Elf Programme, die aufeinander aufbauen. Jedes wird als neues Projekt mit Aufgabe angelegt. Dein offenes Projekt bleibt unverändert.</p>
               <p>Bei Programmen „mit Lücke“ fehlt absichtlich etwas, das du ergänzen sollst.</p>
             </InfoIcon>
           </p>

@@ -4,6 +4,9 @@ export interface ProgrammBlock {
   id: string;
   fields?: Record<string, string | number | { id: string }>;
   extraState?: object;
+  /** Nur für Blöcke, die für sich im Arbeitsraum stehen (etwa Funktionsdefinitionen). */
+  x?: number;
+  y?: number;
   inputs?: Record<string, { block?: ProgrammBlock; shadow?: ProgrammBlock }>;
   next?: { block: ProgrammBlock };
 }
@@ -217,3 +220,25 @@ export const licht = (id: string) => block("codelia_light", id);
 export const dauerhaft = (id: string, ...rumpf: ProgrammBlock[]) => block("codelia_forever", id, {
   inputs: { DO: eingabe(kette(...rumpf)) },
 });
+
+// ---------- Eigene Funktionen ----------
+
+export const funktionDefinition = (id: string, name: string, x: number, y: number, ...rumpf: ProgrammBlock[]) =>
+  block("procedures_defnoreturn", id, {
+    x,
+    y,
+    fields: { NAME: name },
+    ...(rumpf.length ? { inputs: { STACK: eingabe(kette(...rumpf)) } } : {}),
+  });
+
+export const funktionAufruf = (id: string, name: string) => block("procedures_callnoreturn", id, { extraState: { name } });
+
+/** Das Programm am Startblock, daneben stehen die Funktionsdefinitionen. */
+export function arbeitsraumMitFunktionen(funktionen: readonly ProgrammBlock[], ...bloecke: ProgrammBlock[]): object {
+  return {
+    blocks: {
+      languageVersion: 0,
+      blocks: [{ ...kette(...bloecke), x: 20, y: 20 }, ...funktionen],
+    },
+  };
+}

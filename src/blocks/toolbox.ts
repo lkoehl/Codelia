@@ -216,6 +216,13 @@ const basisWerkzeugkasten = {
     },
     {
       kind: "category",
+      name: "Funktionen",
+      colour: BLOCK_FARBEN.funktionen,
+      // Blocklys Funktionsblöcke ohne Eingabewerte; der Inhalt entsteht zur Laufzeit (siehe funktionen.ts).
+      custom: "CODELIA_FUNCTIONS",
+    },
+    {
+      kind: "category",
       name: "Variablen",
       colour: COLOR_VARIABLEN,
       // Codelia erzeugt diese Kategorie dynamisch: zunächst nur einen
@@ -236,7 +243,7 @@ const basisWerkzeugkasten = {
 const KATEGORIE_SYMBOL: Record<string, string> = {
   Anzeige: "anzeige", Sensoren: "sensoren", Kontrolle: "kontrolle", Logik: "logik",
   Mathematik: "mathematik", Text: "text", LEDs: "leds", Variablen: "variablen",
-  Erweiterungen: "erweiterungen", Listen: "listen", Funk: "funk", Ton: "ton", Pins: "pins",
+  Erweiterungen: "erweiterungen", Funktionen: "funktionen", Listen: "listen", Funk: "funk", Ton: "ton", Pins: "pins",
   Bodenfeuchtigkeit: "zubehoer", "Ultraschall-Sensor": "zubehoer", "CO₂-Sensor": "zubehoer", ServoBoard: "zubehoer",
 };
 
@@ -373,7 +380,7 @@ export function baueWerkzeugkasten(
   if (stufe === "einsteiger") {
     // Nur ausgewählte Blöcke, keine leeren Kategorien, keine Erweiterungen.
     kopie.contents = (kopie.contents as { kind?: string; custom?: string; contents?: { type?: string }[] }[])
-      .filter((eintrag) => eintrag.custom !== "CODELIA_EXTENSIONS")
+      .filter((eintrag) => eintrag.custom !== "CODELIA_EXTENSIONS" && eintrag.custom !== "CODELIA_FUNCTIONS")
       .map((eintrag) => eintrag.contents
         ? { ...eintrag, contents: eintrag.contents.filter((b) => b.type && EINSTEIGER_BLOECKE.has(b.type)) }
         : eintrag)

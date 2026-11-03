@@ -69,6 +69,7 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
+import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
 import {
@@ -84,6 +85,9 @@ import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 
 Blockly.setLocale(deMessages as unknown as { [key: string]: string });
+// Eigene Funktionen sollen sich wie in der Schule lesen: „Funktion [tu etwas]“.
+Blockly.Msg["PROCEDURES_DEFNORETURN_TITLE"] = "Funktion";
+Blockly.Msg["PROCEDURES_DEFNORETURN_PROCEDURE"] = "tu etwas";
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
 // Die Erstellen-Knöpfe in Variablen und Listen sind kompakt und gut zu treffen.
 Blockly.FlyoutButton.TEXT_MARGIN_X = 7;
@@ -162,6 +166,27 @@ function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
   start.setMovable(false);
   sichereDeklarationen(workspace, start);
   aktualisiereVariablenbereich(workspace, start);
+}
+
+/**
+ * Schiebt ein frisch geladenes Programm nach rechts, wenn es teilweise hinter dem
+ * Werkzeugkasten beginnt. Blockly lässt die Ansicht nicht weit genug scrollen, deshalb
+ * bewegt sich das ganze Programm (alle Blöcke gemeinsam, ohne eine Änderung zu melden).
+ */
+function zeigeProgrammAnfang(workspace: Blockly.WorkspaceSvg) {
+  const werkzeugkasten = document.querySelector(".blocklyToolboxDiv");
+  const oben = workspace.getTopBlocks(false) as Blockly.BlockSvg[];
+  if (!werkzeugkasten || !oben.length) return;
+  const rechterRand = werkzeugkasten.getBoundingClientRect().right;
+  const linkeKante = Math.min(...oben.map((block) => block.getSvgRoot().getBoundingClientRect().left));
+  if (!Number.isFinite(linkeKante) || linkeKante >= rechterRand) return;
+  const verschiebung = (rechterRand + 24 - linkeKante) / workspace.scale;
+  Blockly.Events.disable();
+  try {
+    for (const block of oben) block.moveBy(verschiebung, 0);
+  } finally {
+    Blockly.Events.enable();
+  }
 }
 
 function HeartMatrix() {
@@ -474,6 +499,7 @@ export default function App() {
     sichereStartblock(workspace);
     updateOrphanBlocks(workspace);
     refresh();
+    window.requestAnimationFrame(() => zeigeProgrammAnfang(workspace));
     speichereWennNeu();
     void belegeOderKopiere(true);
     void oeffneAufgabeAusAdresse();
@@ -566,6 +592,11 @@ export default function App() {
       setVariablenFehler(null);
       setVariablenDialogOffen(true);
     });
+
+    workspace.registerToolboxCategoryCallback(
+      "CODELIA_FUNCTIONS",
+      (ws) => funktionenFlyout(ws as Blockly.WorkspaceSvg) as unknown as Blockly.utils.toolbox.FlyoutDefinition,
+    );
 
     workspace.registerToolboxCategoryCallback("CODELIA_LISTS", () => {
       const listen = workspace.getAllVariables().filter(
@@ -849,6 +880,7 @@ export default function App() {
       merkeAktuelleId(projekt.id);
       updateOrphanBlocks(ws);
       refresh();
+      window.requestAnimationFrame(() => zeigeProgrammAnfang(ws));
       speichereWennNeu();
       setEintraege(listeProjekte());
       void belegeOderKopiere();

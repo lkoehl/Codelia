@@ -1,4 +1,5 @@
 import type * as Blockly from "blockly";
+import { FUNKTION_DEFINIEREN } from "./funktionen";
 
 /** Nur erreichbare, eingeschaltete Blöcke gehören zum ausführbaren Programm. */
 export function aktiveBloecke(workspace: Blockly.Workspace): Blockly.Block[] {
@@ -17,6 +18,10 @@ export function aktiveBloecke(workspace: Blockly.Workspace): Blockly.Block[] {
       besuche(start.getInputTargetBlock("DECLARATIONS"));
       besuche(start.getNextBlock());
     }
+  }
+  // Eigene Funktionen stehen für sich im Arbeitsraum, gehören aber zum Programm.
+  for (const funktion of workspace.getBlocksByType(FUNKTION_DEFINIEREN, false)) {
+    if (funktion.isEnabled()) besuche(funktion.getInputTargetBlock("STACK"));
   }
   return ergebnis;
 }
