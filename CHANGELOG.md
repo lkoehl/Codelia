@@ -17,6 +17,11 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 - Übertragung und PWA: schneller USB-Weg schreibt auch die Treiberdateien, Absturzmeldungen des Boards
   auf Deutsch, Block „gib aus“ mit Ausgabefeld, Größenfehler verständlich, neue Versionen nur auf
   Nachfrage, Hinweis „läuft ohne Internet“, Installationshinweis, relative Adressen, `CODELIA_SITE_URL`.
+- Unterricht: Lernreihe mit elf Programmen (Aufgabenkarte mit Ziel, Schritten und Zusatzaufgabe, drei mit
+  absichtlicher Lücke), Aufgabendateien für die Klasse (`.codelia-aufgabe.json`, auch per `?aufgabe=`),
+  Einschränkung des Werkzeugkastens, Zurücksetzen, Zählschleife „zähle von bis“, eigene Funktionen,
+  Tempo „Langsam“ und „Schritt für Schritt“ mit markiertem Block, Fehlerblock bleibt markiert. Siehe
+  docs/EINRICHTUNG-LEHRKRAEFTE.md und docs/LERNREIHE.md.
 - Bluetooth-Übertragung ist nur mit `?bluetooth` in der Adresse sichtbar, bis sie am Gerät geprüft ist.
 
 - Simulator-Einstellungen folgen den angeschlossenen, aktiven Blöcken und bei

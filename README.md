@@ -6,6 +6,7 @@ und im Browser in eine fertige `.hex` eingebettet — ohne Server.
 - **Umsetzungsplan:** [docs/PLAN.md](docs/PLAN.md)
 - **Hardware- und API-Referenz:** [docs/hardware-mini3.md](docs/hardware-mini3.md)
 - **Durchstich zum Ausprobieren:** [spike/](spike/)
+- **Für Lehrkräfte:** [Einrichtung und Aufgaben](docs/EINRICHTUNG-LEHRKRAEFTE.md), [Lernreihe mit Lösungen](docs/LERNREIHE.md), [Datentypen](docs/DATENTYPEN.md)
 
 ## Editor (Meilenstein 2)
 

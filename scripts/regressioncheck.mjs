@@ -6,6 +6,10 @@ import { blockDefinitions } from '../src/blocks/definitions.ts';
 import { defaultProgram } from '../src/project/defaultProgram.ts';
 import { beispielprogramme } from '../src/project/examples.ts';
 import { lernreihe } from '../src/project/lernreihe.ts';
+import { baueDoku } from './lernreihe-doku.mjs';
+import { HINWEISE } from './lernreihe-hinweise.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { aufgabeAusBeispiel } from '../src/project/examples.ts';
 import { importiereProjekt, importiereDatei, importiereProjektsammlung } from '../src/project/file.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, schraenktEin } from '../src/project/aufgabe.ts';
@@ -763,6 +767,14 @@ for (const beispiel of lernreihe) {
     ws.dispose();
   });
 }
+await pruefung('Begleitblatt der Lernreihe: Hinweise für jedes Programm, und docs/LERNREIHE.md ist aktuell', () => {
+  assert.deepEqual(Object.keys(HINWEISE).sort(), lernreihe.map(b => b.id).sort());
+  for (const h of Object.values(HINWEISE)) {
+    assert.ok(h.voraussetzung && h.erwartet && h.loesung && h.differenzierung && h.begriffe.length && h.stolpersteine.length);
+  }
+  const vorhanden = readFileSync(join(process.cwd(), 'docs', 'LERNREIHE.md'), 'utf8');
+  assert.equal(vorhanden, baueDoku(), 'docs/LERNREIHE.md ist veraltet: npm run docs:lernreihe');
+});
 await pruefung('Aufgabenkarte der Lernreihe: Ziel, Schritte, Stufe und Startprogramm', () => {
   for (const b of lernreihe) {
     const a = aufgabeAusBeispiel(b);
