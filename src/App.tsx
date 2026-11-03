@@ -1793,6 +1793,9 @@ export default function App() {
             <ErweiterungenPanel
               erweiterungen={erweiterungen}
               zusatzbereiche={zusatzbereiche}
+              gesperrteZusatzbereiche={schraenktEin(aufgabe) && !aufgabe?.bloecke?.length
+                ? (Object.keys(ZUSATZBEREICHE) as ZusatzbereichId[]).filter((id) => !aufgabe?.kategorien?.includes(ZUSATZBEREICHE[id].name))
+                : []}
               onErweiterungToggle={(id) => {
                 if (erweiterungen.includes(id)) handleErweiterungEntfernen(id);
                 else handleErweiterungHinzufuegen(id);

@@ -1,0 +1,84 @@
+name: Tests
+
+# Läuft bei jedem Push und jeder Pull Request, ohne Zugangsdaten und ohne Deploy.
+# Der Deploy (deploy-synology.yml) führt die schnellen Prüfungen selbst noch einmal aus.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefungen:
+    name: Prüfungen ohne Browser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck and checks
+        run: |
+          npx tsc --noEmit
+          npm run check:blocks
+          npm run check:hex
+          npm run check:regressions
+
+  browser:
+    name: Browser-Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+
+      - name: Install the app and the test project
+        run: |
+          npm ci
+          npm ci --prefix tests/e2e
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+
+      # E2E_KANAL=chromium: Auf dem Rechner nimmt Playwright das installierte Google Chrome.
+      - name: Run browser tests
+        run: npx playwright test
+        working-directory: tests/e2e
+        env:
+          E2E_KANAL: chromium
+
+      - name: Keep the report, failure traces and gallery images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-testbericht
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            tests/e2e/galerie
+          retention-days: 14
+          if-no-files-found: ignore

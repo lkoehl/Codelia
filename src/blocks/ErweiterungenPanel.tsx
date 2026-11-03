@@ -65,12 +65,14 @@ const MOTIVE: Record<ErweiterungId | ZusatzbereichId, ReactNode> = {
   </>,
 };
 
-function Karte({ id, name, beschreibung, farbe, aktiv, onClick }: {
+function Karte({ id, name, beschreibung, farbe, aktiv, gesperrt = false, onClick }: {
   id: ErweiterungId | ZusatzbereichId;
   name: string;
   beschreibung: string;
   farbe: string;
   aktiv: boolean;
+  /** Die Aufgabe erlaubt diesen Bereich nicht: Ein Schalter, der nichts bewirkt, wäre irreführend. */
+  gesperrt?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -78,11 +80,12 @@ function Karte({ id, name, beschreibung, farbe, aktiv, onClick }: {
       type="button"
       className="erweiterung-karte"
       style={{ "--karten-farbe": farbe } as CSSProperties}
-      aria-label={`${name} ${aktiv ? "entfernen" : "hinzufügen"}`}
+      aria-label={gesperrt ? `${name}: in dieser Aufgabe nicht erlaubt` : `${name} ${aktiv ? "entfernen" : "hinzufügen"}`}
       aria-describedby={`erweiterung-${id}-beschreibung`}
       aria-pressed={aktiv}
       data-aktiv={aktiv}
-      title={aktiv ? `${name} entfernen` : `${name} hinzufügen`}
+      disabled={gesperrt}
+      title={gesperrt ? "In dieser Aufgabe nicht erlaubt" : aktiv ? `${name} entfernen` : `${name} hinzufügen`}
       onClick={onClick}
     >
       <span className="erweiterung-bild">
@@ -101,9 +104,11 @@ function Karte({ id, name, beschreibung, farbe, aktiv, onClick }: {
   );
 }
 
-export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, onErweiterungToggle, onZusatzbereichToggle, onSchliessen }: {
+export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, gesperrteZusatzbereiche = [], onErweiterungToggle, onZusatzbereichToggle, onSchliessen }: {
   erweiterungen: readonly ErweiterungId[];
   zusatzbereiche: readonly ZusatzbereichId[];
+  /** Bereiche, die eine eingeschränkte Aufgabe nicht erlaubt. */
+  gesperrteZusatzbereiche?: readonly ZusatzbereichId[];
   onErweiterungToggle: (id: ErweiterungId) => void;
   onZusatzbereichToggle: (id: ZusatzbereichId) => void;
   onSchliessen: () => void;
@@ -131,7 +136,7 @@ export function ErweiterungenPanel({ erweiterungen, zusatzbereiche, onErweiterun
         <h3>Weitere Blöcke</h3>
         <div className="erweiterungen-raster">
           {(Object.keys(ZUSATZBEREICHE) as ZusatzbereichId[]).map((id) => (
-            <Karte key={id} id={id} {...ZUSATZBEREICHE[id]} beschreibung={BESCHREIBUNGEN[id]} aktiv={zusatzbereiche.includes(id)} onClick={() => onZusatzbereichToggle(id)} />
+            <Karte key={id} id={id} {...ZUSATZBEREICHE[id]} beschreibung={BESCHREIBUNGEN[id]} aktiv={zusatzbereiche.includes(id)} gesperrt={gesperrteZusatzbereiche.includes(id)} onClick={() => onZusatzbereichToggle(id)} />
           ))}
         </div>
         <h3>Sensoren & Motoren</h3>

@@ -166,6 +166,18 @@ test("Aufgabe, deren Einschränkung nichts übrig lässt, wird mit klarer Meldun
   await expect(page.getByLabel(/^Stufe/)).toBeEnabled();
 });
 
+test("Eingeschränkte Aufgabe: Bereiche, die sie nicht erlaubt, sind in den Erweiterungen gesperrt statt wirkungslos", async ({ page }) => {
+  await page.route("**/aufgaben/eng.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(AUFGABE({ kategorien: ["Anzeige", "Funk", "Erweiterungen"] })) }));
+  await startApp(page, { query: "?aufgabe=aufgaben/eng.json" });
+  await expect(page.getByRole("region", { name: /^Aufgabe:/ })).toBeVisible();
+  await page.getByRole("treeitem", { name: "Erweiterungen" }).click();
+  const panel = page.getByRole("region", { name: "Erweiterungen" });
+  await expect(panel.getByRole("button", { name: /^Ton:/ })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: /^Pins:/ })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: /^Funk/ })).toBeEnabled(); // erlaubt
+  await expect(panel.getByRole("button", { name: /CO₂/ })).toBeEnabled(); // Hardware hängt an „Erweiterungen“
+});
+
 test("Eine Fehlermeldung zur Aufgabe wird nicht von „läuft jetzt auch ohne Internet“ überschrieben", async ({ page }) => {
   await page.route("**/aufgaben/weg.json", (r) => r.fulfill({ status: 404, body: "" }));
   await startApp(page, { query: "?aufgabe=aufgaben/weg.json" });

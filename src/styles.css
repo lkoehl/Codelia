@@ -472,6 +472,7 @@ body {
   outline-offset: 3px;
 }
 
+.erweiterung-karte:disabled { opacity: 0.55; cursor: default; }
 .erweiterung-karte[data-aktiv="true"] { border-color: color-mix(in oklab, var(--karten-farbe) 65%, var(--line)); }
 
 .erweiterung-bild {

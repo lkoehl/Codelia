@@ -23,6 +23,20 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   Tempo „Langsam“ und „Schritt für Schritt“ mit markiertem Block, Fehlerblock bleibt markiert. Siehe
   docs/EINRICHTUNG-LEHRKRAEFTE.md und docs/LERNREIHE.md.
 - Bluetooth-Übertragung ist nur mit `?bluetooth` in der Adresse sichtbar, bis sie am Gerät geprüft ist.
+- Korrekturen nach unabhängiger Prüfung der Unterrichtsfunktionen: Der Schrittmodus hängt nach einem Neustart
+  nicht mehr fest; „Rückgängig“ führt nicht mehr hinter ein Zurücksetzen oder in ein anderes Projekt;
+  Block-Kennungen aus fremden Dateien können keinen Programmcode mehr einschleusen; der Zähler einer
+  Zählschleife lässt sich löschen; ein Klassenlink in einem zweiten Fenster landet in der Aufgabe (als Kopie);
+  der Aufgabendialog behält den Fokus und schreibt nur Dateien, die sich wieder öffnen lassen; Meldungen
+  liegen über Fenstern; Rückfragen sind mit der Tastatur bedienbar (Fokus auf der harmlosen Antwort,
+  Escape bricht ab). Blöcke heißen „wenn … dann … sonst“. Auf schmalen Bildschirmen laufen „Langsam“ und
+  „Schritt“ weiter, wenn man in den Editor wechselt.
+- Gerätecheck im Fenster „Über Codelia“ (HTTPS, USB, Offline-Betrieb, Speichern, Ordner, mehrere Fenster,
+  freier Platz); auf Touchgeräten sind alle Bedienelemente mindestens 44 Pixel hoch; das Board im
+  Simulator ist für Screenreader eine Gruppe mit bedienbaren Tasten.
+- Prüfungen: Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
+  Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und
+  kennt `NUR="Muster"`. Siehe docs/TESTEN.md.
 
 - Simulator-Einstellungen folgen den angeschlossenen, aktiven Blöcken und bei
   mehrteiligen Sensoren dem ausgewählten Messwert. Projektwechsel setzt den
