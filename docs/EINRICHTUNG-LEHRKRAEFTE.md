@@ -10,8 +10,8 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 
 ## 2. Bereitstellen
 
-1. `npm install` und `npm run build`. Der Ordner `dist/` ist die fertige Seite: auf den Server kopieren, ein Unterordner genügt. Die Adresse mit „/“ am Ende aufrufen.
-2. Für eine Schulinstanz ohne Vorschauangaben bauen: `CODELIA_SITE_URL="" npm run build`. Mehr dazu in [release.md](release.md).
+1. `npm install`, dann für eine Schulinstanz bauen: `CODELIA_SITE_URL="" npm run build`. Ohne diese Angabe nennen die Vorschauangaben, die `robots.txt` und die `sitemap.xml` die Adresse der Hauptseite (codelia.lukaskoehl.de). Mehr dazu in [release.md](release.md).
+2. Der Ordner `dist/` ist die fertige Seite: auf den Server kopieren, ein Unterordner genügt. Die Adresse mit „/“ am Ende aufrufen.
 3. Keine Konten, keine Cloud, keine Auswertung: Alles bleibt im Browser der Schülerinnen und Schüler.
 
 ## 3. Einmal online öffnen, danach offline
@@ -22,7 +22,7 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 
 ## 4. Projekte sichern
 
-- Projekte liegen im Browser, **pro Browserprofil**. Auf Geräten, die sich mehrere teilen, sehen alle alle Projekte. Besser: Jede Schülerin und jeder Schüler sichert in die eigene Ablage.
+- Projekte liegen im Browser, **pro Browserprofil**. Auf Geräten, die sich mehrere teilen, sehen alle alle Projekte. Besser: Jede Schülerin und jeder Schüler sichert in die eigene Ablage. Wird das Profil beim Abmelden zurückgesetzt oder der Browserspeicher gelöscht, sind auch die Projekte weg; dann hilft nur die eigene Ablage.
 - **Ordner „Projekte“** (Chrome, Edge, Chromebook): Im Fenster „Projekte“ den Ordner wählen, zum Beispiel auf dem Schullaufwerk. Jedes Projekt wird dort zusätzlich als Datei abgelegt. Nach einem Neustart fragt der Browser kurz nach der Erlaubnis („Ordner freigeben“).
 - **„Dein Kürzel“** im selben Fenster setzt ein Kürzel vor jeden Dateinamen, damit nichts verwechselt wird.
 - iPad und Safari: „Projektdatei sichern“ lädt die Datei herunter; später „Datei öffnen“.
@@ -31,16 +31,17 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 ## 5. Aufgaben an die Klasse verteilen
 
 1. Programm bauen, das die Klasse als Startpunkt bekommen soll.
-2. **Projekte → „Für Lehrkräfte“ → „Als Aufgabe für die Klasse speichern …“**. Titel, Schritte (eine Zeile je Schritt) und Zusatzaufgabe eingeben. Mit den Häkchen legen Sie fest, welche Bereiche des Werkzeugkastens zur Verfügung stehen: alles angehakt heißt keine Einschränkung.
+2. **Projekte → „Für Lehrkräfte“ → „Als Aufgabe für die Klasse speichern …“**. Titel, Schritte (eine Zeile je Schritt) und Zusatzaufgabe eingeben. Mit den Häkchen legen Sie fest, welche Bereiche des Werkzeugkastens zur Verfügung stehen: alles angehakt heißt keine Einschränkung. Die Stufe aus der Kopfleiste (Einsteiger, Standard, Alles) wird mit in die Aufgabe gespeichert: vor dem Speichern also die gewünschte Stufe einstellen.
 3. Die Datei `….codelia-aufgabe.json` verteilen (Lernplattform, Laufwerk). Schülerinnen und Schüler öffnen sie über **Projekte → „Datei öffnen“** und bekommen ein eigenes Projekt mit der Aufgabenkarte. „Zurücksetzen“ stellt das Startprogramm wieder her. Dieselbe Aufgabe wird nicht doppelt angelegt.
 4. Alternative ohne Dateiübergabe: Die Aufgabendatei in einen Ordner neben Codelia legen (zum Beispiel `aufgaben/`) und diesen Link weitergeben, auch als QR-Code: `https://…/?aufgabe=aufgaben/zaehler.codelia-aufgabe.json`. Nur Dateien von derselben Adresse werden geladen; das Laden braucht Netz.
 5. Die Einschränkung ist eine Hilfe, kein Schutz: Wer will, öffnet ein anderes Projekt.
+6. Aufgabe geändert (Tippfehler, neue Blöcke)? Speichern Sie sie noch einmal über denselben Dialog. Jede gespeicherte Datei bekommt eine neue Kennung: Die Klasse öffnet sie als neue Aufgabe, der bisherige Stand bleibt als eigenes Projekt erhalten. Die Datei von Hand zu bearbeiten ändert die Kennung nicht; wer die Aufgabe schon geöffnet hat, sieht dann weiter seine alte Fassung.
 
-Die Lernreihe (elf Programme) ist schon eingebaut: **Projekte → Beispiele**.
+Die Lernreihe (elf Programme) ist schon eingebaut: **Projekte → Beispiele**. Wird ein Programm der Lernreihe gelöscht, legt derselbe Weg es neu an (mit dem Startprogramm, ohne den früheren Stand). „Zurücksetzen“ in der Aufgabenkarte überschreibt den Stand nach einer Rückfrage.
 
 ## 6. Im Unterricht
 
-- **Stufe** (Kopfleiste): Einsteiger zeigt etwa 20 Blöcke, Standard alle, Alles dazu sämtliche Erweiterungen.
+- **Stufe** (Kopfleiste): Einsteiger zeigt etwa 20 Blöcke, Standard alle, Alles dazu sämtliche Erweiterungen. In der Lernreihe lässt sich die Stufe frei umstellen; „Zurücksetzen“ stellt die Stufe des Programms wieder her (Programm 1 bis 4: Einsteiger, ab Programm 5: Standard). Gesperrt ist die Auswahl nur bei Aufgaben, die den Werkzeugkasten einschränken.
 - **Beamer-Ansicht** (Symbol in der Kopfleiste) macht Oberfläche und Blöcke größer, auf Bildschirmen ab etwa 1100 Pixel Breite.
 - **Tempo** im Simulator: „Langsam“ und „Schritt für Schritt“ markieren den laufenden Block, bei einem Fehler bleibt der betroffene Block markiert. Unter dem Simulator stehen alle Variablen mit Typ und Wert.
 - Auf kleinen Bildschirmen schaltet „Blöcke | Simulator“ zwischen Programm und Simulator um.
@@ -48,9 +49,9 @@ Die Lernreihe (elf Programme) ist schon eingebaut: **Projekte → Beispiele**.
 ## 7. Calliope verbinden und übertragen
 
 1. Calliope per USB anschließen, in Chrome oder Edge **„Calliope verbinden“**, das Gerät im Browserfenster wählen.
-2. **„Übertragen“**. Beim ersten Mal wird die Firmware mit geschrieben (rund 10 Sekunden), danach geht es in Sekundenbruchteilen.
+2. **„Übertragen“**. Beim ersten Mal wird die Firmware mit geschrieben (geschätzt rund 10 Sekunden), danach geht es deutlich schneller (geschätzt unter einer Sekunde). Beide Zeiten sind Richtwerte und an einem Schulgerät nicht gemessen.
 3. Stürzt das Programm auf dem Calliope ab, erscheint eine Meldung auf Deutsch; die Originalmeldung steht hinter dem i-Zeichen. „Gib aus“ schreibt in das Feld „Ausgabe vom Calliope“.
-4. Findet der Browser das Gerät nicht: anderes Kabel oder anderen Anschluss probieren und andere Fenster schließen, die den Calliope benutzen (zum Beispiel MakeCode). Immer möglich: „.hex laden“ und die Datei auf das Laufwerk „MINI“ kopieren.
+4. Findet der Browser das Gerät nicht: anderes Kabel oder anderen Anschluss probieren und andere Fenster schließen, die den Calliope benutzen (zum Beispiel MakeCode). Auf verwalteten Geräten kann die Schule den USB-Zugriff von Webseiten sperren. Als Ausweg bleibt die .hex-Datei: in Chrome und Edge der Pfeil nach unten in der Kopfleiste, in anderen Browsern die Schaltfläche „.hex laden“; die Datei dann auf das Laufwerk „MINI“ kopieren. Das geht nur, wenn der Rechner USB-Laufwerke zulässt; an manchen Schulrechnern ist das gesperrt.
 5. Bluetooth-Übertragung ist noch nicht am Gerät geprüft und deshalb ausgeblendet (zum Testen `?bluetooth` an die Adresse hängen).
 
 ## 8. Vor der ersten Stunde (15 Minuten)
@@ -60,6 +61,9 @@ Dies wurde am Rechner geprüft, aber **noch nicht an einem echten Calliope, iPad
 - [ ] Seite aufrufen, Hinweis „läuft jetzt auch ohne Internet“ abwarten, WLAN aus, Seite neu laden.
 - [ ] Programm 1 öffnen, im Simulator ausprobieren, per USB übertragen.
 - [ ] Programm 8 übertragen, vorher den Text „41“ in „abc“ ändern: Kommt die deutsche Fehlermeldung, und steht sie lange genug da?
+- [ ] Programm 5 übertragen und schütteln: Erscheint eine Zahl von 1 bis 6?
+- [ ] Programm 6 übertragen und die Hand über die Matrix halten: Gehen die bunten LEDs an und aus, und bei welchem Wert? (Die bunten LEDs und die Lichtmessung mit der Matrix sind noch nicht am Gerät geprüft.)
+- [ ] Programm 10 auf zwei Calliope in derselben Funkgruppe: Kommt die Nachricht an?
 - [ ] Ordner „Projekte“ wählen, etwas ändern, Datei im Ordner prüfen; Chrome neu starten und „freigeben“.
 - [ ] Am iPad: `.hex` laden, auf „MINI“ kopieren; Projektdatei sichern und wieder öffnen.
 - [ ] Eine eigene Aufgabe speichern und auf einem zweiten Gerät öffnen.

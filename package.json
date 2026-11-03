@@ -13,7 +13,10 @@
     "check:hex": "esbuild scripts/hexcheck.mjs --bundle --platform=node --format=cjs --loader:.hex=text --packages=external --outfile=node_modules/.cache/hexcheck.cjs --log-level=warning && node node_modules/.cache/hexcheck.cjs",
     "check:regressions": "esbuild scripts/regressioncheck.mjs --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/regressioncheck.mjs --log-level=warning && node node_modules/.cache/regressioncheck.mjs",
     "docs:lernreihe": "esbuild scripts/lernreihe-doku.mjs --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/lernreihe-doku.mjs --log-level=warning && node node_modules/.cache/lernreihe-doku.mjs --schreiben",
-    "check:bluetooth": "esbuild scripts/bluetoothcheck.mjs --bundle --platform=node --format=esm --loader:.hex=text --packages=external --outfile=node_modules/.cache/bluetoothcheck.mjs --log-level=warning && node node_modules/.cache/bluetoothcheck.mjs"
+    "check:bluetooth": "esbuild scripts/bluetoothcheck.mjs --bundle --platform=node --format=esm --loader:.hex=text --packages=external --outfile=node_modules/.cache/bluetoothcheck.mjs --log-level=warning && node node_modules/.cache/bluetoothcheck.mjs",
+    "check:texte": "esbuild scripts/textcheck.mjs --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/textcheck.mjs --log-level=warning && node node_modules/.cache/textcheck.mjs",
+    "test:e2e": "npm --prefix tests/e2e test",
+    "check": "npm run check:blocks && npm run check:hex && npm run check:regressions && npm run check:texte"
   },
   "dependencies": {
     "@blockly/field-colour": "^5.0.19",

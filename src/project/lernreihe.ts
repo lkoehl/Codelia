@@ -1,9 +1,14 @@
-// Die Lernreihe: zehn kleine Programme, die aufeinander aufbauen — von der ersten
-// Anweisung bis zum Funk. Jedes bringt seine Aufgabenkarte mit (Ziel, Schritte,
+// Die Lernreihe: elf kleine Programme, die aufeinander aufbauen — von der ersten
+// Anweisung bis zur eigenen Funktion. Jedes bringt seine Aufgabenkarte mit (Ziel, Schritte,
 // Zusatzaufgabe). Bei einigen fehlt absichtlich ein Stück, das ergänzt werden soll.
 //
 // Texte für die LED-Matrix enthalten keine Umlaute: Die Matrix kann sie nicht zeigen.
 // Die Begleitblätter für Lehrkräfte entstehen aus diesen Daten (npm run docs:lernreihe).
+//
+// Was in den Karten in „…“ steht, muss genau so auf dem Bildschirm stehen (Blöcke, Bereiche, Schaltflächen,
+// Regler, Namen aus dem Programm). scripts/textcheck.mjs prüft das. Jeder Schritt, jedes Ziel und jede
+// Zusatzaufgabe darf höchstens 600 Zeichen lang sein, sonst verliert ein gesichertes Projekt seine Karte
+// (src/project/aufgabe.ts).
 import type { Beispielprogramm } from "./examples";
 import {
   aendereZahl,
@@ -60,9 +65,9 @@ export const lernreihe: readonly Beispielprogramm[] = [
       schritte: [
         "Klicke auf „Ausprobieren“ und schau auf die LED-Matrix.",
         "Ändere den Text „Hallo!“, sodass dein Name dort steht. Schreibe ohne Umlaute (ä, ö, ü): Die Matrix kann sie nicht anzeigen.",
-        "Tausche die beiden Blöcke unter „Beim Start“. Was ändert sich?",
+        "Tausche die beiden Blöcke unter „Beim Start“. Was ändert sich? Tipp: Stelle „Tempo“ auf „Schritt für Schritt“, klicke auf „Ausprobieren“ und dann auf „Weiter“. So siehst du, was jeder Block macht.",
       ],
-      zusatz: "Zeige hinter deinem Namen noch ein zweites Bild.",
+      zusatz: "Zeige hinter deinem Namen noch ein zweites Bild. Tipp: Zwischen den beiden Bildern muss das Programm warten, sonst siehst du nur das zweite. Den Block „Warte“ findest du im Bereich „Kontrolle“.",
     },
     workspace: arbeitsraum(
       block("codelia_on_start", "hallo-start"),
@@ -77,7 +82,7 @@ export const lernreihe: readonly Beispielprogramm[] = [
     stufe: "einsteiger",
     reihe: {
       nummer: 2,
-      ziel: "Du kennst „dauerhaft“ und „warte“ und weißt, was sie bewirken.",
+      ziel: "Du kennst „Wiederhole endlos“ und „Warte“ und weißt, was sie bewirken.",
       schritte: [
         "Probiere das Programm aus.",
         "Ändere beide Wartezeiten auf 100. Was siehst du?",
@@ -105,11 +110,11 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 3,
       ziel: "Du reagierst mit „wenn“ auf eine Taste.",
       schritte: [
-        "Klicke im Simulator auf Taste A. Was passiert?",
-        "Bei Taste B fehlt noch etwas. Ergänze ein Bild.",
+        "Klicke auf „Ausprobieren“. Klicke dann im Simulator auf Taste A. Was passiert?",
+        "Bei Taste B fehlt noch etwas hinter „dann“. Ergänze ein Bild.",
         "Tausche beide Bilder gegen andere.",
       ],
-      zusatz: "Lass etwas Besonderes passieren, wenn du A und B zusammen drückst.",
+      zusatz: "Lass etwas Besonderes passieren, wenn du A und B zusammen drückst. Du brauchst dafür den Block „und“ im Bereich „Logik“. Mit der Maus geht das im Simulator nicht, weil du nur eine Taste halten kannst. Am Tablet klappt es vielleicht mit zwei Fingern, am Calliope sicher.",
       luecke: true,
     },
     workspace: arbeitsraum(
@@ -131,11 +136,11 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 4,
       ziel: "Du benutzt eine Variable, die sich merkt, wie oft du gedrückt hast.",
       schritte: [
-        "Drücke mehrmals Taste A. Schau auf die Zahl und auf die Variable „Punkte“ unter dem Simulator.",
+        "Klicke auf „Ausprobieren“. Drücke mehrmals Taste A. Warte jedes Mal, bis die Zahl durchgelaufen ist. Schau auf die Zahl und auf die Variable „Punkte“ unter dem Simulator.",
         "Zähle in 5er-Schritten statt in 1er-Schritten.",
         "Bei Taste B fehlt noch etwas: Setze „Punkte“ wieder auf 0.",
       ],
-      zusatz: "Zeige „Gewonnen!“, sobald „Punkte“ 10 erreicht.",
+      zusatz: "Zeige „Gewonnen!“, sobald „Punkte“ 10 erreicht. Den Vergleich dafür findest du im Bereich „Logik“.",
       luecke: true,
     },
     workspace: arbeitsraumMitVariablen(
@@ -166,11 +171,11 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 5,
       ziel: "Du erzeugst Zufallszahlen und merkst sie dir in einer Variablen.",
       schritte: [
-        "Schüttle den Calliope (im Simulator: Knopf „Schütteln“).",
+        "Klicke auf „Ausprobieren“. Zuerst läuft der Text „Schuettle mich“ durch; im Simulator dauert das gut 10 Sekunden. Schüttle dann den Calliope (im Simulator: Knopf „Schütteln“).",
         "Mache einen Würfel mit 10 Seiten.",
-        "Würfle 20-mal und zähle: Wie oft kommt die höchste Zahl?",
+        "Würfle 20-mal und zähle: Wie oft kommt die höchste Zahl? Warte jedes Mal, bis die Zahl durchgelaufen ist.",
       ],
-      zusatz: "Zeige bei einer 6 zusätzlich ein Herz.",
+      zusatz: "Zeige bei einer 6 zusätzlich ein Herz. Du brauchst dafür „wenn“ und einen Vergleich aus dem Bereich „Logik“.",
     },
     workspace: arbeitsraumMitVariablen(
       [{ id: "wuerfel-wurf", name: "Wurf", type: "Zahl" }],
@@ -198,10 +203,10 @@ export const lernreihe: readonly Beispielprogramm[] = [
     stufe: "standard",
     reihe: {
       nummer: 6,
-      ziel: "Du entscheidest mit „wenn … sonst“ anhand eines Sensorwerts.",
+      ziel: "Du entscheidest mit „wenn“ und „sonst“ anhand eines Sensorwerts.",
       schritte: [
-        "Stelle im Simulator den Regler „Licht“ auf dunkel. Was passiert?",
-        "Im Teil „sonst“ fehlt etwas: Schalte die bunten LEDs aus, wenn es hell ist.",
+        "Klicke auf „Ausprobieren“. Stelle im Simulator den Regler „Umgebungslicht (%)“ auf dunkel. Was passiert?",
+        "Im Teil „sonst“ fehlt etwas: Schalte die bunten LEDs aus, wenn es hell ist. Den Block „LEDs aus“ findest du im Bereich „LEDs“.",
         "Ändere die Grenze von 30 auf 60.",
       ],
       zusatz: "Zeige bei Dunkelheit zusätzlich das Bild „Schläft“.",
@@ -234,7 +239,7 @@ export const lernreihe: readonly Beispielprogramm[] = [
         "Zähle von 10 bis 1.",
         "Zähle nur jede zweite Zahl (Schritt 2).",
       ],
-      zusatz: "Spiele nach dem Countdown einen Ton.",
+      zusatz: "Spiele nach dem Countdown einen Ton. Den Bereich „Ton“ schaltest du unter „Erweiterungen“ ein.",
     },
     workspace: arbeitsraumMitVariablen(
       [{ id: "count-sekunde", name: "Sekunde", type: "Zahl" }],
@@ -263,9 +268,9 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 8,
       ziel: "Du unterscheidest Text und Zahl und wandelst zwischen beiden um.",
       schritte: [
-        "Schau auf die drei Variablen unter dem Simulator. Welchen Typ hat jede?",
+        "Klicke auf „Ausprobieren“. Schau dann auf die drei Variablen unter dem Simulator. Welchen Typ hat jede?",
         "Ersetze „Mia“ und das Alter durch deine Angaben.",
-        "Setze „Eingabe“ auf „abc“ und probiere es aus. Was meldet der Simulator, und warum?",
+        "Setze „Eingabe“ auf „abc“ und probiere es aus. Was meldet der Simulator, und warum? Die Meldung kommt erst, wenn beide Sätze über die Matrix gelaufen sind. Das dauert gut 20 Sekunden.",
       ],
       zusatz: "Rechne dein Alter in Monate um.",
     },
@@ -301,9 +306,9 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 9,
       ziel: "Du speicherst mehrere Werte in einer Liste und greifst über die Position darauf zu.",
       schritte: [
-        "Drücke A: Der Calliope antwortet zufällig.",
-        "Füge der Liste eine weitere Antwort hinzu. Muss dafür noch etwas anderes im Programm geändert werden?",
-        "Warum steht im Programm „Länge − 1“? Tipp: Die erste Position in einer Liste ist die 0.",
+        "Klicke auf „Ausprobieren“. Warte, bis der Text „Frag mich“ durchgelaufen ist, und drücke dann A: Der Calliope antwortet zufällig. Warte vor dem nächsten Druck, bis die Antwort durchgelaufen ist.",
+        "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Ziehe aus dem Bereich „Text“ einen Textblock in das neue Feld und schreibe die Antwort hinein. Muss dafür noch etwas anderes im Programm geändert werden?",
+        "Warum steht im Programm „Länge der Liste“ minus 1? Tipp: Die erste Position in einer Liste ist die 0.",
       ],
       zusatz: "Zeige zusätzlich die Nummer der Antwort an.",
     },
@@ -352,9 +357,9 @@ export const lernreihe: readonly Beispielprogramm[] = [
       nummer: 10,
       ziel: "Du verschickst und empfängst Nachrichten per Funk.",
       schritte: [
-        "Beide Calliope brauchen dieselbe Funkgruppe. Im Simulator hilft der Funk-Testpartner.",
-        "Drücke A: Die Nachricht geht an alle in der Gruppe.",
-        "Ändere die Nachricht und wähle eine eigene Gruppe, damit sich nicht alle stören.",
+        "Beide Calliope brauchen dieselbe Funkgruppe. Im Simulator hilft der „Funk-Testpartner“. Er steht unten im Simulator, sobald das Programm Funkblöcke hat. Stelle dort dieselbe „Gruppe“ ein wie im Programm.",
+        "Klicke auf „Ausprobieren“ und drücke A: Die Nachricht geht an alle in der Gruppe.",
+        "Ändere die Nachricht und wähle eine eigene Gruppe, damit sich nicht alle stören. Stelle sie auch beim „Funk-Testpartner“ ein.",
       ],
       zusatz: "Schicke mit Taste B eine zweite Nachricht.",
     },
@@ -381,7 +386,7 @@ export const lernreihe: readonly Beispielprogramm[] = [
       schritte: [
         "Probiere das Programm aus. Der Block „Herzschlag“ steht dreimal unter „Beim Start“, aber nur einmal in der Funktion.",
         "Ändere die Wartezeiten in der Funktion. Alle drei Aufrufe verhalten sich dann anders.",
-        "Ersetze die drei Aufrufe durch eine Schleife.",
+        "Ersetze die drei Aufrufe durch eine Schleife. Tipp: Den Block „wiederhole“ findest du im Bereich „Kontrolle“.",
       ],
       zusatz: "Baue eine zweite Funktion „Aus“, die das Bild löscht und die bunten LEDs ausschaltet.",
     },
