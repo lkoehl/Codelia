@@ -5,6 +5,7 @@
 // vielen kleinen Einträgen mühsam zu treffen.
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
+import { AUFGABE_DATEIENDUNG } from "./aufgabe";
 import { beispielprogramme, type Beispielprogramm } from "./examples";
 import type { ProjektEintrag } from "./storage";
 import { liesOrdnerDatei, listeOrdnerDateien, ORDNERNAME, type OrdnerDatei, type OrdnerZustand } from "./ordner";
@@ -24,6 +25,8 @@ interface Props {
   onAlleSichern: () => void;
   onSammlungImportieren: (datei: File) => void;
   onBeispielOeffnen: (beispiel: Beispielprogramm) => void;
+  /** Aus dem offenen Programm eine Aufgabendatei für die Klasse machen. */
+  onAufgabeErstellen: () => void;
   ordner: OrdnerZustand;
   onOrdnerVerbinden: () => void;
   onOrdnerErlaubnis: () => void;
@@ -56,6 +59,7 @@ export function ProjektDialog(props: Props) {
     onAlleSichern,
     onSammlungImportieren,
     onBeispielOeffnen,
+    onAufgabeErstellen,
     ordner,
     onOrdnerVerbinden,
     onOrdnerErlaubnis,
@@ -297,6 +301,15 @@ export function ProjektDialog(props: Props) {
             </section>
           )}
 
+          {aktuellesProjekt && (
+            <details className="projekt-sicherung">
+              <summary>Für Lehrkräfte</summary>
+              <div className="dialog-aktionen">
+                <button className="btn-secondary" onClick={onAufgabeErstellen}>Als Aufgabe für die Klasse speichern …</button>
+              </div>
+            </details>
+          )}
+
           <details className="projekt-sicherung">
             <summary>Alle Projekte sichern</summary>
             <div className="dialog-aktionen">
@@ -335,7 +348,7 @@ export function ProjektDialog(props: Props) {
         <input
           ref={dateiRef}
           type="file"
-          accept={`${DATEIENDUNG},application/json`}
+          accept={`${DATEIENDUNG},${AUFGABE_DATEIENDUNG},application/json`}
           hidden
           onChange={(e) => {
             const datei = e.target.files?.[0];

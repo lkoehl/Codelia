@@ -10,6 +10,7 @@ import { pruefeArbeitsraum, type PruefOptionen } from "./workspace";
 import { ladeDateiHerunter } from "./download";
 import { merkeSicherung } from "./sicherung";
 import { istStufe } from "../blocks/toolbox";
+import { AUFGABE_TYP, istAufgabeDatei, liesAufgabeDatei, projektAusAufgabe, type AufgabenInfo } from "./aufgabe";
 import { kannMigrieren, migriereAufNeueste } from "./migrationen";
 
 export const DATEIENDUNG = ".codelia.json";
@@ -53,7 +54,24 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[]): void {
  * Wirft mit erklärendem Text, wenn die Datei nicht passt.
  */
 export async function importiereProjekt(datei: File, optionen: PruefOptionen = {}): Promise<Projekt> {
-  return projektAusWert(await liesJson(datei), true, optionen);
+  return (await importiereDatei(datei, optionen)).projekt;
+}
+
+/**
+ * Wie importiereProjekt, sagt aber zusätzlich, ob es eine Aufgabendatei der
+ * Lehrkraft war. Aus ihr entsteht ein neues Projekt; ein gesichertes
+ * Schülerprojekt mit Aufgabe behält dagegen seine Kennung.
+ */
+export async function importiereDatei(
+  datei: File,
+  optionen: PruefOptionen = {},
+): Promise<{ projekt: Projekt; ausAufgabendatei: boolean }> {
+  const wert = await liesJson(datei);
+  // Eine Aufgabendatei der Lehrkraft wird zu einem neuen Projekt mit Aufgabenkarte.
+  if (istAufgabeDatei(wert)) {
+    return { projekt: projektAusAufgabe(liesAufgabeDatei(wert, optionen)), ausAufgabendatei: true };
+  }
+  return { projekt: projektAusWert(wert, true, optionen), ausAufgabendatei: false };
 }
 
 /**
@@ -112,6 +130,18 @@ function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptione
     workspace,
     ...projektBereiche(workspace, p),
     ...(istStufe(p.stufe) ? { stufe: p.stufe } : {}),
+    ...aufgabeAusProjekt(p.aufgabe, optionen),
     geaendertAm: new Date().toISOString(),
   };
+}
+
+/** Die Aufgabe eines gesicherten Projekts bleibt erhalten; ist sie beschädigt, öffnet das Projekt ohne sie. */
+function aufgabeAusProjekt(wert: unknown, optionen: PruefOptionen): { aufgabe?: AufgabenInfo } {
+  if (!wert || typeof wert !== "object") return {};
+  try {
+    const roh = wert as Partial<AufgabenInfo>;
+    return { aufgabe: liesAufgabeDatei({ ...roh, typ: AUFGABE_TYP, formatVersion: 1, workspace: roh.start }, optionen) };
+  } catch {
+    return {};
+  }
 }

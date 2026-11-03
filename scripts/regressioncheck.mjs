@@ -5,8 +5,9 @@ import * as fieldColourNS from '@blockly/field-colour';
 import { blockDefinitions } from '../src/blocks/definitions.ts';
 import { defaultProgram } from '../src/project/defaultProgram.ts';
 import { beispielprogramme } from '../src/project/examples.ts';
-import { importiereProjekt, importiereProjektsammlung } from '../src/project/file.ts';
-import { FORMAT_VERSION, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
+import { importiereProjekt, importiereDatei, importiereProjektsammlung } from '../src/project/file.ts';
+import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, schraenktEin } from '../src/project/aufgabe.ts';
+import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
@@ -557,6 +558,53 @@ await pruefung('Gib aus: Board schreibt mit print(), Simulator ins Protokoll', a
   await new AsyncFunction('m', generateSimJs(ws))(m);
   assert.deepEqual(m.protokoll, ['3.5']);
   m.ausFunknetzEntfernen(); ws.dispose();
+});
+const aufgabeJson = (zusatz = {}) => ({ typ: 'codelia-aufgabe', formatVersion: 1, id: 'aufg-1', titel: 'Zähler bauen', ziel: 'Du kannst eine Variable ändern.',
+  schritte: ['Probiere es aus.', 'Zähle in 5er-Schritten.'], zusatz: 'Zeige bei 10 ein Herz.', workspace: defaultProgram, ...zusatz });
+await pruefung('Aufgabendatei: lesen, prüfen und als Projekt mit Aufgabenkarte öffnen', async () => {
+  const info = liesAufgabeDatei(aufgabeJson({ stufe: 'einsteiger', kategorien: ['Anzeige', 'Gibtsnicht'], bloecke: ['controls_if', 'kein-typ!'] }));
+  assert.equal(info.titel, 'Zähler bauen'); assert.equal(info.schritte.length, 2); assert.equal(info.stufe, 'einsteiger');
+  assert.deepEqual(info.kategorien, ['Anzeige']); assert.deepEqual(info.bloecke, ['controls_if']);
+  assert.ok(schraenktEin(info) && !schraenktEin(liesAufgabeDatei(aufgabeJson())));
+  const projekt = projektAusAufgabe(info);
+  assert.equal(projekt.aufgabe.id, 'aufg-1'); assert.equal(projekt.name, 'Zähler bauen'); assert.notEqual(projekt.id, 'aufg-1');
+  // Aus einer Aufgabendatei entsteht ein neues Projekt; ein gesichertes Schülerprojekt behält Kennung und Aufgabe.
+  const ausDatei = await importiereDatei(datei(aufgabeJson()));
+  assert.ok(ausDatei.ausAufgabendatei && ausDatei.projekt.aufgabe);
+  const gesichert = await importiereDatei(datei({ ...projekt, id: 'schueler-1' }));
+  assert.ok(!gesichert.ausAufgabendatei); assert.equal(gesichert.projekt.id, 'schueler-1');
+  assert.equal(gesichert.projekt.aufgabe.titel, 'Zähler bauen'); assert.deepEqual(gesichert.projekt.aufgabe.kategorien, ['Anzeige']);
+  // Kaputte Angaben werden verständlich abgelehnt.
+  for (const kaputt of [{ titel: '' }, { schritte: 'nein' }, { stufe: 'profi' }, { formatVersion: 2 }, { schritte: Array(21).fill('x') }]) {
+    assert.throws(() => liesAufgabeDatei(aufgabeJson(kaputt)), Error);
+  }
+  assert.throws(() => liesAufgabeDatei({ typ: 'etwas-anderes' }), /keine Codelia-Aufgabe/);
+  assert.throws(() => liesAufgabeDatei(aufgabeJson({ workspace: { blocks: { blocks: [{ type: 'gibt_es_nicht' }] } } })), UnbekannteBloeckeFehler);
+});
+await pruefung('Aufgabendatei: Speichern und wieder Lesen ergibt dieselbe Aufgabe', () => {
+  neuerSpeicher();
+  const text = aufgabeAlsText({ titel: ' Würfel ', schritte: ['Eins', ' ', 'Zwei'], zusatz: ' Mehr ', kategorien: ['Anzeige', 'Variablen'] }, defaultProgram, { erweiterungen: [], zusatzbereiche: ['funk'] }, 'fest-1');
+  const info = liesAufgabeDatei(JSON.parse(text));
+  assert.equal(info.id, 'fest-1'); assert.equal(info.titel, 'Würfel'); assert.deepEqual(info.schritte, ['Eins', 'Zwei']); assert.equal(info.zusatz, 'Mehr');
+  assert.deepEqual(info.zusatzbereiche, ['funk']);
+  const projekt = projektAusAufgabe(info);
+  speichereProjekt(projekt);
+  assert.equal(findeAufgabenProjekt('fest-1'), projekt.id);
+  assert.equal(findeAufgabenProjekt('andere'), null);
+  assert.equal(ladeProjekt(projekt.id).aufgabe.titel, 'Würfel');
+});
+await pruefung('Aufgabe schränkt den Werkzeugkasten ein: Bereiche, Einzelblöcke, Variablen', () => {
+  const namen = k => k.contents.map(c => c.name ?? c.custom);
+  const nurAnzeige = baueWerkzeugkasten([], [], 'standard', { kategorien: ['Anzeige', 'Variablen'] });
+  assert.deepEqual(namen(nurAnzeige), ['Anzeige', 'Variablen']);
+  const einzeln = baueWerkzeugkasten([], [], 'standard', { kategorien: [], bloecke: ['controls_if', 'codelia_wait'] });
+  assert.deepEqual(namen(einzeln), ['Kontrolle']);
+  assert.deepEqual(einzeln.contents[0].contents.map(b => b.type).sort(), ['codelia_wait', 'controls_if']);
+  // Mit Einschränkung gilt die Stufe „Einsteiger“ nicht zusätzlich; Hardware-Reiter hängen an „Erweiterungen“.
+  const mitHardware = baueWerkzeugkasten(['co2'], [], 'einsteiger', { kategorien: ['Erweiterungen'] });
+  assert.ok(namen(mitHardware).includes('CO₂-Sensor') && namen(mitHardware).includes('Erweiterungen'));
+  assert.ok(!namen(baueWerkzeugkasten(['co2'], [], 'standard', { kategorien: ['Anzeige'] })).includes('CO₂-Sensor'));
+  assert.ok(namen(baueWerkzeugkasten([], [])).length > 5, 'ohne Einschränkung bleibt alles');
 });
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({

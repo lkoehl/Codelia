@@ -20,6 +20,7 @@ import { projektBereiche, type ProjektBereiche } from "./areas";
 import { lokalerSpeicher, type ProjektSpeicher } from "./speicher";
 import { migriereAufNeueste, NEUESTE_VERSION } from "./migrationen";
 import type { Stufe } from "../blocks/toolbox";
+import type { AufgabenInfo } from "./aufgabe";
 
 /** Die Ablage, auf der alle Funktionen hier arbeiten; für Tests austauschbar. */
 let speicher: ProjektSpeicher = lokalerSpeicher;
@@ -45,6 +46,8 @@ export interface Projekt extends Partial<ProjektBereiche> {
   rev?: number;
   /** Wie viel der Werkzeugkasten zeigt (Einsteiger, Standard, Alles). */
   stufe?: Stufe;
+  /** Das Projekt gehört zu einer Aufgabe (Lernreihe oder Datei der Lehrkraft). */
+  aufgabe?: AufgabenInfo;
 }
 
 /** Das Projekt wurde in einem anderen Fenster geändert oder gelöscht. */
@@ -243,6 +246,14 @@ export function oeffneStartprojekt(): Projekt | null {
   }
   const erster = listeProjekte()[0];
   return erster ? ladeProjekt(erster.id) : null;
+}
+
+/** Gibt es schon ein Projekt zu dieser Aufgabe? Dann wird es wieder geöffnet statt doppelt angelegt. */
+export function findeAufgabenProjekt(aufgabeId: string): string | null {
+  for (const eintrag of listeProjekte()) {
+    if (ladeProjekt(eintrag.id)?.aufgabe?.id === aufgabeId) return eintrag.id;
+  }
+  return null;
 }
 
 /** Findet einen freien Namen wie „Mein Programm (2)". */

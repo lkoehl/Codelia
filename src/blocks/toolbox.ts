@@ -28,6 +28,17 @@ export const STUFEN: Record<Stufe, { name: string; beschreibung: string }> = {
   alles: { name: "Alles", beschreibung: "Alle Blöcke und alle Erweiterungen sofort." },
 };
 
+/**
+ * Eine Aufgabe kann den Werkzeugkasten auf bestimmte Bereiche und einzelne Blöcke
+ * beschränken. Fehlt die Angabe ganz, gilt die Stufe.
+ */
+export interface Einschraenkung {
+  /** Namen ganzer Bereiche (Kategorien), die erlaubt sind. */
+  kategorien?: readonly string[];
+  /** Zusätzlich einzeln erlaubte Blocktypen. */
+  bloecke?: readonly string[];
+}
+
 export function istStufe(wert: unknown): wert is Stufe {
   return typeof wert === "string" && Object.hasOwn(STUFEN, wert);
 }
@@ -228,12 +239,27 @@ const KATEGORIE_SYMBOL: Record<string, string> = {
   Bodenfeuchtigkeit: "zubehoer", "Ultraschall-Sensor": "zubehoer", "CO₂-Sensor": "zubehoer", ServoBoard: "zubehoer",
 };
 
+/**
+ * Die Namen aller Bereiche, die eine Aufgabe freigeben kann — in der Reihenfolge des
+ * Werkzeugkastens, mit den optionalen Bereichen dahinter.
+ */
+export function bereichsnamen(): string[] {
+  const statisch = (basisWerkzeugkasten.contents as { name?: string }[]).map((e) => e.name).filter((n): n is string => !!n);
+  const zusatz = Object.values(ZUSATZBEREICHE).map((z) => z.name);
+  return [...new Set([...statisch.filter((n) => n !== "Erweiterungen"), ...zusatz, "Erweiterungen"])];
+}
+
 /** Baut den Werkzeugkasten passend zu den aktivierten Zusatzbereichen. */
 export function baueWerkzeugkasten(
   erweiterungen: Iterable<ErweiterungId> = [],
   zusatzbereiche: Iterable<ZusatzbereichId> = [],
   stufe: Stufe = "standard",
+  einschraenkung?: Einschraenkung,
 ): Blockly.utils.toolbox.ToolboxDefinition {
+  const eingeschraenkt = !!einschraenkung && (einschraenkung.kategorien !== undefined || einschraenkung.bloecke !== undefined);
+  // Eine eingeschränkte Aufgabe legt den Werkzeugkasten selbst fest; die Stufe
+  // „Einsteiger“ würde dazu nur zusätzlich Bereiche ausblenden.
+  if (eingeschraenkt && stufe === "einsteiger") stufe = "standard";
   const kopie = structuredClone(basisWerkzeugkasten) as { contents: object[] };
   const installiert = new Set<ErweiterungId>(stufe === "alles" ? (Object.keys(ERWEITERUNGEN) as ErweiterungId[]) : stufe === "einsteiger" ? [] : erweiterungen);
   const aktiviert = new Set<ZusatzbereichId>(stufe === "alles" ? (Object.keys(ZUSATZBEREICHE) as ZusatzbereichId[]) : stufe === "einsteiger" ? [] : zusatzbereiche);
@@ -351,6 +377,24 @@ export function baueWerkzeugkasten(
         ? { ...eintrag, contents: eintrag.contents.filter((b) => b.type && EINSTEIGER_BLOECKE.has(b.type)) }
         : eintrag)
       .filter((eintrag) => !eintrag.contents || eintrag.contents.length > 0);
+  }
+
+  if (einschraenkung && eingeschraenkt) {
+    const erlaubteKategorien = new Set(einschraenkung.kategorien ?? []);
+    const erlaubteBloecke = new Set(einschraenkung.bloecke ?? []);
+    const hardware = new Set(Object.values(ERWEITERUNGEN).map((e) => e.name));
+    // „Erweiterungen“ schaltet auch die Hardware-Reiter frei, die das Projekt schon hat.
+    const freigegeben = (name?: string) => !!name && (
+      erlaubteKategorien.has(name) || (hardware.has(name) && erlaubteKategorien.has("Erweiterungen"))
+    );
+    type Eintrag = { name?: string; contents?: { type?: string }[] };
+    kopie.contents = (kopie.contents as Eintrag[]).flatMap((eintrag): Eintrag[] => {
+      if (freigegeben(eintrag.name)) return [eintrag];
+      // Dynamische Bereiche (Variablen, Listen …) haben keine Blockliste und brauchen ihren Namen.
+      if (!eintrag.contents) return [];
+      const einzeln = eintrag.contents.filter((b) => b.type && erlaubteBloecke.has(b.type));
+      return einzeln.length ? [{ ...eintrag, contents: einzeln }] : [];
+    });
   }
 
   // Jede Kategorie bekommt ihr Symbol (siehe „Kategorie-Symbole“ in styles.css).

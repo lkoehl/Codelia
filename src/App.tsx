@@ -38,6 +38,7 @@ import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
   FORMAT_VERSION,
+  findeAufgabenProjekt,
   freierName,
   listeProjekte,
   ladeProjekt,
@@ -53,7 +54,7 @@ import {
 import {
   exportiereProjekt,
   exportiereProjektsammlung,
-  importiereProjekt,
+  importiereDatei,
   importiereProjektsammlung,
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
@@ -68,6 +69,16 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
+import { AufgabenKarte } from "./project/AufgabenKarte";
+import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
+import {
+  liesAufgabeDatei,
+  projektAusAufgabe,
+  schraenktEin,
+  speichereAufgabeAlsDatei,
+  type AufgabenEntwurf,
+  type AufgabenInfo,
+} from "./project/aufgabe";
 import { SerialMonitor } from "./device/SerialMonitor";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
@@ -237,6 +248,13 @@ export default function App() {
   const [stufe, setStufe] = useState<Stufe>("standard");
   const stufeRef = useRef<Stufe>("standard");
   stufeRef.current = stufe;
+  // Gehört das Projekt zu einer Aufgabe (Lernreihe oder Datei der Lehrkraft)?
+  const [aufgabe, setAufgabe] = useState<AufgabenInfo | null>(null);
+  const aufgabeRef = useRef<AufgabenInfo | null>(null);
+  aufgabeRef.current = aufgabe;
+  const [aufgabeOffen, setAufgabeOffen] = useState(false);
+  const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
+  const [aufgabeDialogOffen, setAufgabeDialogOffen] = useState(false);
   const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
   const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
   const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
@@ -304,6 +322,7 @@ export default function App() {
         geaendertAm: new Date().toISOString(),
         rev: revRef.current,
         stufe: stufeRef.current,
+        ...(aufgabeRef.current ? { aufgabe: aufgabeRef.current } : {}),
         ...bereicheRef.current,
       };
       revRef.current = speichereProjekt(projekt, optionen);
@@ -435,6 +454,8 @@ export default function App() {
         revRef.current = start.rev;
         stufeRef.current = istStufe(start.stufe) ? start.stufe : "standard";
         setStufe(stufeRef.current);
+        aufgabeRef.current = start.aufgabe ?? null;
+        setAufgabe(aufgabeRef.current);
         geladen = true;
       } catch {
         setToast({ kind: "error", text: "Das letzte Projekt lässt sich nicht öffnen. Sein gespeichertes Original bleibt erhalten." });
@@ -455,6 +476,7 @@ export default function App() {
     refresh();
     speichereWennNeu();
     void belegeOderKopiere(true);
+    void oeffneAufgabeAusAdresse();
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -685,7 +707,10 @@ export default function App() {
     if (workspace) {
       const toolbox = workspace.getToolbox();
       const auswahlOffen = toolbox?.getSelectedItem()?.getId() === "codelia-extensions";
-      workspace.updateToolbox(baueWerkzeugkasten(erweiterungen, zusatzbereiche, stufe));
+      workspace.updateToolbox(baueWerkzeugkasten(
+        erweiterungen, zusatzbereiche, stufe,
+        aufgabe && schraenktEin(aufgabe) ? { kategorien: aufgabe.kategorien, bloecke: aufgabe.bloecke } : undefined,
+      ));
       if (auswahlOffen && toolbox instanceof Blockly.Toolbox) {
         toolbox.setSelectedItem(toolbox.getToolboxItemById("codelia-extensions"));
       }
@@ -694,7 +719,7 @@ export default function App() {
     }
     // Kein Autosave hier: Dieser Effekt läuft auch beim bloßen Öffnen eines
     // Projekts. Geändert wird die Auswahl nur in den Handlern unten.
-  }, [erweiterungen, zusatzbereiche, stufe]);
+  }, [erweiterungen, zusatzbereiche, stufe, aufgabe]);
 
   // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
   // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
@@ -786,7 +811,7 @@ export default function App() {
    * Autosave stillgelegt — sonst schriebe der Änderungs-Zuhörer den geleerten
    * Arbeitsraum in das Projekt, das gerade verlassen wird.
    */
-  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche> & Pick<Partial<Projekt>, "rev" | "stufe">): boolean {
+  function wechsleZu(projekt: Pick<Projekt, "id" | "name" | "workspace"> & Partial<ProjektBereiche> & Pick<Partial<Projekt>, "rev" | "stufe" | "aufgabe">): boolean {
     const ws = workspaceRef.current;
     if (!ws) return false;
     try {
@@ -815,6 +840,10 @@ export default function App() {
       revRef.current = projekt.rev;
       stufeRef.current = istStufe(projekt.stufe) ? projekt.stufe : "standard";
       setStufe(stufeRef.current);
+      // Eine frisch geöffnete Aufgabe zeigt ihren Text; ein schon bekanntes Projekt klappt zu.
+      setAufgabeOffen(!!projekt.aufgabe && !ladeProjekt(projekt.id));
+      aufgabeRef.current = projekt.aufgabe ?? null;
+      setAufgabe(aufgabeRef.current);
       dirtyRef.current = false;
       setKonflikt(null);
       merkeAktuelleId(projekt.id);
@@ -900,6 +929,7 @@ export default function App() {
     if (wechsleZu({
       id: neueId(), name: freierName(`${name} Kopie`),
       workspace: Blockly.serialization.workspaces.save(ws), ...bereicheRef.current, stufe: stufeRef.current,
+      aufgabe: aufgabeRef.current ?? undefined,
     })) setDialogOffen(false);
   }
 
@@ -952,6 +982,7 @@ export default function App() {
       ...aktuellRef.current, formatVersion: FORMAT_VERSION,
       workspace: Blockly.serialization.workspaces.save(ws),
       geaendertAm: new Date().toISOString(), ...bereicheRef.current, stufe: stufeRef.current,
+      ...(aufgabeRef.current ? { aufgabe: aufgabeRef.current } : {}),
     };
   }
 
@@ -990,9 +1021,94 @@ export default function App() {
     setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
   }
 
+  /** Öffnet ein Projekt aus einer Aufgabe; gibt es schon eines zu dieser Aufgabe, wird das wieder geöffnet. */
+  function oeffneAufgabe(projekt: Projekt) {
+    const vorhanden = projekt.aufgabe ? findeAufgabenProjekt(projekt.aufgabe.id) : null;
+    const bisheriges = vorhanden ? ladeProjekt(vorhanden) : null;
+    if (bisheriges && wechsleZu(bisheriges)) {
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+      return;
+    }
+    projekt.name = freierName(projekt.name);
+    if (wechsleZu(projekt)) {
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: `Aufgabe „${projekt.name}“ ist bereit.` });
+    }
+  }
+
+  /** Öffnet die Aufgabe aus ?aufgabe=… in der Adresse (nur Dateien von derselben Seite). */
+  async function oeffneAufgabeAusAdresse() {
+    const parameter = new URLSearchParams(window.location.search).get("aufgabe");
+    if (!parameter) return;
+    // Adresse aufräumen, damit ein Neuladen die Aufgabe nicht noch einmal anstößt.
+    const bereinigt = new URL(window.location.href);
+    bereinigt.searchParams.delete("aufgabe");
+    window.history.replaceState(null, "", bereinigt);
+    try {
+      const url = new URL(parameter, window.location.href);
+      if (url.origin !== window.location.origin) throw new Error("Aufgaben lassen sich nur von dieser Seite laden.");
+      const antwort = await fetch(url, { cache: "no-cache" }).catch(() => {
+        throw new Error("Die Aufgabe lässt sich nicht laden. Bist du online?");
+      });
+      if (!antwort.ok) throw new Error("Die Aufgabe wurde nicht gefunden.");
+      const text = await antwort.text();
+      if (text.length > 5 * 1024 * 1024) throw new Error("Die Aufgabe ist zu groß.");
+      let wert: unknown;
+      try { wert = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Aufgabe."); }
+      oeffneAufgabe(projektAusAufgabe(liesAufgabeDatei(wert)));
+    } catch (fehler) {
+      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Aufgabe lässt sich nicht öffnen." });
+    }
+  }
+
+  /** Stellt das Startprogramm der Aufgabe wieder her. */
+  function handleAufgabeZuruecksetzen() {
+    setZuruecksetzenFrage(false);
+    const a = aufgabeRef.current;
+    if (!a) return;
+    const bisherigeStufe = stufeRef.current;
+    if (wechsleZu({
+      id: aktuellRef.current.id,
+      name: aktuellRef.current.name,
+      workspace: a.start,
+      erweiterungen: a.erweiterungen,
+      zusatzbereiche: a.zusatzbereiche,
+      stufe: a.stufe ?? bisherigeStufe,
+      aufgabe: a,
+      rev: undefined,
+    })) {
+      // Der Stand wird bewusst überschrieben: Das Zurücksetzen hat die Schülerin bestätigt.
+      dirtyRef.current = true;
+      speichereAktuell({ ueberschreiben: true });
+      setAufgabeOffen(true);
+    }
+  }
+
+  function handleAufgabeSpeichern(entwurf: AufgabenEntwurf) {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    // Freigegebene optionale Bereiche (Funk, Ton …) müssen für die Klasse auch eingeschaltet sein.
+    const zusatz = new Set(bereicheRef.current.zusatzbereiche);
+    for (const [id, bereich] of Object.entries(ZUSATZBEREICHE)) {
+      if (entwurf.kategorien?.includes(bereich.name)) zusatz.add(id as ZusatzbereichId);
+    }
+    speichereAufgabeAlsDatei(
+      { ...entwurf, stufe: stufeRef.current },
+      Blockly.serialization.workspaces.save(ws),
+      { erweiterungen: bereicheRef.current.erweiterungen, zusatzbereiche: [...zusatz] },
+    );
+    setAufgabeDialogOffen(false);
+    setToast({ kind: "ok", text: "Die Aufgabendatei wurde gespeichert. Gib sie an die Klasse weiter." });
+  }
+
   async function handleImportieren(datei: File) {
     try {
-      const projekt = await importiereProjekt(datei);
+      const { projekt, ausAufgabendatei } = await importiereDatei(datei);
+      if (ausAufgabendatei) {
+        oeffneAufgabe(projekt);
+        return;
+      }
       if (ladeProjekt(projekt.id)) {
         // Dieselbe Datei wurde schon einmal geöffnet: nachfragen statt raten.
         setImportFrage(projekt);
@@ -1005,7 +1121,11 @@ export default function App() {
         setUnbekanntFrage({
           anzahl: fehler.anzahl,
           weiter: () => {
-            void importiereProjekt(datei, { unbekannteWeglassen: true }).then((gekuerzt) => {
+            void importiereDatei(datei, { unbekannteWeglassen: true }).then(({ projekt: gekuerzt, ausAufgabendatei }) => {
+              if (ausAufgabendatei) {
+                oeffneAufgabe(gekuerzt);
+                return;
+              }
               gekuerzt.id = neueId();
               gekuerzt.name = freierName(`${gekuerzt.name} (gekürzt)`);
               if (wechsleZu(gekuerzt)) setDialogOffen(false);
@@ -1343,8 +1463,9 @@ export default function App() {
             <select
               className="stufe-wahl"
               value={stufe}
+              disabled={schraenktEin(aufgabe)}
               aria-label="Stufe: wie viele Blöcke der Werkzeugkasten zeigt"
-              title="Stufe: wie viele Blöcke der Werkzeugkasten zeigt"
+              title={schraenktEin(aufgabe) ? "Die Aufgabe legt die Blöcke fest" : "Stufe: wie viele Blöcke der Werkzeugkasten zeigt"}
               onChange={(e) => {
                 const neu = e.target.value;
                 if (!istStufe(neu)) return;
@@ -1483,6 +1604,15 @@ export default function App() {
         </div>
       </header>
 
+      {aufgabe && (
+        <AufgabenKarte
+          aufgabe={aufgabe}
+          offen={aufgabeOffen}
+          onUmschalten={() => setAufgabeOffen((offen) => !offen)}
+          onZuruecksetzen={() => setZuruecksetzenFrage(true)}
+        />
+      )}
+
       {aktualisierung.neueVersion && (
         <div className="update-banner" role="status">
           <span>Eine neue Version von Codelia ist bereit.</span>
@@ -1615,6 +1745,7 @@ export default function App() {
           onAlleSichern={handleAlleSichern}
           onSammlungImportieren={handleSammlungImportieren}
           onBeispielOeffnen={handleBeispielOeffnen}
+          onAufgabeErstellen={() => { setDialogOffen(false); setAufgabeDialogOffen(true); }}
           ordner={ordner.zustand}
           onOrdnerVerbinden={handleOrdnerVerbinden}
           onOrdnerErlaubnis={handleOrdnerErlaubnis}
@@ -1628,6 +1759,27 @@ export default function App() {
           onSchliessen={() => setInfoDialogOffen(false)}
           installieren={installation.kannInstallieren ? () => void installation.installieren() : undefined}
           zeigeAppleHinweis={installation.zeigeAppleHinweis}
+        />
+      )}
+
+      {zuruecksetzenFrage && aufgabe && (
+        <div className="dialog-hintergrund" role="presentation">
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="zuruecksetzen-titel">
+            <h2 id="zuruecksetzen-titel">Auf den Anfang zurücksetzen?</h2>
+            <p>Deine Änderungen an „{aufgabe.titel}“ gehen verloren.</p>
+            <div className="dialog-aktionen">
+              <button className="btn-primary" autoFocus onClick={handleAufgabeZuruecksetzen}>Zurücksetzen</button>
+              <button className="btn-secondary" onClick={() => setZuruecksetzenFrage(false)}>Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {aufgabeDialogOffen && (
+        <AufgabeErstellenDialog
+          titelVorschlag={aufgabe?.titel ?? name}
+          onSpeichern={handleAufgabeSpeichern}
+          onSchliessen={() => setAufgabeDialogOffen(false)}
         />
       )}
 
