@@ -1173,6 +1173,15 @@ export default function App() {
     if (fehler && block) block.select();
   }
 
+  // Stabile Identität: Sonst zeichnet sich der ganze Simulator (memo) bei jedem Zeichnen der App neu,
+  // auch bei Ausgaben vom Calliope oder Meldungen.
+  const beiSimulatorBlockRef = useRef(beiSimulatorBlock);
+  beiSimulatorBlockRef.current = beiSimulatorBlock;
+  const beiSimulatorBlockStabil = useCallback(
+    (id: string | null, fehler?: boolean) => beiSimulatorBlockRef.current(id, fehler),
+    [],
+  );
+
   function handleAufgabeSpeichern(entwurf: AufgabenEntwurf) {
     const ws = workspaceRef.current;
     if (!ws) return;
@@ -1815,7 +1824,7 @@ export default function App() {
         )}
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
-          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlock} />}
+          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlockStabil} />}
 
           {mini.unterstuetzt && (mini.status === "verbunden" || mini.status === "uebertraegt") && (
             <SerialMonitor

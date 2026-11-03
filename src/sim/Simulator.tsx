@@ -225,7 +225,16 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
       <div className="sim-tempo">
         <label>
           Tempo{" "}
-          <select value={tempo} onChange={(e) => setTempo(e.target.value as Tempo)} aria-label="Tempo des Simulators">
+          <select
+            value={tempo}
+            onChange={(e) => {
+              const neu = e.target.value as Tempo;
+              setTempo(neu);
+              // Im normalen Tempo gibt es keine Markierung mehr; die letzte soll nicht stehen bleiben.
+              if (neu === "normal") onBlockRef.current?.(null);
+            }}
+            aria-label="Tempo des Simulators"
+          >
             <option value="normal">Normal</option>
             <option value="langsam">Langsam</option>
             <option value="schritt">Schritt für Schritt</option>

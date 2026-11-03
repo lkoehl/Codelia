@@ -129,6 +129,18 @@ test("Schritt für Schritt: „Weiter“ behält den Tastaturfokus", async ({ pa
   await expect(page.locator(".sim-status")).toContainText("Weiter");
 });
 
+test("Beim Wechsel auf „Normal“ verschwindet die Markierung des Blocks sofort", async ({ page }) => {
+  await startApp(page);
+  await lernreiheOeffnen(page, 1);
+  const markiert = page.locator('.blocklyBlockCanvas [filter^="url"]');
+  await page.getByLabel("Tempo des Simulators").selectOption("schritt");
+  await ausprobieren(page).click();
+  await expect(markiert).toHaveCount(1);
+  await page.getByLabel("Tempo des Simulators").selectOption("normal");
+  // Der Text läuft noch mehrere Sekunden über die Matrix: Die Markierung darf nicht bis dahin stehen bleiben.
+  await expect(markiert).toHaveCount(0, { timeout: 1500 });
+});
+
 test("Klassenlink in einem zweiten Fenster: Die Aufgabe kommt an, als Kopie, und kein fremdes Projekt", async ({ context }) => {
   const route = (seite: Page) => seite.route("**/aufgaben/klasse.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(AUFGABE()) }));
   const eins = await context.newPage();
