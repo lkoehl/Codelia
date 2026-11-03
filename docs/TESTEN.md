@@ -1,6 +1,6 @@
 # Testen in Codelia
 
-Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind der echte Calliope mini 3, iPad, Chromebook und Screenreader; dafür gibt es den Protokollbogen [HARDWARETEST.md](HARDWARETEST.md), die kurze Checkliste in [EINRICHTUNG-LEHRKRAEFTE.md](EINRICHTUNG-LEHRKRAEFTE.md) (Abschnitt 8) und den Gerätecheck unten.
+Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind der echte Calliope mini 3, iPad, Chromebook und Screenreader; dafür gibt es den Protokollbogen [HARDWARETEST.md](HARDWARETEST.md), die kurze Checkliste in [EINRICHTUNG-LEHRKRAEFTE.md](EINRICHTUNG-LEHRKRAEFTE.md) (Abschnitt 8) und den Gerätecheck unten. Laut [PLAN.md](PLAN.md) wurde am 11.09.2026 (Stand `fbc3e5d`) einmal von Hand am Gerät beobachtet, dass `main.py` über die REPL ankommt; ein Protokoll dieses Tests gibt es nicht. Seitdem wurden ein Skript je Datei, die Treiberdateien über die REPL, das Aufräumen alter Treiber und das Zerlegen der Antwort geändert. Der heutige Stand ist am Gerät nicht geprüft; maßgeblich ist [HARDWARETEST.md](HARDWARETEST.md).
 
 ## Auf einen Blick
 
@@ -42,7 +42,7 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 
 Im Fenster „Über Codelia“ → „Gerät prüfen“: HTTPS, USB, Offline-Betrieb, Speichern, dauerhafter Speicher, Ordner „Projekte“, mehrere Fenster, freier Platz. Was nicht in Ordnung ist, erklärt das i-Zeichen. Gedacht für die 15 Minuten vor der ersten Stunde, einmal je Gerätetyp der Schule. Die Bewertung steht in `src/pwa/geraetepruefung.ts` und ist ohne Browser testbar.
 
-Mit angeschlossenem Calliope kommt „Calliope prüfen“ dazu (`pruefeBoard` in `calliope.ts`, Fragen in `boardProbe.ts`, Bewertung in `src/pwa/boardpruefung.ts`): Es fragt lesend nach Firmware, Dateien, freiem Speicher und der Größe von `main.py` und vergleicht sie mit dem, was die letzte Übertragung geschrieben hat. Das Programm auf dem Calliope startet danach neu. „Bericht kopieren“ (`src/pwa/bericht.ts`) legt Gerätecheck, Antworten und das Übertragungsprotokoll (`src/device/protokoll.ts`: die letzten 200 Zeilen mit Uhrzeit und Dauer, nie Programmtext) als Text in die Zwischenablage; ist das nicht erlaubt, steht er zum Markieren da. So lassen sich Ergebnisse vom Gerät auswerten, ohne das Gerät zu haben: [HARDWARETEST.md](HARDWARETEST.md).
+Mit angeschlossenem Calliope kommt „Calliope prüfen“ dazu (`pruefeBoard` in `calliope.ts`, Fragen in `boardProbe.ts`, Bewertung in `src/pwa/boardpruefung.ts`): Es fragt lesend nach Firmware, Dateien, freiem Speicher und der Länge von `main.py` und vergleicht sie mit dem, was die letzte Übertragung geschrieben hat (nur die Länge, nicht den Inhalt; die Treiberdateien nicht). Namen fremder Dateien auf dem Calliope erscheinen als „…“. Das Programm auf dem Calliope startet danach neu. „Bericht kopieren“ (`src/pwa/bericht.ts`) legt Gerätecheck, Antworten und das Übertragungsprotokoll (`src/device/protokoll.ts`: die letzten 200 Zeilen mit Uhrzeit und Dauer, nie Programmtext, Steuerzeichen als `\x04` geschrieben) als Text in die Zwischenablage; ist das nicht erlaubt, steht er zum Markieren da. So lassen sich Ergebnisse vom Gerät auswerten, ohne das Gerät zu haben: [HARDWARETEST.md](HARDWARETEST.md).
 
 ## Einen Fehler festhalten
 

@@ -36,9 +36,9 @@ Blöcke → Python → fertige `.hex` → aufs Board.
 |---|---|---|
 | Hardware- und Pin-Referenz | `docs/hardware-mini3.md` | aus CODAL-Quellcode verifiziert |
 | MicroPython-Firmware mini 3 | `firmware/calliope-v3.hex` | eingecheckt, Herkunft dokumentiert |
-| Python → fertige .hex | `spike/build-hex.mjs` | **am Gerät bestätigt** (11.09.2026) |
-| Blockly-Editor, Blockkatalog v1 | `src/` | **am Gerät bestätigt** (11.09.2026) |
-| WebUSB-Übertragung und Konsole | `src/device/` | gebaut, **am Gerät noch ungetestet** |
+| Python → fertige .hex | `spike/build-hex.mjs` | laut M1 am 11.09.2026 von Hand am Gerät beobachtet (kein Protokoll im Repo) |
+| Blockly-Editor, Blockkatalog v1 | `src/` | Editor und .hex-Download laut M2 am 11.09.2026 von Hand am Gerät beobachtet; die Blöcke des Katalogs am Gerät **nicht** ausprobiert (M3) |
+| WebUSB-Übertragung und Konsole | `src/device/` | gebaut; laut M4 am 11.09.2026 einmal von Hand beobachtet, dass `main.py` über die REPL ankommt, seitdem mehrfach geändert: der heutige Stand ist **am Gerät nicht geprüft** (maßgeblich: `docs/HARDWARETEST.md`) |
 | Simulator | `src/sim/` | gebaut, im Browser geprüft |
 
 Der Durchstich ist damit **auf Software-Seite bewiesen**: `@microbit/microbit-fs@0.9.2`
@@ -49,8 +49,9 @@ schreibt `main.py` hinein und erzeugt eine gültige Intel-Hex von 1,19 MB. Der T
 cd spike && npm install && node build-hex.mjs
 ```
 
-**Noch nicht bewiesen:** dass die erzeugte Hex auf einem echten mini 3 startet.
-Das ist der erste Schritt unten und braucht Hardware.
+**Zu diesem Zeitpunkt noch nicht bewiesen:** dass die erzeugte Hex auf einem echten mini 3 startet.
+Das war der erste Schritt unten (M1) und braucht Hardware; laut M1 wurde er am 11.09.2026
+von Hand erledigt, ein Protokoll davon gibt es im Repo nicht.
 
 ## Warum MicroPython und nicht der MakeCode-Weg
 
@@ -145,7 +146,7 @@ Beides mit sauberem Rückfall auf den Download-Weg, wenn der Browser es nicht ka
 **Fertig, wenn:** Auf einem iPad in Safari die Seite voll benutzbar ist und der
 Download-Weg angeboten wird, ohne dass irgendwo ein toter WebUSB-Knopf steht.
 
-🔸 **Gebaut am 11.09.2026, am Gerät noch nicht geprüft.** Umgesetzt sind: Verbinden per
+🔸 **Gebaut am 11.09.2026; der heutige Stand ist am Gerät nicht geprüft** (was am 11.09.2026 von Hand beobachtet wurde, steht am Ende dieses Abschnitts). Umgesetzt sind: Verbinden per
 WebUSB (`dapjs`, Filter `0x0D28:0x0204`), Übertragen mit Fortschrittsanzeige, serielle
 Konsole über dieselbe Verbindung mit 115200 Baud, übersetzte Fehlermeldungen und
 Erkennen des Abziehens. Ohne WebUSB — also in Safari und auf dem iPad — verschwinden
@@ -173,7 +174,7 @@ Das Escaping des Programmtexts für die REPL (`pythonBytesLiteral` in
 `src/device/repl.ts`) ist gegen echtes Python geprüft — Umlaute, Emoji,
 Anführungszeichen, Backslashes, Tabs und leerer Text laufen verlustfrei durch.
 
-**Noch offen:** eine echte Übertragung auf ein angeschlossenes Board.
+**Zu diesem Zeitpunkt noch offen:** eine echte Übertragung auf ein angeschlossenes Board (siehe das Ende dieses Abschnitts).
 
 **Ursache gefunden (11.09.2026): `startSerialRead()` darf nicht awaitet werden.**
 
@@ -199,9 +200,12 @@ die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein
 gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht — bis ein
 Vollflash gelungen ist, denn danach läuft sicher unsere Firmware auf dem Board.
 
-✅ **REPL-Übertragungsweg am Gerät bestätigt (11.09.2026).** Der schnelle Weg
-schreibt `main.py` erfolgreich über die REPL und ist damit für weitere
-Übertragungen nutzbar. Die Konsole bleibt ein eigener, kleiner Abnahmepunkt:
+🔸 **REPL-Übertragungsweg: einmal von Hand am Gerät beobachtet (11.09.2026, Stand
+`fbc3e5d`).** Laut diesem Plan kam `main.py` damals über die REPL an. Ein Protokoll
+dieses Tests gibt es nicht. Seitdem wurden ein Skript je Datei, die Treiberdateien
+über die REPL, das Aufräumen alter Treiber und das Zerlegen der Antwort geändert.
+**Der heutige Stand ist am Gerät nicht geprüft;** maßgeblich ist
+`docs/HARDWARETEST.md`. Die Konsole bleibt ein eigener, kleiner Abnahmepunkt:
 eine `print()`-Ausgabe und ein Python-Fehler sollen dort noch sichtbar geprüft
 werden, falls das nicht bereits im selben Test geschehen ist.
 

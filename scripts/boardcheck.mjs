@@ -17,7 +17,7 @@
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Blockly from 'blockly';
@@ -34,7 +34,9 @@ import { TREIBER_MODULE } from '../src/hex/treiber.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
 import { CalliopeVerbindung, uebersetzeFehler } from '../src/device/calliope.ts';
 import { dateiSchreibProgramm } from '../src/device/repl.ts';
+import { HEX_SYMBOL } from '../src/device/bezeichnungen.ts';
 import { bewerteProbe } from '../src/pwa/boardpruefung.ts';
+import { baueBericht } from '../src/pwa/bericht.ts';
 import {
   EVENT_PROGRESS,
   EVENT_SERIAL_DATA,
@@ -816,6 +818,56 @@ pruefung('Fehlermeldungen: Unterbrechungen der USB-Verbindung werden übersetzt'
   assert.match(uebersetzeFehler(new Error('Zeitüberschreitung bei: Verbinden mit dem Board')), /nicht geantwortet/);
 });
 
+pruefung('Fehlermeldungen: der Wortlaut von Chrome wird übersetzt — der Name der DOMException steht nicht in der Meldung', () => {
+  // So melden Chrome und Edge die Fehler wirklich: Name (NetworkError …) und Text sind getrennte Felder.
+  const faelle = [
+    ['NetworkError', "Failed to execute 'transferOut' on 'USBDevice': A transfer error has occurred.", /abgerissen/],
+    ['NetworkError', "Failed to execute 'transferIn' on 'USBDevice': A transfer error has occurred.", /abgerissen/],
+    ['AbortError', 'The transfer was cancelled.', /abgerissen/],
+    ['NetworkError', "Failed to execute 'claimInterface' on 'USBDevice': Unable to claim interface.", /anderes Programm/],
+    ['InvalidStateError', "Failed to execute 'selectConfiguration' on 'USBDevice': An operation that changes the device state is in progress.", /anderes Programm/],
+    ['InvalidStateError', "Failed to execute 'transferOut' on 'USBDevice': The device must be opened first.", /verbinde neu/],
+    ['SecurityError', "Failed to execute 'requestDevice' on 'USB': Access to the specified device is blocked by policy.", /Verwaltung/],
+    ['NotAllowedError', "Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request.", /Verwaltung/],
+  ];
+  for (const [name, text, erwartet] of faelle) {
+    const meldung = uebersetzeFehler(new DOMException(text, name));
+    assert.match(meldung, erwartet, `${name}: ${text}`);
+    assert.doesNotMatch(meldung, /Failed|execute|The |transfer|device|Es gab ein Problem/, `${name}: englischer Rest in „${meldung}“`);
+  }
+  // „must be opened first“ ist auch ein InvalidStateError, aber kein fremdes Programm: Neu verbinden hilft, Fenster schließen nicht.
+  assert.doesNotMatch(uebersetzeFehler(new DOMException('The device must be opened first.', 'InvalidStateError')), /anderes Programm/);
+  // Was wir nicht kennen, bleibt als Rohtext sichtbar, damit die Lehrkraft etwas hat, das sie weitergeben kann.
+  assert.match(uebersetzeFehler(new DOMException('Etwas Neues.', 'DataError')), /Es gab ein Problem mit dem Calliope mini: .*Etwas Neues/);
+});
+
+pruefung('Fehlermeldungen: die Zeitüberschreitung nennt das Symbol so, wie es auf dem Bildschirm heißt', () => {
+  const meldung = uebersetzeFehler(new Error('Zeitüberschreitung bei: Schreiben an das Board'));
+  assert.ok(meldung.includes(`„${HEX_SYMBOL}“`), meldung);
+  assert.doesNotMatch(meldung, /Als \.hex laden/);
+});
+
+pruefung('Meldungen nennen nur Schaltflächen, die es auf dem Bildschirm gibt (Namen in „…“ aus calliope.ts und boardpruefung.ts)', () => {
+  // Was in „…“ steht, soll jemand auf dem Bildschirm finden. Zu jedem Namen gehört die Datei, die ihn zeigt.
+  const SCHALTFLAECHEN = { 'Calliope verbinden': 'src/App.tsx', 'Übertragen': 'src/App.tsx', [HEX_SYMBOL]: 'src/App.tsx' };
+  const KEINE_SCHALTFLAECHE = new Set(['MINI']); // das Laufwerk des Calliope am Computer
+  for (const datei of ['src/device/calliope.ts', 'src/pwa/boardpruefung.ts']) {
+    // Nur der Text, den Kinder lesen: Kommentare nennen auch Zustände („Überträgt …“), die keine Schaltflächen sind.
+    const quelltext = readFileSync(join(process.cwd(), datei), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replaceAll('${HEX_SYMBOL}', HEX_SYMBOL);
+    const namen = [...quelltext.matchAll(/„([^“]+)“/g)].map((treffer) => treffer[1]);
+    assert.ok(namen.length > 0, `${datei}: keine Namen gefunden, die Prüfung sucht ins Leere`);
+    for (const name of namen) {
+      if (KEINE_SCHALTFLAECHE.has(name)) continue;
+      const wo = SCHALTFLAECHEN[name];
+      assert.ok(wo, `${datei} nennt „${name}“, aber das ist keine bekannte Schaltfläche (sagt die Oberfläche anders?)`);
+      const app = readFileSync(join(process.cwd(), wo), 'utf8');
+      // Das Symbol hat seinen Namen aus der gemeinsamen Konstante; die anderen stehen als Beschriftung in der Datei.
+      assert.ok(name === HEX_SYMBOL ? app.includes('aria-label={HEX_SYMBOL}') : app.includes(name), `„${name}“ steht nicht in ${wo}`);
+    }
+  }
+});
+
 // ---------- Abziehen und Trennen ----------
 pruefung('Abziehen während des schnellen Wegs: false, „getrennt“, höchstens zwei Meldungen — in beiden Reihenfolgen der Browser-Ereignisse', async () => {
   for (const reihenfolge of ['ereignis-zuerst', 'ereignis-danach']) {
@@ -892,6 +944,98 @@ pruefung('Trennen mitten in der Übertragung: Ergebnis false, Endstatus „getre
   assert.deepEqual(k.board.dateiNamen(), ['main.py']);
   await ende(k);
 });
+
+// Chrome meldet beim Abziehen mitten im Zugriff „A transfer error has occurred.“ (NetworkError); die Nachbildung sagt „The device was disconnected.“.
+// Diese Hülle gibt der Verbindung den Wortlaut von Chrome, damit die Übersetzung am echten Text geprüft wird.
+function mitChromeWortlaut(board) {
+  const einstellungen = board.verbindungsEinstellungen();
+  const chromeFehler = () => new DOMException("Failed to execute 'transferOut' on 'USBDevice': A transfer error has occurred.", 'NetworkError');
+  return {
+    ...einstellungen,
+    erzeugeLink: (geraet) => new Proxy(einstellungen.erzeugeLink(geraet), {
+      get(ziel, name) {
+        const wert = Reflect.get(ziel, name, ziel);
+        if (typeof wert !== 'function') return wert;
+        if (name !== 'flash' && name !== 'serialWrite') return wert.bind(ziel);
+        return async (...argumente) => {
+          try {
+            return await wert.apply(ziel, argumente);
+          } catch (fehler) {
+            throw /disconnected/.test(fehler?.message ?? '') ? chromeFehler() : fehler;
+          }
+        };
+      },
+    }),
+  };
+}
+
+pruefung('Abziehen mit dem Wortlaut von Chrome: alle Meldungen deutsch, „wurde abgezogen“ kommt zuletzt — in beiden Reihenfolgen, im schnellen Weg und beim Flashen', async () => {
+  const faelle = [
+    { name: 'schneller Weg', optionen: { trenntNachSchreiben: 8 }, programm: 'alle' },
+    { name: 'Flashen', optionen: { seriellFehlt: true, flashDauerMs: 100, trenntWaehrendFlash: 0.5 }, programm: 'schlicht' },
+  ];
+  for (const fall of faelle) {
+    for (const reihenfolge of ['ereignis-zuerst', 'ereignis-danach']) {
+      const board = new FakerCalliope({ ...fall.optionen, abziehReihenfolge: reihenfolge });
+      kontext.getStore().boards.push(board);
+      const { v, log } = verdrahte(mitChromeWortlaut(board));
+      assert.equal(await v.verbinden(), true);
+      await warteBis(() => board.liest || log.seriellNichtVerfuegbar > 0, 3000, 'serielle Konsole');
+      const { hex, dateien } = hexFuer(fall.programm);
+      assert.equal(await v.uebertragen(hex, dateien), false, `${fall.name}, ${reihenfolge}`);
+      await warte(30); // das späte Ereignis abwarten
+      const was = `${fall.name}, ${reihenfolge}: ${JSON.stringify(log.fehler)}`;
+      assert.ok(log.fehler.length >= 1 && log.fehler.length <= 2, was);
+      // Im einzigen Platz für Meldungen gewinnt die letzte: Das muss die sein, die sagt, was geschehen ist.
+      assert.match(log.fehler.at(-1), /wurde abgezogen/, was);
+      for (const meldung of log.fehler) assert.match(meldung, /^(Der Calliope mini wurde abgezogen|Die Verbindung zum Calliope mini ist abgerissen)/, was);
+      assert.equal(log.status.at(-1), 'getrennt', was);
+      await ende({ v });
+    }
+  }
+}, { lang: true });
+
+pruefung('Gerät wählen scheitert aus einem anderen Grund als dem Abbruch (Verwaltung sperrt USB): eine deutsche Meldung, kein stilles Nichts', async () => {
+  const sperre = () => { throw new DOMException("Failed to execute 'requestDevice' on 'USB': Access to the specified device is blocked by policy.", 'SecurityError'); };
+  const k = verdrahte({ fordereGeraet: async () => sperre() });
+  assert.equal(await k.v.verbinden(), false);
+  assert.deepEqual(k.log.status, ['verbindet', 'getrennt']);
+  assert.equal(k.log.fehler.length, 1);
+  assert.match(k.log.fehler[0], /Verwaltung/);
+  assert.match(k.log.fehler[0], new RegExp(HEX_SYMBOL), 'der Weg über die .hex-Datei wird genannt');
+  assert.ok(k.v.uebertragungsprotokoll().some((z) => /SecurityError/.test(z)), 'der Grund steht im Protokoll');
+  // Auch ein unerwarteter Fehler beim Fragen wird gemeldet, statt zu verschwinden.
+  const k2 = verdrahte({ fordereGeraet: async () => { throw new TypeError('kaputt'); } });
+  assert.equal(await k2.v.verbinden(), false);
+  assert.equal(k2.log.fehler.length, 1);
+  // Nur der abgebrochene Dialog bleibt still.
+  const k3 = verdrahte({ fordereGeraet: async () => { throw new DOMException('No device selected.', 'NotFoundError'); } });
+  assert.equal(await k3.v.verbinden(), false);
+  assert.deepEqual(k3.log.fehler, []);
+  assert.equal(k3.log.status.at(-1), 'getrennt');
+});
+
+pruefung('Übertragen, während schon etwas läuft: false mit einer Meldung statt Stille — bei einer Übertragung und bei der Probe, nur einmal je Klick', async () => {
+  const k = await verbunden();
+  const eins = hexFuer('alle');
+  const lauf = k.v.uebertragen(eins.hex, eins.dateien);
+  await warteBis(() => k.board.schreibAufrufe.length >= 5, 3000, 'Übertragung läuft');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), false);
+  assert.equal(k.log.fehler.length, 1, JSON.stringify(k.log.fehler));
+  assert.match(k.log.fehler[0], /gerade beschäftigt/);
+  assert.equal(await lauf, 'schnell', 'die laufende Übertragung bleibt davon unberührt');
+  assert.equal(k.log.fehler.length, 1, 'die laufende Übertragung meldet nichts dazu');
+
+  // Die Probe belegt dieselbe Sperre.
+  const probe = k.v.pruefeBoard();
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), false);
+  assert.equal(k.log.fehler.length, 2, JSON.stringify(k.log.fehler));
+  assert.equal((await probe).stand, 'ok');
+  // Danach geht es wieder, ohne Meldung.
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  assert.equal(k.log.fehler.length, 2);
+  await ende(k);
+}, { lang: true });
 
 // ---------- Zeitverhalten ----------
 pruefung('Langsame Abfrage wie am echten Gerät (50 ms je Antwort): der schnelle Weg klappt trotzdem', async () => {
@@ -1127,9 +1271,11 @@ pruefung('Ein Lauf, der in einem hängenden USB-Zugriff steckt, meldet nach dem 
   assert.equal(await neu, 'schnell');
   gleicheBytes(zwei.bytes('main.py'), kodiere(neues.dateien['main.py']), 'main.py');
   assert.equal(zwei.flashAufrufe, 0);
-  // Der alte Lauf meldet nichts mehr (kein „hat nicht geantwortet“ auf der neuen Verbindung); es bleibt die Meldung vom Abziehen.
-  assert.equal(k.log.fehler.length, 1, k.log.fehler.join(' | '));
+  // Der alte Lauf meldet nichts mehr (kein „hat nicht geantwortet“ auf der neuen Verbindung); es bleiben die Meldung
+  // vom Abziehen und die Abweisung der zweiten Übertragung.
+  assert.equal(k.log.fehler.length, 2, k.log.fehler.join(' | '));
   assert.match(k.log.fehler[0], /wurde abgezogen/);
+  assert.match(k.log.fehler[1], /gerade beschäftigt/);
   assert.equal(k.log.status.at(-1), 'verbunden');
   await ende(k);
 }, { lang: true });
@@ -1244,7 +1390,7 @@ pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adr
 const messung = (probe, id) => probe.messungen.find((m) => m.id === id);
 const punktVon = (probe, id) => bewerteProbe(probe).find((p) => p.id === id);
 
-pruefung('Probe am Board: sechs Antworten, main.py wie übertragen, nur lesend, danach läuft das Programm wieder', async () => {
+pruefung('Probe am Board: sechs Antworten, main.py gleich lang wie übertragen, nur lesend, danach läuft das Programm wieder', async () => {
   const k = await verbunden();
   const eins = hexFuer('servoboard');
   assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
@@ -1264,7 +1410,7 @@ pruefung('Probe am Board: sechs Antworten, main.py wie übertragen, nur lesend, 
   assert.match(messung(probe, 'firmware').wert, /MicroPython/);
   assert.equal(probe.erwartet['main.py'], bytes);
   assert.deepEqual(bewerteProbe(probe).map((p) => `${p.id}:${p.stand}`), ['board:ok', 'board-main:ok', 'board-groesse:ok', 'board-speicher:ok']);
-  assert.equal(punktVon(probe, 'board-main').kurz, `${bytes} Bytes, wie übertragen`);
+  assert.equal(punktVon(probe, 'board-main').kurz, `${bytes} Bytes, gleich lang wie übertragen`);
 
   // Nur gelesen: kein Skript hat eine Datei geöffnet oder gelöscht, der Inhalt ist derselbe, und es waren genau sechs Fragen.
   assert.equal(k.board.skripte.length - skripteVorher, 6);
@@ -1285,7 +1431,7 @@ pruefung('Probe am Board nach dem Vollflashen: auch dann ist bekannt, was übert
   assert.equal(probe.stand, 'ok');
   assert.equal(probe.erwartet['main.py'], kodiere(eins.dateien['main.py']).length);
   assert.equal(punktVon(probe, 'board-main').stand, 'ok');
-  assert.match(punktVon(probe, 'board-main').kurz, /wie übertragen$/);
+  assert.match(punktVon(probe, 'board-main').kurz, /gleich lang wie übertragen$/);
   await ende(k);
 }, { lang: true });
 
@@ -1378,7 +1524,7 @@ pruefung('Probe am Board: eine Firmware ohne os.size meldet den Fehler, der Rest
   assert.equal(punktVon(probe, 'board-groesse').stand, 'warnung');
   assert.equal(punktVon(probe, 'board-groesse').kurz, 'geht nicht');
   assert.equal(punktVon(probe, 'board-main').stand, 'ok');
-  assert.match(punktVon(probe, 'board-main').kurz, /wie übertragen$/);
+  assert.match(punktVon(probe, 'board-main').kurz, /gleich lang wie übertragen$/);
   await ende(k);
 });
 
@@ -1419,6 +1565,48 @@ pruefung('Protokoll der Verbindung: Uhrzeit, Dateien mit Größe, Probe — und 
   assert.ok(k.v.uebertragungsprotokoll().length >= 8);
   await ende(k);
 });
+
+/** Ein Bericht, wie ihn die App aus Probe und Protokoll dieser Verbindung baut. */
+function berichtVon(k, board) {
+  return baueBericht({
+    version: '0.0.0', zeit: new Date(2026, 10, 3, 9, 0), adresse: 'http://localhost/', browser: 'Test', bildschirm: '1×1',
+    punkte: [], board, protokoll: k.v.uebertragungsprotokoll(),
+  });
+}
+
+pruefung('Bericht und Protokoll nennen keine Namen fremder Dateien auf dem Calliope — die eigenen (main.py, Treiber) schon', async () => {
+  const fremd = 'Max_Mustermann_Klasse9b.py';
+  const k = await verbunden({ dateien: { [fremd]: '# fremd\n', 'Notizen Lara.txt': 'x' } });
+  const eins = hexFuer('servoboard');
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'schnell');
+  assert.ok(k.board.dateiNamen().includes(fremd), 'das Board hat die fremde Datei wirklich noch');
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'ok');
+  const namen = messung(probe, 'dateien').wert;
+  assert.match(namen, /'main\.py'/);
+  assert.match(namen, /'servoboard\.py'/);
+  assert.match(namen, /'…'/);
+  const bericht = berichtVon(k, probe);
+  for (const geheim of ['Mustermann', 'Klasse9b', 'Notizen', 'Lara']) {
+    assert.ok(!bericht.includes(geheim), `„${geheim}“ steht im Bericht:\n${bericht}`);
+    assert.ok(!k.v.uebertragungsprotokoll().join('\n').includes(geheim), `„${geheim}“ steht im Protokoll`);
+  }
+  assert.match(bericht, /Probe dateien → \[.*'main\.py'.*\]/);
+  await ende(k);
+});
+
+pruefung('Bericht ohne Steuerzeichen, auch nach einem Fristablauf der rohen REPL (kein rohes Ende-Zeichen in „erwartet: …“)', async () => {
+  // Das Ende-Zeichen (0x04), mit dem das Board ein Skript abschließt, geht verloren: Die Antwort bleibt aus, die Frist läuft ab.
+  const k = await verbunden({ verliertZeichen: (_, byte) => byte === 0x04 });
+  const probe = await k.v.pruefeBoard();
+  assert.equal(probe.stand, 'keine-antwort');
+  const buch = k.v.uebertragungsprotokoll().join('\n');
+  assert.match(buch, /Probe abgebrochen: Error: Die REPL hat nicht geantwortet \(erwartet: \\x04>\)/, 'der Grund steht lesbar im Protokoll');
+  const bericht = berichtVon(k, probe);
+  const zeichen = [...bericht].filter((z) => z.charCodeAt(0) < 0x20 && z !== '\n' && z !== '\t');
+  assert.deepEqual(zeichen, [], `Steuerzeichen im Bericht: ${zeichen.map((z) => z.charCodeAt(0).toString(16))}`);
+  await ende(k);
+}, { lang: true });
 
 // ---------------------------------------------------------------------------
 let abgeschlossen = false;

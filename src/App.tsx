@@ -70,6 +70,7 @@ import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import { aufgabeAusBeispiel, type Beispielprogramm } from "./project/examples";
+import { HEX_KNOPF, HEX_SYMBOL } from "./device/bezeichnungen";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
@@ -1756,16 +1757,16 @@ export default function App() {
               </>
             )}
             {!mini.unterstuetzt && (
-              <button className="btn-primary topbar-transfer" onClick={handleDownload} title="Programm als .hex-Datei herunterladen">
-                <DownloadIcon className="btn-icon" /> .hex laden
+              <button className="btn-primary topbar-transfer" onClick={handleDownload} title={HEX_SYMBOL}>
+                <DownloadIcon className="btn-icon" /> {HEX_KNOPF}
               </button>
             )}
             {mini.unterstuetzt && (
               <button
                 className="icon-btn topbar-download"
                 onClick={handleDownload}
-                title="Programm als .hex-Datei herunterladen"
-                aria-label="Programm als .hex-Datei herunterladen"
+                title={HEX_SYMBOL}
+                aria-label={HEX_SYMBOL}
               >
                 <DownloadIcon />
               </button>
@@ -1803,7 +1804,7 @@ export default function App() {
               ) : (
                 <>
                   <ol>
-                    <li>„.hex laden“ antippen.</li>
+                    <li>„{HEX_KNOPF}“ antippen.</li>
                     <li>Calliope mini 3 per USB anschließen. Das Laufwerk „MINI“ erscheint (am iPad in der Dateien-App).</li>
                     <li>Die Datei dorthin kopieren. Die gelbe LED blinkt kurz, dann startet dein Programm.</li>
                   </ol>

@@ -62,3 +62,38 @@ test("Kein USB-Zugriff: Verbinden scheitert mit einem verständlichen Hinweis", 
   await expect(page.locator(".toast")).toContainText("Ein anderes Programm benutzt den Calliope mini");
   await expect(uebertragen(page)).toHaveCount(0);
 });
+
+test("Hängt der USB-Zugriff, nennt die Meldung ein Symbol, das es auf dem Bildschirm gibt", async ({ page }) => {
+  await startFakeboard(page, "haengt=3");
+  await verbinden(page).click();
+  await uebertragen(page).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Der Calliope mini hat nicht geantwortet", { timeout: 15_000 });
+  // Der Name steht in der Meldung in „…“; wer ihn liest, muss ein Symbol mit genau diesem Namen finden.
+  const name = (await toast.innerText()).match(/klicke auf „([^“]+)“/)?.[1];
+  expect(name, "die Meldung nennt ein Symbol").toBeTruthy();
+  await expect(page.getByRole("button", { name: name!, exact: true })).toBeVisible();
+});
+
+test("Doppelklick auf „Übertragen“: eine Übertragung, und zu keiner Zeit eine Meldung „beschäftigt“", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startFakeboard(page);
+  // Jede Meldung merken, die je erschien: Ein späterer Erfolg überschreibt die Meldung im einzigen Platz, ohne sie zu widerlegen.
+  await page.evaluate(() => {
+    const gesehen: string[] = [];
+    (window as unknown as { toastTexte: string[] }).toastTexte = gesehen;
+    new MutationObserver(() => {
+      const text = document.querySelector(".toast")?.textContent;
+      if (text && gesehen.at(-1) !== text) gesehen.push(text);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await verbinden(page).click();
+  // Beide Klicks im selben Augenblick, noch bevor die Oberfläche den Knopf sperren kann (ein Doppelklick mit der Maus ist langsamer).
+  await uebertragen(page).evaluate((knopf: HTMLElement) => { knopf.click(); knopf.click(); });
+  await expect(page.locator(".toast")).toContainText("Dein Programm läuft jetzt auf dem Calliope mini");
+  await page.waitForTimeout(300);
+  const gesehen = await page.evaluate(() => (window as unknown as { toastTexte: string[] }).toastTexte);
+  expect(gesehen.join(" | ")).not.toContain("beschäftigt");
+  expect(await board(page, (b) => b.flashAufrufe)).toBe(0);
+  expect(f.fehler).toEqual([]);
+});

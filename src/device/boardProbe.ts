@@ -1,7 +1,10 @@
 // Die Probe am Board: sechs lesende Fragen über die rohe REPL. Sie sagen, was die Firmware am echten
-// Gerät versteht (os.size? os.stat?) und ob main.py so angekommen ist, wie es gesendet wurde. Nichts
-// wird geschrieben. Ohne Gerät läuft sie gegen das Fakeboard (scripts/boardcheck.mjs); Auswertung und
-// Anzeige stehen in src/pwa/boardpruefung.ts.
+// Gerät versteht (os.size? os.stat?) und ob main.py so lang ist wie das, was gesendet wurde (der Inhalt
+// selbst wird nicht verglichen). Nichts wird geschrieben. Ohne Gerät läuft sie gegen das Fakeboard
+// (scripts/boardcheck.mjs); Auswertung und Anzeige stehen in src/pwa/boardpruefung.ts.
+
+import { TREIBER_MODULE } from "../hex/treiber";
+import { ersetzeSteuerzeichen } from "./protokoll";
 
 export type MessungsId = "firmware" | "speicher" | "dateien" | "groesse" | "status" | "inhalt";
 
@@ -38,9 +41,29 @@ export interface BoardProbe {
 
 const MAX_WERT = 400;
 
+/** Die Dateien, die Codelia selbst auf das Board schreibt; ihre Namen dürfen im Bericht stehen. */
+const EIGENE_DATEIEN = new Set(["main.py", ...TREIBER_MODULE.map((modul) => `${modul}.py`)]);
+
+/**
+ * Ersetzt in der Dateiliste („['main.py', 'a.py']“) jeden Namen außer den eigenen durch „…“. Ein Calliope, der schon
+ * in einer Klasse war, trägt Dateien mit Namen von Kindern (Max_Mustermann_Klasse9b.py); sie gehören nicht in einen
+ * Bericht, der in eine Nachricht eingefügt wird. Python schreibt einen Namen mit Apostroph in doppelte Anführungszeichen.
+ */
+function ohneFremdeNamen(liste: string): string {
+  return liste.replace(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g, (_treffer, einfach?: string, doppelt?: string) => {
+    const name = einfach ?? doppelt ?? "";
+    return EIGENE_DATEIEN.has(name) ? `'${name}'` : "'…'";
+  });
+}
+
 /** Macht aus Ausgabe und Fehlerausgabe einer Frage eine Messung. */
 export function leseMessung(id: MessungsId, ausgabe: string, fehler: string): Messung {
-  const kurz = (text: string) => (text.length > MAX_WERT ? `${text.slice(0, MAX_WERT)}…` : text);
+  const kurz = (text: string) => {
+    const sauber = ersetzeSteuerzeichen(text);
+    return sauber.length > MAX_WERT ? `${sauber.slice(0, MAX_WERT)}…` : sauber;
+  };
   if (fehler) return { id, ok: false, wert: kurz((fehler.split("\n").pop() ?? fehler).trim()) };
-  return { id, ok: true, wert: kurz(ausgabe.replace(/\s*\n\s*/g, " ").trim()) };
+  // Erst ersetzen, dann kürzen: Die Namen sind danach kurz, und main.py bleibt länger in der Liste sichtbar.
+  const antwort = id === "dateien" ? ohneFremdeNamen(ausgabe) : ausgabe;
+  return { id, ok: true, wert: kurz(antwort.replace(/\s*\n\s*/g, " ").trim()) };
 }

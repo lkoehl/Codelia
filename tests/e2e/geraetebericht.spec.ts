@@ -25,7 +25,7 @@ async function verbundenImInfo(page: Page, szenario = ""): Promise<Locator> {
 const calliopeListe = (dialog: Locator) => dialog.getByRole("list", { name: "Ergebnis der Calliope-Prüfung" });
 const zeile = (liste: Locator, name: string) => liste.locator("li", { hasText: name });
 
-test("Calliope prüfen: antwortet, main.py ist so groß wie übertragen, das Programm läuft danach wieder", async ({ page }) => {
+test("Calliope prüfen: antwortet, main.py ist so lang wie übertragen, das Programm läuft danach wieder", async ({ page }) => {
   const f = beobachteFehler(page);
   const dialog = await verbundenImInfo(page);
   const bytes = await page.evaluate(() => new TextEncoder().encode((window as unknown as { fakeboard: { text(n: string): string } }).fakeboard.text("main.py")).length);
@@ -34,7 +34,7 @@ test("Calliope prüfen: antwortet, main.py ist so groß wie übertragen, das Pro
   await dialog.getByRole("button", { name: "Calliope prüfen" }).click();
   const liste = calliopeListe(dialog);
   await expect(zeile(liste, "Calliope mini")).toContainText("antwortet");
-  await expect(zeile(liste, "main.py")).toContainText(`${bytes} Bytes, wie übertragen`);
+  await expect(zeile(liste, "main.py")).toContainText(`${bytes} Bytes, gleich lang wie übertragen`);
   await expect(zeile(liste, "Dateigröße lesen")).toContainText("geht");
   await expect(zeile(liste, "Freier Speicher")).toContainText("KB");
   await expect(dialog.getByRole("status").filter({ hasText: "Calliope: Alles in Ordnung." })).toBeVisible();
@@ -65,7 +65,7 @@ test("Eine Firmware ohne os.size: Die Prüfung sagt es, vergleicht main.py aber 
   await dialog.getByRole("button", { name: "Calliope prüfen" }).click();
   const liste = calliopeListe(dialog);
   await expect(zeile(liste, "Dateigröße lesen")).toContainText("geht nicht");
-  await expect(zeile(liste, "main.py")).toContainText("wie übertragen");
+  await expect(zeile(liste, "main.py")).toContainText("gleich lang wie übertragen");
   await expect(dialog.getByRole("status").filter({ hasText: "Calliope: Ein Punkt verdient einen Blick." })).toBeVisible();
   await zeile(liste, "Dateigröße lesen").getByRole("button").click();
   await expect(page.getByRole("note")).toContainText("os.size");
@@ -100,7 +100,7 @@ test("Bericht kopieren: Gerätecheck, Probe und Protokoll — ohne Programm, ohn
   expect(bericht).toContain("\nGerätecheck\n✓ Sichere Adresse (HTTPS): ja\n");
   expect(bericht).toMatch(/\nCalliope mini\nStand: hat geantwortet\n✓ firmware: .*MicroPython/);
   expect(bericht).toMatch(/\nZuletzt übertragen: main\.py \d+ Bytes\n/);
-  expect(bericht).toMatch(/\n✓ main\.py: \d+ Bytes, wie übertragen\n/);
+  expect(bericht).toMatch(/\n✓ main\.py: \d+ Bytes, gleich lang wie übertragen\n/);
   expect(bericht).toMatch(/\nÜbertragungsprotokoll \(\d+ Zeilen\)\n\d\d:\d\d:\d\d\.\d{3} /);
   expect(bericht).toContain("über die REPL übertragen");
   expect(bericht).toContain("Probe fertig");

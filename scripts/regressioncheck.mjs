@@ -1207,6 +1207,29 @@ await pruefung('Protokoll: Es behält nur die letzten Zeilen, kürzt lange und w
   assert.doesNotThrow(() => kaputteUhr.schreibe('a'));
   assert.deepEqual(kaputteUhr.zeilen(), []);
 });
+await pruefung('Protokoll: Steuerzeichen werden lesbar ersetzt (Tabulator bleibt), auch aus einem Fehlerwert und in jeder Zeile', () => {
+  const p = new Protokoll(() => new Date(2026, 0, 1, 0, 0, 0, 0));
+  p.schreibe('Die REPL hat nicht geantwortet (erwartet: \x04>)', new Error('rot\x1b[31m'), 'Tab\there', 'DEL\x7f');
+  const [zeile] = p.zeilen();
+  assert.ok(zeile.includes('erwartet: \\x04>)'), zeile);
+  assert.ok(zeile.includes('Error: rot\\x1b[31m'), zeile);
+  assert.ok(zeile.includes('Tab\there'), 'der Tabulator bleibt');
+  assert.ok(zeile.includes('DEL\\x7f'), zeile);
+  assert.deepEqual([...zeile].filter((z) => z.charCodeAt(0) < 0x20 && z !== '\t'), [], 'kein Steuerzeichen mehr');
+  assert.equal(zeigeTeil('a\r\nb\u0000c'), 'a / b\\x00c');
+});
+await pruefung('Probe lesen: Namen fremder Dateien werden zu „…“, main.py und die Treiber von Codelia bleiben — auch bei Python-Anführungszeichen', () => {
+  const liste = (text) => leseMessung('dateien', text, '').wert;
+  assert.equal(liste("['main.py', 'Max_Mustermann_Klasse9b.py', 'scd40.py', 'servoboard.py', 'ultraschallsensor.py']"),
+    "['main.py', '…', 'scd40.py', 'servoboard.py', 'ultraschallsensor.py']");
+  // Python schreibt Namen mit Apostroph in doppelte Anführungszeichen; Treiber heißen genau so, nicht ähnlich.
+  assert.equal(liste(`["Lara's Spiel.py", 'main.py', 'main.py.bak', 'scd40.txt', 'Scd40.py']`), "['…', 'main.py', '…', '…', '…']");
+  assert.equal(liste('[]'), '[]');
+  // Andere Messungen und Fehlermeldungen bleiben unberührt.
+  assert.equal(leseMessung('firmware', "(sysname='microbit', release='2.0.0')", '').wert, "(sysname='microbit', release='2.0.0')");
+  // Was eine Firmware sonst noch ausgibt, trägt kein Steuerzeichen in den Bericht.
+  assert.equal(leseMessung('firmware', 'a\rb\x1bc', '').wert, 'a\\x0db\\x1bc');
+});
 await pruefung('Antwort der rohen REPL: Ausgabe und Fehlerausgabe getrennt, auch bei Fehler nach Ausgabe', () => {
   assert.deepEqual(zerlegeAntwort('OK1234\r\n\x04\x04>'), { ausgabe: '1234', fehler: '' });
   assert.deepEqual(zerlegeAntwort('OK\x04\x04>'), { ausgabe: '', fehler: '' });
@@ -1218,7 +1241,7 @@ await pruefung('Antwort der rohen REPL: Ausgabe und Fehlerausgabe getrennt, auch
   assert.deepEqual(leseMessung('groesse', '1234', ''), { id: 'groesse', ok: true, wert: '1234' });
   assert.deepEqual(leseMessung('groesse', '', 'Traceback (most recent call last):\n  File "<stdin>", line 2\nOSError: [Errno 2] ENOENT'),
     { id: 'groesse', ok: false, wert: 'OSError: [Errno 2] ENOENT' });
-  assert.equal(leseMessung('dateien', "['a.py',\n 'b.py']", '').wert, "['a.py', 'b.py']");
+  assert.equal(leseMessung('dateien', "['main.py',\n 'scd40.py']", '').wert, "['main.py', 'scd40.py']");
   assert.ok(leseMessung('dateien', 'x'.repeat(2000), '').wert.length <= 401);
 });
 
@@ -1238,18 +1261,18 @@ const probeOk = (ueberschreibe = {}) => ({
 const mitMessung = (probe, id, aenderung) => ({ ...probe, messungen: probe.messungen.map((m) => (m.id === id ? { ...m, ...aenderung } : m)) });
 const zeilen = (probe) => Object.fromEntries(bewerteProbe(probe).map((p) => [p.id, `${p.stand}: ${p.kurz}`]));
 
-await pruefung('Probe bewerten: alles in Ordnung, wenn main.py so groß ist wie übertragen', () => {
+await pruefung('Probe bewerten: alles in Ordnung, wenn main.py so lang ist wie übertragen', () => {
   assert.deepEqual(zeilen(probeOk()), {
-    board: 'ok: antwortet', 'board-main': 'ok: 120 Bytes, wie übertragen', 'board-groesse': 'ok: geht', 'board-speicher': 'ok: 57 KB',
+    board: 'ok: antwortet', 'board-main': 'ok: 120 Bytes, gleich lang wie übertragen', 'board-groesse': 'ok: geht', 'board-speicher': 'ok: 57 KB',
   });
 });
-await pruefung('Probe bewerten: weicht die Größe ab, fehlt main.py „wie übertragen“ — mit Hinweis', () => {
+await pruefung('Probe bewerten: weicht die Größe ab, steht „… statt … Bytes“ da — mit Hinweis', () => {
   const abweichung = mitMessung(mitMessung(probeOk(), 'groesse', { wert: '119' }), 'inhalt', { wert: '119' });
   assert.equal(zeilen(abweichung)['board-main'], 'fehlt: 119 statt 120 Bytes');
   assert.ok(bewerteProbe(abweichung).find((p) => p.id === 'board-main').hinweis.length > 40);
   // Die Größe kommt aus os.size; fehlt die Funktion, zählt die Länge des Inhalts.
   const ohneSize = mitMessung(probeOk(), 'groesse', { ok: false, wert: "AttributeError: 'module' object has no attribute 'size'" });
-  assert.equal(zeilen(ohneSize)['board-main'], 'ok: 120 Bytes, wie übertragen');
+  assert.equal(zeilen(ohneSize)['board-main'], 'ok: 120 Bytes, gleich lang wie übertragen');
   assert.equal(zeilen(ohneSize)['board-groesse'], 'warnung: geht nicht');
   const keineGroesse = mitMessung(ohneSize, 'inhalt', { ok: false, wert: 'MemoryError' });
   assert.equal(zeilen(keineGroesse)['board-main'], 'warnung: Größe unbekannt');
@@ -1260,6 +1283,26 @@ await pruefung('Probe bewerten: ohne Erwartung steht nur die Größe, ohne main.
     'groesse', { ok: false, wert: 'OSError: [Errno 2] ENOENT' }), 'inhalt', { ok: false, wert: 'OSError: [Errno 2] ENOENT' });
   assert.equal(zeilen(leer)['board-main'], 'warnung: fehlt');
   assert.equal(zeilen(leer)['board-groesse'], 'ok: geht');
+});
+await pruefung('Probe bewerten: wurde main.py übertragen und fehlt auf dem Calliope, steht ✗ mit dem Hinweis, dass nichts angekommen ist', () => {
+  const ohneMain = (ueberschreibe = {}) => mitMessung(mitMessung(mitMessung(probeOk(ueberschreibe), 'dateien', { wert: "['boot.py']" }),
+    'groesse', { ok: false, wert: 'OSError: [Errno 2] ENOENT' }), 'inhalt', { ok: false, wert: 'OSError: [Errno 2] ENOENT' });
+  const fehlt = bewerteProbe(ohneMain()).find((p) => p.id === 'board-main');
+  assert.equal(fehlt.stand, 'fehlt');
+  assert.equal(fehlt.kurz, 'fehlt');
+  assert.match(fehlt.hinweis, /nicht angekommen/);
+  assert.match(fehlt.hinweis, /Übertrage noch einmal/);
+  // Ohne Erwartung (frisch verbunden, nichts übertragen) bleibt es bei der Warnung: Es gibt noch nichts, was fehlen könnte.
+  assert.equal(zeilen(ohneMain({ erwartet: {} }))['board-main'], 'warnung: fehlt');
+  // Wurde nur ein Treiber, aber kein main.py übertragen, fehlt nichts Erwartetes.
+  assert.equal(zeilen(ohneMain({ erwartet: { 'scd40.py': 300 } }))['board-main'], 'warnung: fehlt');
+});
+await pruefung('Probe bewerten: eine abgeschnittene Dateiliste sagt nichts über main.py — kein „fehlt“, wo es nur nicht mehr zu lesen ist', () => {
+  const lang = leseMessung('dateien', `[${Array.from({ length: 200 }, (_, i) => `'datei${i}.py'`).join(', ')}, 'main.py']`, '');
+  assert.ok(lang.wert.endsWith('…'), 'die Liste ist gekürzt');
+  const punkt = bewerteProbe(mitMessung(probeOk(), 'dateien', lang)).find((p) => p.id === 'board-main');
+  assert.equal(punkt.stand, 'ok');
+  assert.equal(punkt.kurz, '120 Bytes, gleich lang wie übertragen');
 });
 await pruefung('Probe bewerten: ohne Antwort, nicht verbunden oder beschäftigt gibt es eine einzige Zeile mit Hinweis', () => {
   for (const [stand, erwartet] of [['keine-antwort', 'fehlt'], ['nicht-verbunden', 'warnung'], ['beschaeftigt', 'warnung']]) {
@@ -1282,7 +1325,7 @@ await pruefung('Bericht: Gerätecheck, Probe und Protokoll stehen darin, Abschni
   assert.match(text, /\nGerätecheck\n✓ Sichere Adresse \(HTTPS\): ja\n/);
   assert.match(text, /\nCalliope mini\nStand: hat geantwortet\n✓ firmware: \(sysname='microbit', release='2\.0\.0'\)\n/);
   assert.match(text, /\n✓ groesse: 120\n/);
-  assert.match(text, /\nZuletzt übertragen: main\.py 120 Bytes\n✓ Calliope mini: antwortet\n✓ main\.py: 120 Bytes, wie übertragen\n/);
+  assert.match(text, /\nZuletzt übertragen: main\.py 120 Bytes\n✓ Calliope mini: antwortet\n✓ main\.py: 120 Bytes, gleich lang wie übertragen\n/);
   assert.match(text, /\nÜbertragungsprotokoll \(2 Zeilen\)\n14:00:01\.000 verbunden\n14:00:09\.250 über die REPL übertragen\n$/);
 });
 await pruefung('Bericht: Was nicht lief, sagt der Bericht; eine Abweichung steht im Klartext; es steht nichts Fremdes darin', () => {
@@ -1294,6 +1337,20 @@ await pruefung('Bericht: Was nicht lief, sagt der Bericht; eine Abweichung steht
   assert.match(abweichung, /\n✗ main\.py: 119 statt 120 Bytes\n/);
   assert.match(baueBericht(berichtAngaben({ board: { stand: 'keine-antwort', messungen: [], erwartet: {} } })), /\nStand: keine Antwort der rohen REPL\nZuletzt übertragen: \(seit dem Verbinden nichts\)\n✗ Calliope mini: antwortet nicht\n/);
   assert.match(baueBericht(berichtAngaben({ protokoll: ['eine'] })), /\(1 Zeile\)\n/);
+});
+
+await pruefung('Bericht: Eine übertragene, aber fehlende main.py steht als ✗ im Bericht, eine nie übertragene als !', () => {
+  const ohneMain = (erwartet) => ({ ...probeOk({ erwartet }), messungen: probeOk().messungen.map((m) => (m.id === 'dateien' ? { ...m, wert: "['boot.py']" } : m)) });
+  assert.match(baueBericht(berichtAngaben({ board: ohneMain({ 'main.py': 120 }) })), /\n✗ main\.py: fehlt\n/);
+  assert.match(baueBericht(berichtAngaben({ board: ohneMain({}) })), /\n! main\.py: fehlt\n/);
+});
+await pruefung('Bericht: Steuerzeichen und Namen fremder Dateien aus Antworten des Boards landen nicht im Text', () => {
+  const dateien = leseMessung('dateien', "['main.py', 'Klassenliste_9b.py']", '');
+  const firmware = leseMessung('firmware', "fremd\x04>\x1b", '');
+  const text = baueBericht(berichtAngaben({ board: { ...probeOk(), messungen: [dateien, firmware] } }));
+  assert.ok(!text.includes('Klassenliste'), text);
+  assert.match(text, /\n✓ dateien: \['main\.py', '…'\]\n/);
+  assert.deepEqual([...text].filter((z) => z.charCodeAt(0) < 0x20 && z !== '\n' && z !== '\t'), []);
 });
 
 // ---------- Phase 4: Simulator gleich Board, die Teile ohne Programmlauf ----------

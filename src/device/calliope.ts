@@ -10,6 +10,7 @@
 // Dort bleibt der Download-Weg, siehe docs/PLAN.md.
 import { DAPLink, WebUSB } from "dapjs";
 import { TREIBER_MODULE } from "../hex/treiber";
+import { HEX_SYMBOL } from "./bezeichnungen";
 // Nur der Typ: zur Laufzeit zieht calliope.ts die Nachbildung nicht mit.
 import type { DapLinkTeil } from "./fakeBoard";
 import { MESSUNGEN, leseMessung, type BoardProbe, type Messung } from "./boardProbe";
@@ -43,6 +44,8 @@ const EINGABEAUFFORDERUNG_FRIST_MS = 1500;
 const EINGABEAUFFORDERUNG = ">>> ";
 /** Meldung, mit der ein Lauf endet, dessen Verbindung inzwischen beendet oder durch eine neue ersetzt wurde. */
 const VERBINDUNG_GETRENNT = "Die Verbindung wurde getrennt";
+/** Antwort auf „Übertragen“, solange eine Übertragung oder die Probe läuft. */
+const BESCHAEFTIGT = "Der Calliope mini ist gerade beschäftigt. Versuche es gleich noch einmal.";
 
 /**
  * dapjs setzt auf seine USB-Lesezugriffe kein Zeitlimit. Antwortet das Board
@@ -291,7 +294,7 @@ export class CalliopeVerbindung {
   /**
    * Fragt den Nutzer nach einem Gerät und baut die Verbindung auf.
    * Bricht der Nutzer den Auswahldialog ab, passiert bewusst nichts —
-   * das ist kein Fehler, sondern eine Entscheidung.
+   * das ist kein Fehler, sondern eine Entscheidung. Jede andere Ablehnung wird gemeldet.
    */
   async verbinden(): Promise<boolean> {
     if (!this.usbVorhanden()) {
@@ -304,9 +307,16 @@ export class CalliopeVerbindung {
       this.geraet = this.einstellungen.fordereGeraet
         ? await this.einstellungen.fordereGeraet(anfrage)
         : await navigator.usb.requestDevice(anfrage);
-    } catch {
-      // Abbruch im Auswahldialog oder kein passendes Gerät angeschlossen.
+    } catch (fehler) {
       this.callbacks.onStatus("getrennt");
+      // Abbruch im Auswahldialog oder kein passendes Gerät angeschlossen: eine Entscheidung, kein Fehler.
+      // Alles andere (etwa eine Sperre durch die Verwaltung) muss man erfahren, sonst tut der Klick scheinbar nichts.
+      if (fehlerName(fehler) === "NotFoundError") {
+        this.log("Auswahl abgebrochen oder kein Gerät gefunden");
+      } else {
+        this.log("Gerät wählen fehlgeschlagen:", fehler);
+        this.callbacks.onFehler(uebersetzeFehler(fehler));
+      }
       return false;
     }
 
@@ -425,8 +435,15 @@ export class CalliopeVerbindung {
    */
   async uebertragen(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     // Zwei Übertragungen zugleich teilen sich Mitschnitt und rohe REPL und stören sich: Die zweite wartet nicht, sie entfällt.
+    // Der Doppelklick auf „Übertragen“ erreicht diese Stelle nicht (App.tsx fängt ihn vorher ab); hier landet, wer
+    // während der Probe oder einer fremden Übertragung klickt, und der soll nicht vor einer stummen Oberfläche sitzen.
     const link = this.link;
-    if (!link || this.uebertragungLaeuft) return false;
+    if (!link) return false;
+    if (this.uebertragungLaeuft) {
+      this.log("Übertragung abgewiesen: Es läuft schon eine Übertragung oder die Probe");
+      this.callbacks.onFehler(BESCHAEFTIGT);
+      return false;
+    }
     const lauf: Lauf = { link, sitzung: this.sitzung };
     this.uebertragungLaeuft = true;
     try {
@@ -737,29 +754,47 @@ export class CalliopeVerbindung {
   }
 }
 
+/** Der Name eines Fehlers (bei einer DOMException steht er nicht in der Meldung), sonst leer. */
+function fehlerName(fehler: unknown): string {
+  return fehler instanceof Error ? fehler.name : "";
+}
+
 /**
  * Übersetzt die technischen WebUSB-Meldungen in Sätze, mit denen ein Kind
  * etwas anfangen kann. Regel 5 aus docs/PLAN.md.
+ *
+ * Gesucht wird in Name und Meldung zusammen: Chrome meldet „NetworkError“ oder „InvalidStateError“ als Name der
+ * DOMException, die Meldung trägt nur den englischen Satz („A transfer error has occurred.“). Die Reihenfolge
+ * zählt: „claim“ (ein anderes Programm hält das Gerät) vor „abgerissen“, weil auch das ein NetworkError ist,
+ * und „must be opened first“ vor dem allgemeinen InvalidStateError, der sonst ein fremdes Programm vermuten ließe.
  */
 export function uebersetzeFehler(fehler: unknown): string {
   const text = fehler instanceof Error ? fehler.message : String(fehler);
+  const suche = `${fehlerName(fehler)} ${text}`;
 
-  if (/claim|busy|access denied|InvalidStateError/i.test(text)) {
+  if (/must be opened first/i.test(suche)) {
+    return "Der Calliope mini ist nicht mehr verbunden. Zieh ihn einmal ab, steck ihn wieder an und verbinde neu.";
+  }
+  if (/claim|busy|access denied|InvalidStateError|state is in progress/i.test(suche)) {
     return (
       "Ein anderes Programm benutzt den Calliope mini gerade. Schließe andere " +
       "Editor-Fenster (auch MakeCode) und versuche es noch einmal."
     );
   }
-  if (/NetworkError|disconnected|No device selected/i.test(text)) {
+  if (/NetworkError|AbortError|disconnected|transfer error|transfer was cancelled|No device selected/i.test(suche)) {
     return "Die Verbindung zum Calliope mini ist abgerissen. Steck ihn neu an.";
   }
-  if (/SecurityError|permission/i.test(text)) {
-    return "Der Browser hat den Zugriff auf den Calliope mini nicht erlaubt.";
+  if (/SecurityError|NotAllowedError|permission/i.test(suche)) {
+    return (
+      "Der Browser darf nicht auf den Calliope mini zugreifen. Vermutlich sperrt die Verwaltung (Schule oder Gerät) " +
+      `den USB-Zugriff. Übertragen geht trotzdem: Klicke auf „${HEX_SYMBOL}“ ` +
+      "und kopiere die Datei auf das Laufwerk „MINI“."
+    );
   }
-  if (/Zeitüberschreitung|timeout/i.test(text)) {
+  if (/Zeitüberschreitung|timeout/i.test(suche)) {
     return (
       "Der Calliope mini hat nicht geantwortet. Zieh ihn einmal ab, steck ihn " +
-      "wieder an und verbinde neu. Hilft das nicht, benutze „Als .hex laden“ — " +
+      `wieder an und verbinde neu. Hilft das nicht, klicke auf „${HEX_SYMBOL}“ — ` +
       `der Weg über das Laufwerk „MINI“ funktioniert immer. (${text})`
     );
   }

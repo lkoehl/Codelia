@@ -93,8 +93,8 @@ export function GeraeteCheck({ board }: { board?: BoardZugriff }) {
         <InfoIcon thema="Gerätecheck">
           <p>Prüft, ob dieses Gerät alles kann, was Codelia im Unterricht braucht: USB-Übertragung, Offline-Betrieb und sicheres Speichern.</p>
           <p>Am besten einmal vor der ersten Stunde auf jedem Gerätetyp der Schule.</p>
-          <p>„Calliope prüfen“ fragt den angeschlossenen Calliope, was er kann, und ob main.py so angekommen ist, wie es gesendet wurde. Das Programm darauf startet danach neu.</p>
-          <p>„Bericht kopieren“ legt das Ergebnis als Text in die Zwischenablage, zum Einfügen in eine Nachricht. Es steht kein Projekt darin.</p>
+          <p>„Calliope prüfen“ fragt den angeschlossenen Calliope, was er kann, und ob main.py gleich lang ist wie das, was gesendet wurde. Den Inhalt selbst vergleicht die Prüfung nicht, und die Treiberdateien prüft sie nicht. Das Programm darauf startet danach neu.</p>
+          <p>„Bericht kopieren“ legt das Ergebnis als Text in die Zwischenablage, zum Einfügen in eine Nachricht. Es steht kein Projekt und kein Programm darin; Namen fremder Dateien auf dem Calliope werden weggelassen.</p>
         </InfoIcon>
       </h3>
       <p className="geraetecheck-aktionen">

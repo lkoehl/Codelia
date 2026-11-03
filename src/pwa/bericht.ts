@@ -1,6 +1,7 @@
 // Der Bericht vom Gerät: ein Text zum Einfügen in eine Nachricht, damit sich ein Ergebnis auswerten
 // lässt, ohne das Gerät zu haben. Er enthält den Gerätecheck, die Probe am Calliope und das
-// Übertragungsprotokoll — keine Projekte, keine Namen, keine Programme.
+// Übertragungsprotokoll — keine Projekte und keine Programme. Von den Dateien auf dem Calliope stehen nur
+// main.py und die Treiber von Codelia mit Namen da; fremde Dateien erscheinen als „…“ (boardProbe.ts).
 
 import type { BoardProbe } from "../device/boardProbe";
 import { bewerteProbe } from "./boardpruefung";

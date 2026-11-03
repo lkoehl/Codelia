@@ -28,21 +28,28 @@ export function bewerteProbe(probe: BoardProbe): Pruefpunkt[] {
 
   const hole = (id: MessungsId) => probe.messungen.find((m) => m.id === id);
 
-  // main.py: da? und, wenn Codelia es übertragen hat, genauso groß?
+  // main.py: da? und, wenn Codelia es übertragen hat, gleich lang? Mehr weiß die Probe nicht: Sie liest die Länge,
+  // nicht den Inhalt, und die Treiberdateien prüft sie gar nicht.
   const dateien = hole("dateien");
-  const namen = dateien?.ok ? [...dateien.wert.matchAll(/'([^']*)'/g)].map((treffer) => treffer[1]) : null;
+  // Eine gekürzte Liste (endet auf „…“ statt „]“) sagt nichts darüber, ob main.py fehlt.
+  const namen = dateien?.ok && dateien.wert.endsWith("]") ? [...dateien.wert.matchAll(/'([^']*)'/g)].map((treffer) => treffer[1]) : null;
   const ist = alsZahl(hole("groesse")) ?? alsZahl(hole("inhalt"));
   const soll = probe.erwartet["main.py"];
   if (namen && !namen.includes("main.py")) {
-    punkt("board-main", "main.py", "warnung", "fehlt",
-      "Auf dem Calliope liegt noch kein Programm von Codelia. Übertrage eines mit „Übertragen“.");
+    if (soll !== undefined) {
+      punkt("board-main", "main.py", "fehlt", "fehlt",
+        "Codelia hat ein Programm übertragen, aber auf dem Calliope liegt keine main.py: Die Übertragung ist nicht angekommen. Übertrage noch einmal. Passiert es wieder, nimm die .hex-Datei und sag deiner Lehrkraft Bescheid.");
+    } else {
+      punkt("board-main", "main.py", "warnung", "fehlt",
+        "Auf dem Calliope liegt noch kein Programm von Codelia. Übertrage eines mit „Übertragen“.");
+    }
   } else if (ist === null) {
     punkt("board-main", "main.py", "warnung", "Größe unbekannt",
       "Dieser Calliope sagt nicht, wie groß main.py ist. Ob beim Übertragen alles angekommen ist, lässt sich so nicht prüfen.");
   } else if (soll === undefined) {
     punkt("board-main", "main.py", "ok", `${ist} Bytes`);
   } else if (ist === soll) {
-    punkt("board-main", "main.py", "ok", `${ist} Bytes, wie übertragen`);
+    punkt("board-main", "main.py", "ok", `${ist} Bytes, gleich lang wie übertragen`);
   } else {
     punkt("board-main", "main.py", "fehlt", `${ist} statt ${soll} Bytes`,
       "Beim Übertragen ist etwas verloren gegangen. Übertrage noch einmal. Passiert es wieder, nimm die .hex-Datei und sag deiner Lehrkraft Bescheid.");
