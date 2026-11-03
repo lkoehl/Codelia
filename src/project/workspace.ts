@@ -4,6 +4,12 @@ function objekt(wert: unknown): wert is Record<string, unknown> {
   return !!wert && typeof wert === "object" && !Array.isArray(wert);
 }
 
+/**
+ * Blockly erzeugt Block-Ids nur aus diesen Zeichen. Alles andere (Anführungszeichen, Leerzeichen,
+ * Zeilenumbrüche, Backslash) stammt nie von Codelia, sondern aus einer von Hand veränderten Datei.
+ */
+const BLOCK_ID_ZEICHEN = /^[A-Za-z0-9!#$%()*+,\-./:;=?@[\]^_`{|}~]{1,100}$/;
+
 export interface PruefOptionen {
   /** Blöcke, die diese Version nicht kennt, weglassen statt abzulehnen. */
   unbekannteWeglassen?: boolean;
@@ -74,7 +80,9 @@ export function pruefeArbeitsraum(wert: unknown, optionen: PruefOptionen = {}): 
       throw new Error("Dieses Projekt enthält einen unbekannten oder beschädigten Block.");
     }
     block.id ??= Blockly.utils.idGenerator.genUid();
-    if (typeof block.id !== "string" || ids.has(block.id)) throw new Error("Dieses Projekt enthält ungültige Block-IDs.");
+    if (typeof block.id !== "string" || !BLOCK_ID_ZEICHEN.test(block.id) || ids.has(block.id)) {
+      throw new Error("Dieses Projekt enthält ungültige Block-IDs.");
+    }
     ids.add(block.id);
     if (live) liveBloecke.push(block);
     if (block.fields !== undefined && !objekt(block.fields)) throw new Error("Die Felder eines Blocks sind beschädigt.");

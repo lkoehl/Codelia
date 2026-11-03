@@ -25,6 +25,27 @@ const STARTFELDER: Partial<Record<VariablenTyp, Record<string, unknown>>> = {
   Farbe: { COLOUR: "#ff0000" },
 };
 
+// Blockly entsorgt beim Löschen einer Variable jede Verwendung einzeln. Steckt eine Verwendung in einer
+// anderen (der Zähler einer Zählschleife samt Inhalt), ist sie bei ihrer Runde schon weg, und Blockly
+// bricht mitten im Löschen mit einem Fehler ab: Schleife und Inhalt sind fort, die Variable bleibt.
+// Schon entsorgte Blöcke werden darum übersprungen.
+Blockly.VariableMap.prototype.deleteVariableInternal = function (
+  this: Blockly.VariableMap,
+  variable: Blockly.VariableModel,
+  verwendungen: Blockly.Block[],
+): void {
+  const bisherigeGruppe = Blockly.Events.getGroup();
+  if (!bisherigeGruppe) Blockly.Events.setGroup(true);
+  try {
+    for (const block of verwendungen) {
+      if (!block.isDeadOrDying()) block.dispose(true);
+    }
+    this.deleteVariable(variable);
+  } finally {
+    Blockly.Events.setGroup(bisherigeGruppe);
+  }
+};
+
 Blockly.Extensions.registerMixin("codelia_declaration_menu", {
   customContextMenu(
     this: Blockly.Block,

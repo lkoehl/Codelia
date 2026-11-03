@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import * as Blockly from "blockly";
-import * as deMessages from "blockly/msg/de";
+import { setzeDeutscheMeldungen } from "./blocks/meldungen";
 import { blockDefinitions } from "./blocks/definitions";
 import {
   baueWerkzeugkasten,
@@ -69,6 +69,7 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
+import { FrageDialog } from "./ui/FrageDialog";
 import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
@@ -84,10 +85,7 @@ import { SerialMonitor } from "./device/SerialMonitor";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 
-Blockly.setLocale(deMessages as unknown as { [key: string]: string });
-// Eigene Funktionen sollen sich wie in der Schule lesen: „Funktion [tu etwas]“.
-Blockly.Msg["PROCEDURES_DEFNORETURN_TITLE"] = "Funktion";
-Blockly.Msg["PROCEDURES_DEFNORETURN_PROCEDURE"] = "tu etwas";
+setzeDeutscheMeldungen();
 Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
 // Die Erstellen-Knöpfe in Variablen und Listen sind kompakt und gut zu treffen.
 Blockly.FlyoutButton.TEXT_MARGIN_X = 7;
@@ -501,8 +499,9 @@ export default function App() {
     refresh();
     window.requestAnimationFrame(() => zeigeProgrammAnfang(workspace));
     speichereWennNeu();
-    void belegeOderKopiere(true);
-    void oeffneAufgabeAusAdresse();
+    // Erst das Startprojekt belegen (oder ein freies suchen), dann die Aufgabe aus der Adresse:
+    // Beide gleichzeitig würden um dieselbe Sperre streiten, und der Start landete in einem fremden Projekt.
+    void belegeOderKopiere(true).then(oeffneAufgabeAusAdresse);
 
     // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
     // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
@@ -521,6 +520,21 @@ export default function App() {
       getHex: async () => {
         const { buildHex } = await ladeHexBuilder();
         return buildHex(generatePython(workspace));
+      },
+      // Ein Schnappschuss des Projektzustands für Tests und die Konsole: Was gilt gerade, und was steht im Speicher?
+      zustand: () => {
+        const { id, name } = aktuellRef.current;
+        const gespeichert = ladeProjekt(id);
+        return {
+          projektId: id,
+          name,
+          stufe: stufeRef.current,
+          aufgabeId: aufgabeRef.current?.id ?? null,
+          ungesichert: dirtyRef.current,
+          rev: revRef.current ?? null,
+          gespeichert: gespeichert ? { rev: gespeichert.rev ?? null, name: gespeichert.name, geaendertAm: gespeichert.geaendertAm } : null,
+          projekte: listeProjekte().length,
+        };
       },
     });
 
@@ -711,7 +725,8 @@ export default function App() {
 
   useEffect(() => {
     if (!aktualisierung.offlineBereit) return;
-    setToast({ kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." });
+    // Eine Fehlermeldung (zum Beispiel „Aufgabe nicht gefunden“) bleibt stehen: Sie ist wichtiger als das Lob.
+    setToast((bisher) => (bisher?.kind === "error" ? bisher : { kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." }));
     aktualisierung.offlineQuittieren();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aktualisierung.offlineBereit]);
@@ -883,6 +898,9 @@ export default function App() {
       window.requestAnimationFrame(() => zeigeProgrammAnfang(ws));
       speichereWennNeu();
       setEintraege(listeProjekte());
+      // „Rückgängig“ darf nicht in ein anderes Projekt (oder hinter ein Zurücksetzen) zurückführen:
+      // Es würde Blöcke des alten Stands in das neue Programm einfügen und mitspeichern.
+      ws.clearUndo();
       void belegeOderKopiere();
       return true;
     } catch (error) {
@@ -926,9 +944,12 @@ export default function App() {
       // freie nehmen, sonst ein neues anlegen.
       for (const eintrag of listeProjekte()) {
         if (eintrag.id === id || await istAnderswoOffen(eintrag.id)) continue;
+        // Während des Wartens kann jemand schon woandershin gewechselt sein: Dann bleibt es dabei.
+        if (aktuellRef.current.id !== id) return;
         const frei = ladeProjekt(eintrag.id);
         if (frei && wechsleZu(frei)) return;
       }
+      if (aktuellRef.current.id !== id) return;
       wechsleZu({ id: neueId(), name: freierName("Mein Programm"), workspace: defaultProgram, stufe: leseStandardStufe() });
       setToast({ kind: "ok", text: "Dein letztes Projekt ist in einem anderen Fenster offen. Hier ist ein neues." });
       return;
@@ -1062,6 +1083,12 @@ export default function App() {
   /** Öffnet ein Projekt aus einer Aufgabe; gibt es schon eines zu dieser Aufgabe, wird das wieder geöffnet. */
   function oeffneAufgabe(projekt: Projekt) {
     const vorhanden = projekt.aufgabe ? findeAufgabenProjekt(projekt.aufgabe.id) : null;
+    if (vorhanden && vorhanden === aktuellRef.current.id) {
+      // Es ist das offene Projekt: Der gespeicherte Stand kann älter sein als der auf dem Bildschirm.
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+      return;
+    }
     const bisheriges = vorhanden ? ladeProjekt(vorhanden) : null;
     if (bisheriges && wechsleZu(bisheriges)) {
       setDialogOffen(false);
@@ -1079,12 +1106,9 @@ export default function App() {
   async function oeffneAufgabeAusAdresse() {
     const parameter = new URLSearchParams(window.location.search).get("aufgabe");
     if (!parameter) return;
-    // Adresse aufräumen, damit ein Neuladen die Aufgabe nicht noch einmal anstößt.
-    const bereinigt = new URL(window.location.href);
-    bereinigt.searchParams.delete("aufgabe");
-    window.history.replaceState(null, "", bereinigt);
     try {
-      const url = new URL(parameter, window.location.href);
+      let url: URL;
+      try { url = new URL(parameter, window.location.href); } catch { throw new Error("Der Aufgabenlink ist nicht gültig."); }
       if (url.origin !== window.location.origin) throw new Error("Aufgaben lassen sich nur von dieser Seite laden.");
       const antwort = await fetch(url, { cache: "no-cache" }).catch(() => {
         throw new Error("Die Aufgabe lässt sich nicht laden. Bist du online?");
@@ -1094,9 +1118,17 @@ export default function App() {
       if (text.length > 5 * 1024 * 1024) throw new Error("Die Aufgabe ist zu groß.");
       let wert: unknown;
       try { wert = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Aufgabe."); }
-      oeffneAufgabe(projektAusAufgabe(liesAufgabeDatei(wert)));
+      const projekt = projektAusAufgabe(liesAufgabeDatei(wert));
+      // Erst jetzt aus der Adresse nehmen: Scheitert das Laden (zum Beispiel ohne Netz), startet ein
+      // Neuladen den zweiten Versuch, statt dass die Schülerin den Link noch einmal braucht.
+      const bereinigt = new URL(window.location.href);
+      bereinigt.searchParams.delete("aufgabe");
+      window.history.replaceState(null, "", bereinigt);
+      oeffneAufgabe(projekt);
     } catch (fehler) {
-      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Aufgabe lässt sich nicht öffnen." });
+      // Eigene Meldungen sind Deutsch; was der Browser selbst wirft (TypeError …) ist Englisch.
+      const eigene = fehler instanceof Error && !(fehler instanceof TypeError) && !(fehler instanceof DOMException);
+      setToast({ kind: "error", text: eigene ? fehler.message : "Die Aufgabe lässt sich nicht öffnen." });
     }
   }
 
@@ -1130,7 +1162,9 @@ export default function App() {
     ws.highlightBlock(id);
     if (!id) return;
     const block = ws.getBlockById(id) as Blockly.BlockSvg | null;
-    const huelle = block?.getSvgRoot()?.getBoundingClientRect();
+    // Der Umriss des Blocks selbst: Die Gruppe um ihn enthält auch alle Folgeblöcke und wäre bei langen
+    // Programmen fast immer „irgendwo sichtbar“, der Block selbst aber längst aus dem Bild.
+    const huelle = (block?.pathObject?.svgPath ?? block?.getSvgRoot())?.getBoundingClientRect();
     const sicht = ws.getParentSvg().getBoundingClientRect();
     // Liegt der Block außerhalb des sichtbaren Bereichs, wird er ins Bild geholt.
     if (block && huelle && (huelle.bottom < sicht.top || huelle.top > sicht.bottom || huelle.right < sicht.left || huelle.left > sicht.right)) {
@@ -1147,11 +1181,17 @@ export default function App() {
     for (const [id, bereich] of Object.entries(ZUSATZBEREICHE)) {
       if (entwurf.kategorien?.includes(bereich.name)) zusatz.add(id as ZusatzbereichId);
     }
-    speichereAufgabeAlsDatei(
-      { ...entwurf, stufe: stufeRef.current },
-      Blockly.serialization.workspaces.save(ws),
-      { erweiterungen: bereicheRef.current.erweiterungen, zusatzbereiche: [...zusatz] },
-    );
+    try {
+      speichereAufgabeAlsDatei(
+        { ...entwurf, stufe: stufeRef.current },
+        Blockly.serialization.workspaces.save(ws),
+        { erweiterungen: bereicheRef.current.erweiterungen, zusatzbereiche: [...zusatz] },
+      );
+    } catch (fehler) {
+      // Das Fenster bleibt offen, damit die Lehrkraft den Text anpassen kann.
+      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Aufgabe lässt sich nicht speichern." });
+      return;
+    }
     setAufgabeDialogOffen(false);
     setToast({ kind: "ok", text: "Die Aufgabendatei wurde gespeichert. Gib sie an die Klasse weiter." });
   }
@@ -1516,7 +1556,7 @@ export default function App() {
             </button>
             <select
               className="stufe-wahl"
-              value={stufe}
+              value={schraenktEin(aufgabe) ? "aufgabe" : stufe}
               disabled={schraenktEin(aufgabe)}
               aria-label="Stufe: wie viele Blöcke der Werkzeugkasten zeigt"
               title={schraenktEin(aufgabe) ? "Die Aufgabe legt die Blöcke fest" : "Stufe: wie viele Blöcke der Werkzeugkasten zeigt"}
@@ -1528,9 +1568,12 @@ export default function App() {
                 scheduleAutosave();
               }}
             >
-              {(Object.keys(STUFEN) as Stufe[]).map((id) => (
-                <option key={id} value={id} title={STUFEN[id].beschreibung}>{STUFEN[id].name}</option>
-              ))}
+              {schraenktEin(aufgabe)
+                // Die Aufgabe bestimmt die Blöcke; eine Stufe, die nicht gilt, soll nicht angezeigt werden.
+                ? <option value="aufgabe">Aufgabe</option>
+                : (Object.keys(STUFEN) as Stufe[]).map((id) => (
+                  <option key={id} value={id} title={STUFEN[id].beschreibung}>{STUFEN[id].name}</option>
+                ))}
             </select>
             <button
               className="icon-btn sidebar-toggle"
@@ -1817,16 +1860,14 @@ export default function App() {
       )}
 
       {zuruecksetzenFrage && aufgabe && (
-        <div className="dialog-hintergrund" role="presentation">
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="zuruecksetzen-titel">
-            <h2 id="zuruecksetzen-titel">Auf den Anfang zurücksetzen?</h2>
-            <p>Deine Änderungen an „{aufgabe.titel}“ gehen verloren.</p>
-            <div className="dialog-aktionen">
-              <button className="btn-primary" autoFocus onClick={handleAufgabeZuruecksetzen}>Zurücksetzen</button>
-              <button className="btn-secondary" onClick={() => setZuruecksetzenFrage(false)}>Abbrechen</button>
-            </div>
+        <FrageDialog titelId="zuruecksetzen-titel" titel="Auf den Anfang zurücksetzen?" onAbbrechen={() => setZuruecksetzenFrage(false)}>
+          <p>Deine Änderungen an „{aufgabe.titel}“ gehen verloren.</p>
+          <div className="dialog-aktionen">
+            <button className="btn-primary" onClick={handleAufgabeZuruecksetzen}>Zurücksetzen</button>
+            {/* Enter gleich nach dem Öffnen soll nichts zerstören: Der Fokus liegt auf „Abbrechen“. */}
+            <button className="btn-secondary" data-anfangsfokus onClick={() => setZuruecksetzenFrage(false)}>Abbrechen</button>
           </div>
-        </div>
+        </FrageDialog>
       )}
 
       {aufgabeDialogOffen && (
@@ -1838,36 +1879,33 @@ export default function App() {
       )}
 
       {unbekanntFrage && (
-        <div className="dialog-hintergrund" role="presentation">
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="unbekannt-frage-titel">
-            <h2 id="unbekannt-frage-titel">
-              {unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version
-            </h2>
-            <div className="dialog-aktionen">
-              <button
-                className="btn-primary"
-                autoFocus
-                onClick={() => { const { weiter } = unbekanntFrage; setUnbekanntFrage(null); weiter(); }}
-              >
-                Ohne diese Blöcke als Kopie öffnen
-              </button>
-              <button className="text-btn" onClick={() => setUnbekanntFrage(null)}>Abbrechen</button>
-            </div>
+        <FrageDialog
+          titelId="unbekannt-frage-titel"
+          titel={`${unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version`}
+          onAbbrechen={() => setUnbekanntFrage(null)}
+        >
+          <div className="dialog-aktionen">
+            <button
+              className="btn-primary"
+              data-anfangsfokus
+              onClick={() => { const { weiter } = unbekanntFrage; setUnbekanntFrage(null); weiter(); }}
+            >
+              Ohne diese Blöcke als Kopie öffnen
+            </button>
+            <button className="text-btn" onClick={() => setUnbekanntFrage(null)}>Abbrechen</button>
           </div>
-        </div>
+        </FrageDialog>
       )}
 
       {importFrage && (
-        <div className="dialog-hintergrund" role="presentation">
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="import-frage-titel">
-            <h2 id="import-frage-titel">„{importFrage.name}“ gibt es schon</h2>
-            <div className="dialog-aktionen">
-              <button className="btn-primary" autoFocus onClick={() => importErsetzen(importFrage)}>Ersetzen</button>
-              <button className="btn-secondary" onClick={() => importAlsKopie(importFrage)}>Als Kopie öffnen</button>
-              <button className="text-btn" onClick={() => setImportFrage(null)}>Abbrechen</button>
-            </div>
+        <FrageDialog titelId="import-frage-titel" titel={`„${importFrage.name}“ gibt es schon`} onAbbrechen={() => setImportFrage(null)}>
+          <div className="dialog-aktionen">
+            <button className="btn-primary" onClick={() => importErsetzen(importFrage)}>Ersetzen</button>
+            {/* „Ersetzen“ überschreibt das vorhandene Projekt: Der Fokus liegt auf der harmlosen Antwort. */}
+            <button className="btn-secondary" data-anfangsfokus onClick={() => importAlsKopie(importFrage)}>Als Kopie öffnen</button>
+            <button className="text-btn" onClick={() => setImportFrage(null)}>Abbrechen</button>
           </div>
-        </div>
+        </FrageDialog>
       )}
 
       {variablenDialogOffen && (
@@ -1935,7 +1973,7 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={`toast toast-${toast.kind}`} role="status">
+        <div className={`toast toast-${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
           {toast.kind === "ok" ? (
             <HakenIcon className="toast-icon" />
           ) : (

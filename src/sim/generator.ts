@@ -85,7 +85,7 @@ javascriptGenerator.forBlock["procedures_defnoreturn"] = (block) => {
   const rumpf = javascriptGenerator.statementToCode(block, "STACK");
   // definitions_ ist in Blocklys Typen geschützt, wird aber von allen Generatoren so benutzt.
   (javascriptGenerator as unknown as { definitions_: Record<string, string> }).definitions_[`%${name}`] =
-    `async function ${name}() {\n  ${M}.funktionStart();\n${rumpf}  ${M}.funktionEnde();\n}`;
+    `async function ${name}() {\n  await ${M}.funktionStart();\n${rumpf}  ${M}.funktionEnde();\n}`;
   return null;
 };
 
@@ -394,6 +394,9 @@ export function generateSimJs(workspace: Blockly.Workspace): string {
   // Vor jeder Anweisung meldet sich der Block beim Simulator: So lässt sich der Ablauf
   // verlangsamen, Schritt für Schritt gehen und bei einem Fehler der Block zeigen.
   javascriptGenerator.STATEMENT_PREFIX = `await ${M}.block(%1);\n`;
+  // Blockly setzt die Id in einfache Anführungszeichen, ohne sie zu schützen. Eine Id aus einer
+  // fremden Datei könnte dann Programmcode einschleusen; als JSON-Zeichenkette bleibt sie Text.
+  javascriptGenerator.injectId = (text, block) => text.replace(/%1/g, () => JSON.stringify(block.id));
   // Jede Schleife — auch „wiederhole solange" aus dem Standardkatalog —
   // bekommt einen Atemzug an den Anfang. Ohne ihn friert eine Schleife ohne
   // Warte-Block die Seite ein und ließe sich nicht mehr anhalten.

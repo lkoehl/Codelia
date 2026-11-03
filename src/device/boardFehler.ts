@@ -14,8 +14,8 @@ const UEBERSETZUNGEN: [RegExp, (meldung: string) => string][] = [
   [/^NameError/, (m) => {
     const name = /name '(.+?)' (?:isn't|is not) defined/.exec(m)?.[1];
     return name
-      ? `Der Name „${name}“ ist dem Calliope unbekannt. Hast du die Variable angelegt, bevor du sie benutzt?`
-      : "Ein Name ist dem Calliope unbekannt. Hast du die Variable angelegt, bevor du sie benutzt?";
+      ? `Der Name „${name}“ ist dem Calliope unbekannt. Hast du die Variable oder Funktion angelegt, bevor du sie benutzt?`
+      : "Ein Name ist dem Calliope unbekannt. Hast du die Variable oder Funktion angelegt, bevor du sie benutzt?";
   }],
   [/^ZeroDivisionError/, () => "Durch 0 kannst du nicht teilen. Ändere die Zahl im Rechenblock."],
   [/^IndexError/, () => "Diese Position gibt es in der Liste nicht. Die Positionen beginnen bei 0."],

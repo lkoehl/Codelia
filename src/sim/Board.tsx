@@ -130,7 +130,9 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
     <svg
       className="board"
       viewBox="-134 -134 268 268"
-      role="img"
+      // „img“ würde die Tasten darin für Screenreader verstecken (Kinder einer Grafik sind
+      // nicht bedienbar); eine Gruppe lässt sie als Schaltflächen sichtbar.
+      role="group"
       aria-label="Calliope mini 3"
     >
       <defs>
@@ -452,7 +454,8 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
           Logo-Taste. Beim mini 3 sitzt sie auf der Rückseite. */}
       <g
         transform="translate(-66 24) rotate(-58)"
-        {...halten((an) => m.logoBeruehren(an), "Logo berühren")}
+        // Der Name enthält den sichtbaren Schriftzug („Beschriftung im Namen“, WCAG 2.5.3).
+        {...halten((an) => m.logoBeruehren(an), "Calliope mini Logo berühren")}
       >
         <rect
           x="-17"
@@ -462,23 +465,15 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
           rx="4"
           fill={m.logoBeruehrt ? "#4c515b" : "transparent"}
         />
-        <text
-          x="0"
-          y="-5"
-          className="board-logo-klein"
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          CALLIOPE
-        </text>
-        <text
-          x="0"
-          y="5"
-          className="board-logo-text"
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          mini
+        {/* Ein Text mit zwei Zeilen statt zwei Texten: Nur so liest man den Schriftzug als
+            „CALLIOPE mini“ mit Leerzeichen, wie ihn der Name der Schaltfläche enthält. */}
+        <text className="board-logo-klein" textAnchor="middle" dominantBaseline="central">
+          <tspan x="0" y="-5" dominantBaseline="central">
+            CALLIOPE
+          </tspan>{" "}
+          <tspan x="0" y="5" className="board-logo-text" dominantBaseline="central">
+            mini
+          </tspan>
         </text>
       </g>
     </svg>

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aufgabeAusBeispiel } from '../src/project/examples.ts';
 import { importiereProjekt, importiereDatei, importiereProjektsammlung } from '../src/project/file.ts';
-import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, schraenktEin } from '../src/project/aufgabe.ts';
+import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf, schraenktEin, speichereAufgabeAlsDatei } from '../src/project/aufgabe.ts';
 import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
@@ -29,11 +29,25 @@ import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
 
 (fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
 Blockly.defineBlocksWithJsonArray(blockDefinitions);
+// Ablauf der Prüfungen: Eine rote Prüfung bricht die übrigen nicht ab; am Ende steht die Liste aller
+// Fehlschläge, und der Exit-Code ist 1. Mit NUR=Muster (ein Suchmuster für den Namen) läuft nur ein Teil,
+// etwa:  NUR="Schritt für Schritt" npm run check:regressions
 let bestanden = 0;
+const fehlschlaege = [];
+const nurMuster = process.env.NUR ? new RegExp(process.env.NUR, 'i') : null;
 async function pruefung(name, fn) {
-  await fn();
-  bestanden++;
-  console.log(`✓ ${name}`);
+  if (nurMuster && !nurMuster.test(name)) return;
+  const start = performance.now();
+  try {
+    await fn();
+    bestanden++;
+    const dauer = performance.now() - start;
+    console.log(`✓ ${name}${dauer > 1000 ? ` (${(dauer / 1000).toFixed(1)} s)` : ''}`);
+  } catch (fehler) {
+    fehlschlaege.push({ name, fehler });
+    console.log(`✗ ${name}`);
+    console.log(String(fehler?.message ?? fehler).split('\n').slice(0, 12).map((zeile) => `    ${zeile}`).join('\n'));
+  }
 }
 function arbeitsraum(programm = defaultProgram) {
   const ws = new Blockly.Workspace();
@@ -638,6 +652,26 @@ await pruefung('Aufgabendatei: Speichern und wieder Lesen ergibt dieselbe Aufgab
   assert.equal(findeAufgabenProjekt('andere'), null);
   assert.equal(ladeProjekt(projekt.id).aufgabe.titel, 'Würfel');
 });
+await pruefung('Aufgabendatei: Eine Einschränkung ohne brauchbaren Inhalt wird abgelehnt', () => {
+  for (const kaputt of [{ kategorien: ['anzeige'] }, { kategorien: [] }, { kategorien: [], bloecke: [] }, { bloecke: ['kein-typ!'] }]) {
+    assert.throws(() => liesAufgabeDatei(aufgabeJson(kaputt)), /Bereiche|Blöcke|keinen einzigen/, JSON.stringify(kaputt));
+  }
+  // Nur Einzelblöcke ohne ganze Bereiche ist in Ordnung.
+  assert.deepEqual(liesAufgabeDatei(aufgabeJson({ kategorien: [], bloecke: ['controls_if'] })).bloecke, ['controls_if']);
+});
+await pruefung('Aufgabendatei: Der Entwurf wird vor dem Speichern geprüft, damit die Datei lesbar bleibt', () => {
+  const ok = { titel: 'T', schritte: ['a'] };
+  assert.equal(pruefeEntwurf(ok), null);
+  for (const [entwurf, muster] of [
+    [{ ...ok, titel: 'x'.repeat(101) }, /Titel ist zu lang/],
+    [{ ...ok, schritte: Array(21).fill('s') }, /höchstens 20 Schritte/],
+    [{ ...ok, schritte: ['x'.repeat(601)] }, /Schritt 1 ist zu lang/],
+    [{ ...ok, zusatz: 'x'.repeat(601) }, /Zusatzaufgabe/],
+    [{ ...ok, schritte: [' '] }, /mindestens einen Schritt/],
+  ]) assert.match(pruefeEntwurf(entwurf), muster);
+  // Das Speichern bricht ab, bevor eine Datei entsteht (hier gäbe es mangels Browser auch keinen Download).
+  assert.throws(() => speichereAufgabeAlsDatei({ ...ok, schritte: Array(21).fill('s') }, defaultProgram, { erweiterungen: [], zusatzbereiche: [] }), /höchstens 20/);
+});
 await pruefung('Aufgabe schränkt den Werkzeugkasten ein: Bereiche, Einzelblöcke, Variablen', () => {
   const namen = k => k.contents.map(c => c.name ?? c.custom);
   const nurAnzeige = baueWerkzeugkasten([], [], 'standard', { kategorien: ['Anzeige', 'Variablen'] });
@@ -906,4 +940,79 @@ for (const name of ['m', 'display', 'sleep', 'funk_nachricht', 'servoboard', 'Gr
     m.ausFunknetzEntfernen(); ws.dispose();
   });
 }
-console.log(`${bestanden} Regressionen erfolgreich geprüft.`);
+// Befunde der unabhängigen Prüfung von Phase 5.
+await pruefung('Schritt für Schritt: Ein Neustart mitten im Warten lässt den neuen Lauf nicht hängen', async () => {
+  const ws = zweiAnzeigen();
+  const m = new Maschine(); const ausgabe = [];
+  m.laufschrift = async t => { ausgabe.push(t); }; m.atme = async () => {};
+  m.setzeTempo('schritt'); m.zuruecksetzen();
+  const erster = new AsyncFunction('m', generateSimJs(ws))(m);
+  await kurzWarten();
+  assert.ok(m.wartetAufSchritt);
+  // Genau die Reihenfolge der Oberfläche: aufräumen und neu starten im selben Atemzug.
+  m.anhalten(); m.zuruecksetzen();
+  const zweiter = new AsyncFunction('m', generateSimJs(ws))(m);
+  await assert.rejects(erster, e => e instanceof SimGestoppt);
+  await kurzWarten();
+  assert.ok(m.wartetAufSchritt, 'Der neue Lauf wartet auf „Weiter“');
+  m.weiter(); await kurzWarten();
+  assert.deepEqual(ausgabe, ['A']);
+  m.weiter(); await zweiter;
+  assert.deepEqual(ausgabe, ['A', 'B']);
+  m.ausFunknetzEntfernen(); ws.dispose();
+});
+for (const boeseId of ["x');globalThis.__eingedrungen=1;('", 'a"b', 'a\\b', 'zeile\nzwei', "${globalThis.__eingedrungen=1}"]) {
+  // „${…}“ besteht nur aus Zeichen des Blockly-Alphabets und ist darum eine zulässige Id; im Code steht sie
+  // in doppelten Anführungszeichen und wird nie ausgewertet.
+  const zulaessig = boeseId.startsWith('${');
+  await pruefung(`Block-Id ${JSON.stringify(boeseId)} führt keinen fremden Code aus`, async () => {
+    delete globalThis.__eingedrungen;
+    const programm = { blocks: { blocks: [{ type: 'codelia_on_start', id: 'start',
+      next: { block: { ...zeigeText(textBlock('A')), id: boeseId } } }] } };
+    // Der Import lehnt die Id ab …
+    if (!zulaessig) assert.throws(() => pruefeArbeitsraum(programm), /Block-IDs/);
+    // … und selbst im Arbeitsraum (ohne Prüfung geladen) bleibt die Id im erzeugten Code eine Zeichenkette.
+    const ws = arbeitsraum(programm);
+    const m = new Maschine(); const ausgabe = []; const gesehen = [];
+    m.laufschrift = async t => { ausgabe.push(t); }; m.atme = async () => {};
+    m.beobachteBloecke(id => gesehen.push(id));
+    m.setzeTempo('langsam'); m.schlafe = async () => {}; m.zuruecksetzen();
+    await new AsyncFunction('m', generateSimJs(ws))(m);
+    assert.equal(globalThis.__eingedrungen, undefined, 'fremder Code wurde ausgeführt');
+    assert.deepEqual(ausgabe, ['A']);
+    assert.deepEqual(gesehen, [boeseId]);
+    m.ausFunknetzEntfernen(); ws.dispose();
+  });
+}
+await pruefung('Alle mitgelieferten Programme haben Block-Ids aus dem Blockly-Alphabet', () => {
+  for (const p of [defaultProgram, ...beispielprogramme.map(b => b.workspace), ...lernreihe.map(l => l.workspace)]) {
+    assert.ok(pruefeArbeitsraum(p));
+  }
+});
+
+await pruefung('Variable löschen: Der Zähler einer Zählschleife lässt sich löschen, ohne dass Blockly abbricht', () => {
+  Blockly.dialog.setConfirm((_text, rueckruf) => rueckruf(true));
+  const ws = arbeitsraum({
+    variables: [{ name: 'i', id: 'vi', type: 'Zahl' }],
+    blocks: { blocks: [{ type: 'codelia_on_start', id: 'start',
+      inputs: { DECLARATIONS: inp({ type: 'codelia_var_number_declare', id: 'deklaration', fields: { VAR: { id: 'vi' } }, inputs: { VALUE: inp(num(0)) } }) },
+      next: { block: { type: 'codelia_for', id: 'schleife', fields: { VAR: { id: 'vi' } },
+        inputs: { VON: inp(num(1)), BIS: inp(num(3)), SCHRITT: inp(num(1)),
+          DO: inp({ type: 'codelia_display_number', id: 'zeige', inputs: { NUM: inp({ type: 'codelia_var_number_get', id: 'lesen', fields: { VAR: { id: 'vi' } } }) } }) } } } }] },
+  });
+  assert.equal(ws.getVariableUsesById('vi').length, 3);
+  ws.deleteVariableById('vi');
+  assert.equal(ws.getVariableById('vi'), null, 'die Variable ist gelöscht');
+  assert.equal(ws.getBlockById('schleife'), null, 'die Schleife mit der Variable ist mitgelöscht');
+  assert.equal(ws.getBlockById('lesen'), null);
+  assert.ok(ws.getBlockById('start'), 'der Startblock bleibt');
+  ws.dispose();
+});
+
+if (fehlschlaege.length) {
+  console.log(`\n${fehlschlaege.length} von ${bestanden + fehlschlaege.length} Prüfungen sind fehlgeschlagen:`);
+  for (const { name } of fehlschlaege) console.log(`  ✗ ${name}`);
+  process.exitCode = 1;
+} else {
+  console.log(`${bestanden} Regressionen erfolgreich geprüft.`);
+}

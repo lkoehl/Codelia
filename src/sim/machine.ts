@@ -247,9 +247,11 @@ export class Maschine implements FunkEmpfaenger {
     this.wartetAufSchritt = true;
     this.sofortGeaendert();
     await new Promise<void>((weiter) => { this.schrittTor = weiter; });
+    // Erst prüfen, dann aufräumen: Ist der Lauf inzwischen ersetzt, gehören Tor und Wartezeichen
+    // dem neuen Lauf. Räumte der alte vorher auf, bliebe der neue ohne „Weiter“ hängen.
+    if (this.gestoppt || this.laufNummer !== meinLauf) throw new SimGestoppt();
     this.schrittTor = null;
     this.wartetAufSchritt = false;
-    if (this.gestoppt || this.laufNummer !== meinLauf) throw new SimGestoppt();
     this.sofortGeaendert();
   }
 
@@ -262,11 +264,16 @@ export class Maschine implements FunkEmpfaenger {
 
   private aufrufTiefe = 0;
 
-  /** Beim Betreten einer Funktion: Eine Funktion, die sich endlos selbst ruft, soll nicht die Seite blockieren. */
-  funktionStart(): void {
+  /**
+   * Beim Betreten einer Funktion: Eine Funktion, die sich endlos selbst ruft, soll nicht die Seite
+   * blockieren. Auch ohne Schleife gibt es hier einen Atemzug, damit sich selbst eine sehr lange
+   * Rechnung noch anhalten lässt.
+   */
+  async funktionStart(): Promise<void> {
     if (++this.aufrufTiefe > MAX_AUFRUFTIEFE) {
       throw new SimFehler("Eine Funktion ruft sich immer wieder selbst auf. Prüfe, ob sie irgendwann aufhört.");
     }
+    await this.atme();
   }
 
   funktionEnde(): void {
@@ -325,6 +332,7 @@ export class Maschine implements FunkEmpfaenger {
     this.gestoppt = true;
     this.laeuft = false;
     this.schrittTor?.();
+    this.schrittTor = null;
     this.wartetAufSchritt = false;
     this.lautsprecher.aus();
     this.klang = null;
@@ -358,10 +366,16 @@ export class Maschine implements FunkEmpfaenger {
 
   // ---------- Zeit ----------
 
+  /**
+   * Nur für Tests: Mit 20 läuft jede Wartezeit (auch der Textlauf über die Matrix) zwanzigmal so schnell.
+   * Im Unterricht bleibt es bei 1.
+   */
+  zeitfaktor = 1;
+
   /** Wartet — und bricht ab, sobald das Programm angehalten wird. */
   async schlafe(ms: number): Promise<void> {
     if (this.gestoppt) throw new SimGestoppt();
-    const dauer = Number(ms);
+    const dauer = Number(ms) / (this.zeitfaktor > 0 ? this.zeitfaktor : 1);
     if (!Number.isFinite(dauer) || dauer <= 0) {
       return this.atme();
     }

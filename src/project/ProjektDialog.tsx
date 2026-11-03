@@ -340,7 +340,13 @@ export function ProjektDialog(props: Props) {
                   </strong>
                   <span>{beispiel.beschreibung}</span>
                 </div>
-                <button className="btn-secondary" onClick={() => onBeispielOeffnen(beispiel)}>Öffnen</button>
+                <button
+                  className="btn-secondary"
+                  aria-label={`Programm ${beispiel.reihe?.nummer}: ${beispiel.name} öffnen`}
+                  onClick={() => onBeispielOeffnen(beispiel)}
+                >
+                  Öffnen
+                </button>
               </li>
             ))}
           </ol>
@@ -361,6 +367,7 @@ export function ProjektDialog(props: Props) {
                 </div>
                 <button
                   className="btn-secondary"
+                  aria-label={`${beispiel.name} öffnen`}
                   onClick={() => onBeispielOeffnen(beispiel)}
                 >
                   Öffnen

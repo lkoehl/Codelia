@@ -25,9 +25,9 @@ export const AUFGABE_TYP = "codelia-aufgabe";
 const AUFGABE_FORMAT = 1;
 
 /** Grenzen, damit eine kaputte oder riesige Datei die Oberfläche nicht sprengt. */
-const MAX_TITEL = 100;
-const MAX_TEXT = 600;
-const MAX_SCHRITTE = 20;
+export const MAX_TITEL = 100;
+export const MAX_TEXT = 600;
+export const MAX_SCHRITTE = 20;
 const MAX_BLOECKE = 300;
 
 export interface AufgabenInfo {
@@ -107,6 +107,18 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
   const bloecke = stringListe(roh.bloecke, "bloecke", undefined, /^[A-Za-z0-9_]+$/);
   const erweiterungen = stringListe(roh.erweiterungen, "erweiterungen", new Set(Object.keys(ERWEITERUNGEN))) as ErweiterungId[] | undefined;
   const zusatzbereiche = stringListe(roh.zusatzbereiche, "zusatzbereiche", new Set(Object.keys(ZUSATZBEREICHE))) as ZusatzbereichId[] | undefined;
+  // Eine Einschränkung, von der nichts übrig bleibt, ließe einen leeren Werkzeugkasten zurück,
+  // den auch „Zurücksetzen“ nicht retten kann. Dann lieber ablehnen und sagen, woran es liegt.
+  const eingetragen = (w: unknown) => (Array.isArray(w) ? w.length : 0);
+  if (eingetragen(roh.kategorien) > 0 && kategorien?.length === 0 && !bloecke?.length) {
+    throw new Error("In der Aufgabe stehen Bereiche, die diese Fassung von Codelia nicht kennt. Lade die Seite neu oder bitte um eine aktuelle Aufgabendatei.");
+  }
+  if (eingetragen(roh.bloecke) > 0 && bloecke?.length === 0 && !kategorien?.length) {
+    throw new Error("In der Aufgabe stehen Blöcke, die Codelia nicht kennt.");
+  }
+  if ((kategorien !== undefined || bloecke !== undefined) && !kategorien?.length && !bloecke?.length) {
+    throw new Error("Die Aufgabe erlaubt keinen einzigen Block. Erlaube mindestens einen Bereich.");
+  }
 
   const id = kurzerText(roh.id, "Kennung", 80) ?? neueId();
   const info: AufgabenInfo = {
@@ -165,6 +177,33 @@ export function aufgabeDateiname(titel: string): string {
   return (sauber || "aufgabe") + AUFGABE_DATEIENDUNG;
 }
 
+/**
+ * Prüft den Entwurf, bevor eine Datei daraus wird: Was hier durchgeht, lässt sich auch wieder öffnen.
+ * Gibt eine Meldung für die Lehrkraft zurück oder null, wenn alles passt.
+ */
+export function pruefeEntwurf(entwurf: AufgabenEntwurf): string | null {
+  const grenze = (text: string | undefined, name: string) =>
+    (text?.trim().length ?? 0) > MAX_TEXT ? `„${name}“ ist zu lang (höchstens ${MAX_TEXT} Zeichen).` : null;
+  if (!entwurf.titel.trim()) return "Gib der Aufgabe einen Titel.";
+  if (entwurf.titel.trim().length > MAX_TITEL) return `Der Titel ist zu lang (höchstens ${MAX_TITEL} Zeichen).`;
+  const schritte = entwurf.schritte.map((s) => s.trim()).filter(Boolean);
+  if (!schritte.length) return "Schreibe mindestens einen Schritt, eine pro Zeile.";
+  if (schritte.length > MAX_SCHRITTE) return `Es sind höchstens ${MAX_SCHRITTE} Schritte möglich (jetzt ${schritte.length}).`;
+  const langerSchritt = schritte.findIndex((s) => s.length > MAX_TEXT);
+  if (langerSchritt >= 0) return `Schritt ${langerSchritt + 1} ist zu lang (höchstens ${MAX_TEXT} Zeichen). Teile ihn in zwei Schritte.`;
+  return grenze(entwurf.ziel, "Ziel") ?? grenze(entwurf.zusatz, "Zusatzaufgabe");
+}
+
+/** Schreibt die Aufgabendatei. Wirft, wenn die Datei sich nicht wieder öffnen ließe (dann wird nichts gespeichert). */
 export function speichereAufgabeAlsDatei(entwurf: AufgabenEntwurf, workspace: object, bereiche: ProjektBereiche): void {
-  ladeDateiHerunter(aufgabeAlsText(entwurf, workspace, bereiche), aufgabeDateiname(entwurf.titel));
+  const meldung = pruefeEntwurf(entwurf);
+  if (meldung) throw new Error(meldung);
+  const text = aufgabeAlsText(entwurf, workspace, bereiche);
+  // Probe: Was die Klasse später öffnet, muss auch die Lehrkraft jetzt öffnen können.
+  try {
+    liesAufgabeDatei(JSON.parse(text));
+  } catch (fehler) {
+    throw new Error(`Diese Aufgabe lässt sich nicht speichern. ${fehler instanceof Error ? fehler.message : ""}`.trim());
+  }
+  ladeDateiHerunter(text, aufgabeDateiname(entwurf.titel));
 }

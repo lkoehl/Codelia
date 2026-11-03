@@ -14,6 +14,8 @@
   --accent-strong: #a63f24;
   --accent-ink: #a63f24;
   --ok: #1d8a62;
+  /* Weißer Text auf --ok hat nur 4,3 : 1; auf dieser Variante 5,3 : 1. */
+  --ok-strong: #187a58;
   --danger: #c94a3d;
   --radius: 12px;
   --shadow: 0 1px 2px oklch(0.42 0.06 45 / 0.07), 0 10px 26px oklch(0.42 0.06 45 / 0.09);
@@ -716,8 +718,10 @@ body {
   font-size: 0.95rem;
   line-height: 1.4;
   color: #fff;
-  background: var(--ok);
+  background: var(--ok-strong);
   box-shadow: var(--shadow);
+  /* Über Fenstern und deren Hintergrund: Eine Meldung hinter einem Fenster liest niemand. */
+  z-index: 300;
   animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
@@ -832,7 +836,8 @@ body {
 }
 
 .btn-primary:disabled,
-.btn-secondary:disabled {
+.btn-secondary:disabled,
+.btn-primary[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
   transform: none;
@@ -2103,9 +2108,12 @@ button:focus-visible, summary:focus-visible {
   gap: 0.7rem;
 }
 
-.reihe-nummer {
+/* Mit „.lernreihe“ davor, sonst gewinnt „.beispielliste span“ (graue kleine Schrift, Block). */
+.lernreihe .reihe-nummer {
   display: inline-grid;
   place-items: center;
+  margin: 0;
+  line-height: 1;
   width: 1.9rem;
   height: 1.9rem;
   border-radius: 50%;

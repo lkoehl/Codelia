@@ -1,10 +1,11 @@
 // Eine Lehrkraft macht aus dem offenen Programm eine Aufgabe für die Klasse:
 // Titel und Text eingeben, Bereiche des Werkzeugkastens wählen, Datei speichern.
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { bereichsnamen } from "../blocks/toolbox";
 import { SchliessenIcon } from "../icons";
 import { InfoIcon } from "../ui/InfoIcon";
-import type { AufgabenEntwurf } from "./aufgabe";
+import { useDialogFokus } from "../ui/useDialogFokus";
+import { MAX_SCHRITTE, MAX_TEXT, MAX_TITEL, pruefeEntwurf, type AufgabenEntwurf } from "./aufgabe";
 
 interface Props {
   titelVorschlag: string;
@@ -14,22 +15,15 @@ interface Props {
 
 export function AufgabeErstellenDialog({ titelVorschlag, onSpeichern, onSchliessen }: Props) {
   const bereiche = bereichsnamen();
-  const [titel, setTitel] = useState(titelVorschlag);
+  const [titel, setTitel] = useState(titelVorschlag.slice(0, MAX_TITEL));
   const [ziel, setZiel] = useState("");
   const [schritte, setSchritte] = useState("");
   const [zusatz, setZusatz] = useState("");
   const [gewaehlt, setGewaehlt] = useState<Set<string>>(() => new Set(bereiche));
   const [fehler, setFehler] = useState<string | null>(null);
-  const titelRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    titelRef.current?.focus();
-    const beiTaste = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onSchliessen();
-    };
-    window.addEventListener("keydown", beiTaste);
-    return () => window.removeEventListener("keydown", beiTaste);
-  }, [onSchliessen]);
+  // Fokus nur beim Öffnen (nicht bei jedem neuen Zeichnen der Seite), Tab bleibt im Fenster, Escape schließt.
+  const fensterRef = useDialogFokus<HTMLFormElement>(onSchliessen);
+  const schritteZaehler = schritte.split("\n").map((z) => z.trim()).filter(Boolean).length;
 
   function umschalten(name: string) {
     setGewaehlt((vorher) => {
@@ -42,23 +36,25 @@ export function AufgabeErstellenDialog({ titelVorschlag, onSpeichern, onSchliess
   function absenden(event: FormEvent) {
     event.preventDefault();
     const zeilen = schritte.split("\n").map((z) => z.trim()).filter(Boolean);
-    if (!titel.trim()) return setFehler("Gib der Aufgabe einen Titel.");
-    if (!zeilen.length) return setFehler("Schreibe mindestens einen Schritt, eine pro Zeile.");
-    if (!gewaehlt.size) return setFehler("Erlaube mindestens einen Bereich.");
     const alleErlaubt = gewaehlt.size === bereiche.length;
-    onSpeichern({
+    const entwurf: AufgabenEntwurf = {
       titel: titel.trim(),
       ziel: ziel.trim() || undefined,
       schritte: zeilen,
       zusatz: zusatz.trim() || undefined,
       // Alles angehakt heißt: keine Einschränkung, es gilt die Stufe.
       kategorien: alleErlaubt ? undefined : bereiche.filter((b) => gewaehlt.has(b)),
-    });
+    };
+    // Dieselben Grenzen wie beim Öffnen: Was hier durchgeht, lässt sich auch wieder lesen.
+    const meldung = pruefeEntwurf(entwurf) ?? (gewaehlt.size ? null : "Erlaube mindestens einen Bereich.");
+    if (meldung) return setFehler(meldung);
+    onSpeichern(entwurf);
   }
 
   return (
     <div className="dialog-hintergrund" role="presentation">
       <form
+        ref={fensterRef}
         className="dialog aufgabe-dialog"
         onSubmit={absenden}
         role="dialog"
@@ -79,16 +75,19 @@ export function AufgabeErstellenDialog({ titelVorschlag, onSpeichern, onSchliess
         </div>
 
         <label className="form-label" htmlFor="aufgabe-titel">Titel</label>
-        <input id="aufgabe-titel" ref={titelRef} className="form-input" value={titel} maxLength={100} onChange={(e) => { setTitel(e.target.value); setFehler(null); }} />
+        <input id="aufgabe-titel" data-anfangsfokus className="form-input" value={titel} maxLength={MAX_TITEL} onChange={(e) => { setTitel(e.target.value); setFehler(null); }} />
 
         <label className="form-label" htmlFor="aufgabe-ziel">Ziel (ein Satz, freiwillig)</label>
-        <input id="aufgabe-ziel" className="form-input" value={ziel} maxLength={600} onChange={(e) => setZiel(e.target.value)} placeholder="Du kannst …" />
+        <input id="aufgabe-ziel" className="form-input" value={ziel} maxLength={MAX_TEXT} onChange={(e) => setZiel(e.target.value)} placeholder="Du kannst …" />
 
-        <label className="form-label" htmlFor="aufgabe-schritte">Schritte (eine Zeile je Schritt)</label>
+        <label className="form-label" htmlFor="aufgabe-schritte">
+          Schritte (eine Zeile je Schritt, höchstens {MAX_SCHRITTE})
+          {schritteZaehler > MAX_SCHRITTE && <strong className="form-fehler"> · jetzt {schritteZaehler}</strong>}
+        </label>
         <textarea id="aufgabe-schritte" className="form-input" rows={5} value={schritte} onChange={(e) => { setSchritte(e.target.value); setFehler(null); }} />
 
         <label className="form-label" htmlFor="aufgabe-zusatz">Zusatzaufgabe (freiwillig)</label>
-        <input id="aufgabe-zusatz" className="form-input" value={zusatz} maxLength={600} onChange={(e) => setZusatz(e.target.value)} />
+        <input id="aufgabe-zusatz" className="form-input" value={zusatz} maxLength={MAX_TEXT} onChange={(e) => setZusatz(e.target.value)} />
 
         <fieldset className="aufgabe-bereiche">
           <legend className="form-label">

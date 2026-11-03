@@ -60,13 +60,20 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
   const [stumm, setStumm] = useState(false);
   const [lage, setLage] = useState<Lage>({ x: 0, y: 0 });
   const protokollRef = useRef<HTMLPreElement>(null);
-  useEffect(() => {
-    if (pausiert) maschine.anhalten();
-  }, [pausiert, maschine]);
 
   // Tempo und Hervorhebung des laufenden Blocks
   const [tempo, setTempo] = useState<Tempo>("normal");
   useEffect(() => { maschine.setzeTempo(tempo); }, [tempo, maschine]);
+
+  // Ist der Simulator nicht zu sehen, ruht er: Der Lauf ist beendet, und eine Änderung der Blöcke
+  // startet ihn nicht heimlich neu. Ausnahme „Langsam“ und „Schritt“: Dort schaut man im Editor
+  // auf den markierten Block und erwartet, dass es dort weitergeht.
+  const ruht = pausiert && tempo === "normal";
+  useEffect(() => {
+    if (!ruht) return;
+    maschine.anhalten();
+    setLauf(0);
+  }, [ruht, maschine]);
   const onBlockRef = useRef(onBlock);
   onBlockRef.current = onBlock;
   useEffect(() => {
@@ -183,7 +190,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
     hatScd40 || eingaben.bodenfeuchte || eingaben.ultraschall;
 
   const status = maschine.laeuft
-    ? "läuft"
+    ? maschine.wartetAufSchritt ? "wartet auf „Weiter“" : "läuft"
     : fehler
       ? "gestoppt"
       : durchgelaufen
@@ -228,8 +235,16 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
           <p><strong>Langsam</strong> zeigt jeden Block, während er läuft. <strong>Schritt für Schritt</strong> hält nach jedem Block an: Mit „Weiter“ geht es einen Block weiter.</p>
           <p>Bei einem Fehler bleibt der Block markiert, an dem es passiert ist.</p>
         </InfoIcon>
-        {maschine.wartetAufSchritt && (
-          <button className="btn-primary btn-klein" onClick={() => maschine.weiter()}>Weiter</button>
+        {tempo === "schritt" && maschine.laeuft && (
+          // Der Knopf bleibt während des Laufs stehen und ist nur ausgegraut, solange ein Block arbeitet:
+          // Würde er verschwinden, verlöre die Tastatur nach jedem Schritt den Fokus.
+          <button
+            className="btn-primary btn-klein"
+            aria-disabled={!maschine.wartetAufSchritt}
+            onClick={() => { if (maschine.wartetAufSchritt) maschine.weiter(); }}
+          >
+            Weiter
+          </button>
         )}
       </div>
 
