@@ -27,6 +27,8 @@ import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklaration
 import { generatePython } from '../src/blocks/generator.ts';
 import { generateSimJs } from '../src/sim/generator.ts';
 import { Maschine, SimFehler, SimGestoppt } from '../src/sim/machine.ts';
+import { Funknetz } from '../src/sim/radio.ts';
+import { elementAlsText, ganzeZahl, rechne, textInListe, vergleiche, zahlAusText, zahlInListe } from '../src/sim/values.ts';
 import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
 import { bewerte, formatiereGroesse } from '../src/pwa/geraetepruefung.ts';
 import { bewerteProbe } from '../src/pwa/boardpruefung.ts';
@@ -461,8 +463,29 @@ const funktionRuftFunktion = mitFunktionen(
   funktionDef('Größe zeigen', show(num(7)), aufruf('Zwei mal')),
   funktionDef('Zwei mal', show(num(8))));
 const endlosRekursion = mitFunktionen(program(aufruf('Immer wieder')), funktionDef('Immer wieder', aufruf('Immer wieder')));
+// Phase 4 der Roadmap (Simulator gleich Board): Bausteine für Listen aus Text, Vergleiche, Warten und Variablen ohne Wert.
+const listText = (...texte) => ({ type: 'lists_create_with', extraState: { itemCount: texte.length }, inputs: Object.fromEntries(texte.map((t, i) => ['ADD' + i, inp(textBlock(t))])) });
+const listeLeer = () => ({ type: 'lists_create_empty' });
+// Eine Liste als Text: „Text verbinden“ ruft text_von() auf, auf dem Board also str(liste).
+const listeAlsText = liste => zeigeText({ type: 'text_join', extraState: { itemCount: 2 }, inputs: { ADD0: inp(liste), ADD1: inp(textBlock('')) } });
+const vergleich = (op, a, b) => ({ type: 'logic_compare', fields: { OP: op }, inputs: { A: inp(a), B: inp(b) } });
+const wennZeige = (bedingung, zahl = 1) => ({ type: 'controls_if', inputs: { IF0: inp(bedingung), DO0: inp(show(num(zahl))) } });
+const warteMit = block => ({ type: 'codelia_wait', inputs: { TIME: inp(block) } });
+const ohneWert = () => ({ type: 'codelia_var_number_get', fields: { VAR: { id: 'va' } } });
+const mitLeererVariable = (...blocks) => mitVariable({ name: 'a', id: 'va', type: 'Zahl' },
+  { type: 'codelia_var_number_declare', fields: { VAR: { id: 'va' } }, inputs: { VALUE: inp(ohneWert()) } }, ...blocks);
 // Feste Erwartungen: Beide Seiten müssen nicht nur übereinstimmen, sondern das Richtige zeigen.
 const ERWARTET = {
+  'Rundung genau auf halber Stelle: 1/32': ['0.0312'], 'Rundung genau auf halber Stelle: 3/32': ['0.0938'],
+  'Rundung genau auf halber Stelle: 5/32': ['0.1562'], 'Rundung genau auf halber Stelle, negativ': ['-0.0312'], 'Rundung genau auf halber Stelle, negativ: 3/32': ['-0.0938'],
+  'Zahl aus Text mit Unterstrich': ['1000'],
+  'Text aus Liste mit Apostroph': [String.raw`["it's", 'a\\b', 'x']`], 'Text aus Liste mit beiden Anführungszeichen': [String.raw`['it\'s "q"']`],
+  'Listen vergleichen: leer gleich leer': ['1'], 'Listen vergleichen: gleicher Inhalt': ['1'], 'Listen vergleichen: verschieden': ['1'],
+  'Listen ordnen nach Zahlen, nicht nach Text': [], 'Listen ordnen: Zahl für Zahl': ['1'],
+  'Zahl gleich Text ist falsch': [], 'Wahrheitswert gleich Zahl': ['1'],
+  'Wartezeit aus Zahltext einer Liste': ['5'], 'Wiederholung mit Zahltext': ['7', '7', '7'],
+  'Variable ohne Wert anzeigen': ['None'],
+  'Zahl aus Text mit einer Zahl aus der Liste': ['7'], 'Zahl aus Text mit einer Kommazahl aus der Liste': ['2'],
   'Division ohne .0': ['3'], 'Division mit Rest': ['3.5'], 'Drittel auf vier Stellen': ['0.3333'],
   'Text mit Kommazahl': ['Wert: 3'], 'Text aus Zahl': ['2.5'], 'Zahl aus Text': ['42'], 'Kommazahl aus Text': ['7'],
   'Zählschleife aufwärts': ['1', '2', '3', '4', '4'], 'Zählschleife abwärts mit Schritt': ['10', '7', '4', '1', '1'],
@@ -506,6 +529,34 @@ const runtimeCases = [
   ['Temperatur lesen', program(show({type:'codelia_temperature'}))],
   ['Bedingung und Taste', program({type:'controls_if',inputs:{IF0:inp({type:'codelia_button_pressed',fields:{BUTTON:'a',MODE:'is_pressed'}}),DO0:inp(show(num(9)))}})],
   ['Text aus Wahrheitswert', program({type:'codelia_display_text',inputs:{TEXT:inp({type:'text_join',extraState:{itemCount:2},inputs:{ADD0:inp({type:'text',fields:{TEXT:'Wert: '}}),ADD1:inp({type:'logic_boolean',fields:{BOOL:'TRUE'}})}})}})],
+  // Phase 4: Rundung, Zahl aus Text, Listen als Text, Vergleiche, Warten und Variablen ohne Wert.
+  ['Rundung genau auf halber Stelle: 1/32', program(show(div(1, 32)))],
+  ['Rundung genau auf halber Stelle: 3/32', program(show(div(3, 32)))],
+  ['Rundung genau auf halber Stelle: 5/32', program(show(div(5, 32)))],
+  ['Rundung genau auf halber Stelle, negativ', program(show(div(-1, 32)))],
+  ['Rundung genau auf halber Stelle, negativ: 3/32', program(show(div(-3, 32)))],
+  ['Zahl aus Text mit Unterstrich', program(show(zuZahl('1_000')))],
+  ['Text aus Liste mit Apostroph', program(listeAlsText(listText("it's", 'a\\b', 'x')))],
+  ['Text aus Liste mit beiden Anführungszeichen', program(listeAlsText(listText('it\'s "q"')))],
+  ['Listen vergleichen: leer gleich leer', program(wennZeige(vergleich('EQ', listeLeer(), listeLeer())))],
+  ['Listen vergleichen: gleicher Inhalt', program(wennZeige(vergleich('EQ', list(1, 2), list(1, 2))))],
+  ['Listen vergleichen: verschieden', program(wennZeige(vergleich('NEQ', list(1, 2), list(1, 3))))],
+  ['Listen ordnen nach Zahlen, nicht nach Text', program(wennZeige(vergleich('LT', list(10), list(9))))],
+  ['Listen ordnen: Zahl für Zahl', program(wennZeige(vergleich('LT', list(1, 2), list(1, 3))))],
+  ['Zahl mit Text ordnen ist ein Fehler', program(wennZeige(vergleich('LT', num(1), textBlock('a'))))],
+  ['Zahl gleich Text ist falsch', program(wennZeige(vergleich('EQ', num(1), textBlock('1'))))],
+  ['Wahrheitswert gleich Zahl', program(wennZeige(vergleich('EQ', { type: 'logic_boolean', fields: { BOOL: 'TRUE' } }, num(1))))],
+  ['Wartezeit „nan“ ist ein Fehler', program(warteMit(zuZahl('nan')), show(num(1)))],
+  ['Wartezeit „inf“ ist ein Fehler', program(warteMit(zuZahl('inf')), show(num(1)))],
+  ['Wartezeit aus leerem Text einer Liste ist ein Fehler', program(warteMit(listeGet(listText(''), num(0))), show(num(1)))],
+  ['Wartezeit aus Zahltext einer Liste', program(warteMit(listeGet(listText('12'), num(0))), show(num(5)))],
+  ['Wiederholung mit Zahltext', program({ type: 'controls_repeat_ext', inputs: { TIMES: inp(listeGet(listText('3'), num(0))), DO: inp(show(num(7))) } })],
+  ['Variable ohne Wert beim Warten', mitLeererVariable(warteMit(ohneWert()), show(num(1)))],
+  ['Variable ohne Wert in einer Rechnung', mitLeererVariable(show({ type: 'math_arithmetic', fields: { OP: 'ADD' }, inputs: { A: inp(ohneWert()), B: inp(num(1)) } }))],
+  ['Variable ohne Wert im Vergleich', mitLeererVariable(wennZeige(vergleich('LT', ohneWert(), num(1))))],
+  ['Variable ohne Wert anzeigen', mitLeererVariable(show(ohneWert()))],
+  ['Zahl aus Text mit einer Zahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(7), num(0))) } }))],
+  ['Zahl aus Text mit einer Kommazahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(2.9), num(0))) } }))],
 ];
 globalThis.window = {clearTimeout, setTimeout};
 globalThis.requestAnimationFrame = () => 1;
@@ -1211,6 +1262,146 @@ await pruefung('Bericht: Was nicht lief, sagt der Bericht; eine Abweichung steht
   assert.match(abweichung, /\n✗ main\.py: 119 statt 120 Bytes\n/);
   assert.match(baueBericht(berichtAngaben({ board: { stand: 'keine-antwort', messungen: [], erwartet: {} } })), /\nStand: keine Antwort der rohen REPL\nZuletzt übertragen: \(seit dem Verbinden nichts\)\n✗ Calliope mini: antwortet nicht\n/);
   assert.match(baueBericht(berichtAngaben({ protokoll: ['eine'] })), /\(1 Zeile\)\n/);
+});
+
+// ---------- Phase 4: Simulator gleich Board, die Teile ohne Programmlauf ----------
+await pruefung('Listen als Text: Anführungszeichen, Steuerzeichen und Kommazahlen wie auf dem Board', () => {
+  assert.equal(textInListe("it's"), `"it's"`);
+  assert.equal(textInListe(`it's "q"`), String.raw`'it\'s "q"'`);
+  assert.equal(textInListe('a\nb\t\r\\'), String.raw`'a\nb\t\r\\'`);
+  assert.equal(textInListe('\x01\x7f'), String.raw`'\x01\x7f'`);
+  assert.equal(textInListe('Größe ✓'), `'Größe ✓'`);
+  assert.equal(zahlInListe(1 / 3), '0.3333333');
+  assert.equal(zahlInListe(0.15625), '0.15625');
+  assert.equal(zahlInListe(5e-5), '5e-05');
+  assert.equal(zahlInListe(1e-10), '1e-10');
+  assert.equal(zahlInListe(0.0001), '0.0001');
+  assert.equal(zahlInListe(-2.5), '-2.5');
+  assert.equal(zahlInListe(100000.5), '100000.5');
+  assert.equal(zahlInListe(2), '2');
+  assert.equal(zahlInListe(Number.NaN), 'nan');
+  assert.equal(zahlInListe(-Infinity), '-inf');
+  assert.equal(elementAlsText([1, [true, null], 'x', 0.5]), "[1, [True, None], 'x', 0.5]");
+});
+await pruefung('Rundung auf vier Stellen: genau halbe Stellen gehen zur geraden Ziffer, alles andere wie bisher', () => {
+  for (const [zahl, erwartet] of [[1 / 32, '0.0312'], [3 / 32, '0.0938'], [5 / 32, '0.1562'], [7 / 32, '0.2188'], [-1 / 32, '-0.0312'],
+    [-3 / 32, '-0.0938'], [0.28125, '0.2812'], [1 / 3, '0.3333'], [2 / 3, '0.6667'], [2.5, '2.5'], [1e-5, '0'], [123456789012345, '123456789012345']]) {
+    assert.equal(zahlAlsText(zahl), erwartet, String(zahl));
+  }
+});
+await pruefung('int() und Zahl aus Text: Unterstriche nur zwischen Ziffern, ganze Zahlen aus Text, klare Fehler', () => {
+  assert.equal(zahlAusText('1_000'), 1000);
+  assert.equal(zahlAusText(' 1_0.5_5 '), 10.55);
+  assert.equal(zahlAusText('2_0e1_0'), 2e11);
+  for (const schlecht of ['_1', '1_', '1__0', '1_.5', '1._5', '_', '1e_5']) assert.throws(() => zahlAusText(schlecht), SimFehler, schlecht);
+  assert.equal(ganzeZahl(' 12 '), 12);
+  assert.equal(ganzeZahl('-1_0'), -10);
+  assert.equal(ganzeZahl(2.9), 2);
+  assert.equal(ganzeZahl(-2.9), -2);
+  assert.equal(ganzeZahl(true), 1);
+  for (const schlecht of ['', 'abc', '1.5', '1e3', Number.NaN, Infinity, undefined, null, [1]]) {
+    assert.throws(() => ganzeZahl(schlecht), SimFehler, String(schlecht));
+  }
+  assert.throws(() => ganzeZahl(undefined), /noch keinen Wert/);
+});
+await pruefung('Vergleiche wie in Python: Inhalt statt Verweis, Zahl und Text nie gleich, nur Gleichartiges lässt sich ordnen', () => {
+  assert.equal(vergleiche('EQ', [], []), true);
+  assert.equal(vergleiche('EQ', [1, [2, 'a']], [1, [2, 'a']]), true);
+  assert.equal(vergleiche('EQ', [1], [1, 2]), false);
+  assert.equal(vergleiche('NEQ', [1], [2]), true);
+  assert.equal(vergleiche('EQ', 1, '1'), false);
+  assert.equal(vergleiche('EQ', true, 1), true);
+  assert.equal(vergleiche('EQ', 'a', 'a'), true);
+  assert.equal(vergleiche('EQ', undefined, null), true);
+  assert.equal(vergleiche('EQ', undefined, 0), false);
+  assert.equal(vergleiche('EQ', Number.NaN, Number.NaN), false);
+  assert.equal(vergleiche('LT', [10], [9]), false);
+  assert.equal(vergleiche('LT', [1, 2], [1, 3]), true);
+  assert.equal(vergleiche('LTE', [1, 2], [1, 2]), true);
+  assert.equal(vergleiche('GT', [1, 2, 0], [1, 2]), true);
+  assert.equal(vergleiche('LT', 'apfel', 'birne'), true);
+  assert.equal(vergleiche('GTE', 2, 2), true);
+  assert.equal(vergleiche('LT', Number.NaN, 1), false);
+  assert.throws(() => vergleiche('LT', 1, 'a'), /Eine Zahl und ein Text lassen sich nicht der Größe nach vergleichen/);
+  assert.throws(() => vergleiche('GT', [1], 'a'), /Eine Liste und ein Text/);
+  assert.throws(() => vergleiche('LT', undefined, 1), /noch keinen Wert/);
+  assert.throws(() => vergleiche('LT', [1], ['a']), SimFehler);
+  assert.throws(() => rechne('ADD', undefined, 1), /noch keinen Wert/);
+  assert.throws(() => rechne('ADD', 'a', 1), /zwei Zahlen/);
+  assert.equal(rechne('ADD', true, 1), 2);
+});
+await pruefung('Funk: Nachrichten über 29 Bytes werden wie auf dem Board abgeschnitten, Umlaute zählen doppelt, Zahlen sind kein Text', () => {
+  const netz = new Funknetz();
+  const a = new Maschine(netz);
+  const b = new Maschine(netz);
+  try {
+    a.funkGruppe(3); b.funkGruppe(3);
+    a.funkSenden('x'.repeat(40));
+    assert.equal(b.funkNachrichtLesen(), 'x'.repeat(29));
+    a.funkSenden('x'.repeat(29));
+    assert.equal(b.funkNachrichtLesen(), 'x'.repeat(29));
+    a.funkSenden('ä'.repeat(20)); // 40 Bytes: 14 ganze Zeichen und ein halbes
+    assert.equal(b.funkNachrichtLesen(), `${'ä'.repeat(14)}�`);
+    a.funkSenden('Hallo');
+    assert.equal(b.funkNachrichtLesen(), 'Hallo');
+    assert.throws(() => a.funkSenden(5), (e) => e instanceof SimFehler && /nur Text/.test(e.message));
+    assert.throws(() => a.funkGruppe('abc'), SimFehler);
+    assert.throws(() => a.funkGruppe(undefined), /noch keinen Wert/);
+    a.funkGruppe('7'); assert.equal(a.funkGruppeWert, 7);
+    a.funkGruppe(300); assert.equal(a.funkGruppeWert, 255);
+  } finally { a.ausFunknetzEntfernen(); b.ausFunknetzEntfernen(); }
+});
+
+// Was nur der Simulator prüft: Die Attrappe der Prüfung oben nimmt auch None und Zahlen als Farbe oder Text; das echte Board
+// lehnt sie ab (der Zufallsprüfer, scripts/fuzz, hat die strengere Attrappe). Hier läuft deshalb nur der Simulator.
+async function simLauf(programm) {
+  const ws = arbeitsraum(programm);
+  const m = new Maschine();
+  const angezeigt = [];
+  m.laufschrift = async (wert) => { angezeigt.push(String(wert)); };
+  m.atme = async () => {};
+  m.zuruecksetzen();
+  let fehler = null;
+  try { await new AsyncFunction('m', generateSimJs(ws))(m); } catch (e) { fehler = e; }
+  const rgb = [...m.rgb];
+  m.ausFunknetzEntfernen(); ws.dispose();
+  return { angezeigt, fehler, rgb };
+}
+const farbVariable = (...blocks) => mitVariable({ name: 'Signal', id: 'fv', type: 'Farbe' },
+  { type: 'codelia_var_colour_declare', fields: { VAR: { id: 'fv' } }, inputs: { VALUE: inp({ type: 'codelia_var_colour_get', fields: { VAR: { id: 'fv' } } }) } }, ...blocks);
+const ledAlle = farbe => ({ type: 'codelia_rgb_all', inputs: { FARBE: inp(farbe) } });
+const rgbBlock = (r, g, b) => ({ type: 'codelia_colour_rgb', fields: { ROT: r, GRUEN: g, BLAU: b } });
+await pruefung('Simulator: Eine Farbe muss eine Farbe sein — Variable ohne Wert und Zahl aus einer Liste sind Fehler, Tripel und #rrggbb gehen', async () => {
+  const ohne = await simLauf(farbVariable(ledAlle({ type: 'codelia_var_colour_get', fields: { VAR: { id: 'fv' } } })));
+  assert.ok(ohne.fehler instanceof SimFehler && /noch keinen Wert/.test(ohne.fehler.message), String(ohne.fehler));
+  const zahl = await simLauf(program(ledAlle(listeGet(list(0), num(0)))));
+  assert.ok(zahl.fehler instanceof SimFehler && /eine Farbe gebraucht/.test(zahl.fehler.message), String(zahl.fehler));
+  const text = await simLauf(program(ledAlle(listeGet(listText('rot'), num(0)))));
+  assert.ok(text.fehler instanceof SimFehler, 'ein Text, der keine Farbe ist');
+  const tripel = await simLauf(program(ledAlle(rgbBlock(1, 2, 255))));
+  assert.equal(tripel.fehler, null);
+  assert.deepEqual(tripel.rgb, ['#0102ff', '#0102ff', '#0102ff']);
+  const hex = await simLauf(program(ledAlle({ type: 'colour_picker', fields: { COLOUR: '#00FF00' } })));
+  assert.equal(hex.fehler, null);
+  assert.deepEqual(hex.rgb, ['#00ff00', '#00ff00', '#00ff00']);
+});
+await pruefung('Simulator: „zeige Text“ mit einer Variablen ohne Wert und „ändere um“ mit einem Text sind Fehler wie auf dem Board', async () => {
+  const textVar = { type: 'codelia_var_text_get', fields: { VAR: { id: 'vt' } } };
+  const leer = await simLauf(mitVariable({ name: 'Wort', id: 'vt', type: 'Text' },
+    { type: 'codelia_var_text_declare', fields: { VAR: { id: 'vt' } }, inputs: { VALUE: inp(textVar) } }, zeigeText(textVar)));
+  assert.ok(leer.fehler instanceof SimFehler && /noch keinen Wert/.test(leer.fehler.message), String(leer.fehler));
+  assert.deepEqual(leer.angezeigt, []);
+  const zaehler = { name: 'Rest', id: 'rv', type: 'Zahl' };
+  const rest = { type: 'codelia_var_number_get', fields: { VAR: { id: 'rv' } } };
+  const deklaration = { type: 'codelia_var_number_declare', fields: { VAR: { id: 'rv' } }, inputs: { VALUE: inp(num(5)) } };
+  const aendere = delta => ({ type: 'codelia_var_number_change', fields: { VAR: { id: 'rv' } }, inputs: { DELTA: inp(delta) } });
+  const mitText = await simLauf(mitVariable(zaehler, deklaration, aendere(listeGet(listText('x'), num(0))), show(rest)));
+  assert.ok(mitText.fehler instanceof SimFehler, String(mitText.fehler));
+  const mitZahl = await simLauf(mitVariable(zaehler, deklaration, aendere(num(2)), aendere(div(1, 2)), show(rest)));
+  assert.equal(mitZahl.fehler, null);
+  assert.deepEqual(mitZahl.angezeigt, ['7.5']);
+  const text = await simLauf(program(zeigeText(textBlock('Hallo'))));
+  assert.deepEqual(text.angezeigt, ['Hallo']);
 });
 
 if (fehlschlaege.length) {

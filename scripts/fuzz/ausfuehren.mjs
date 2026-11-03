@@ -39,6 +39,7 @@ import { blockDefinitions } from '../../src/blocks/definitions.ts';
 import { generatePython } from '../../src/blocks/generator.ts';
 import { generateSimJs } from '../../src/sim/generator.ts';
 import { Maschine, SimFehler } from '../../src/sim/machine.ts';
+import { funkText, ganzeZahl } from '../../src/sim/values.ts';
 
 (fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
 // Blockly meldet beim Laden „controls_repeat_ext überschreibt …“; das ist gewollt (eigene Definition).
@@ -385,7 +386,7 @@ async function simLauf(js, grenze, schrittGrenze, maschinePatch) {
   const schritt = () => { if (++schritte > schrittGrenze) throw new SimZuLang('schritte'); };
 
   m.laufschrift = async (t) => { schreibe('text:' + t); tick(); };
-  m.schlafe = async (ms) => { const d = Number(ms); schreibe('warte:' + (Number.isFinite(d) ? Math.trunc(d) : d)); tick(); };
+  m.schlafe = async (ms) => { schreibe('warte:' + ganzeZahl(ms)); tick(); }; // die echte Prüfung wie sleep(int(ms)), nur ohne Warten
   m.atme = async () => { schritt(); };
   const blockOriginal = m.block.bind(m);
   m.block = async (id) => { schritt(); return blockOriginal(id); };
@@ -422,7 +423,7 @@ async function simLauf(js, grenze, schrittGrenze, maschinePatch) {
     try { gruppeOriginal(gruppe); } finally { stumm = false; }
     schreibe('funkgruppe:' + m.funkGruppeWert);
   };
-  m.funkSenden = (nachricht) => { schreibe('funk:' + m.text(nachricht)); };
+  m.funkSenden = (nachricht) => { schreibe('funk:' + funkText(nachricht)); }; // Text, auf 29 Bytes gekürzt, wie auf dem Board
   m.melde = (zeile) => { if (!stumm) schreibe('ausgabe:' + zeile); };
   maschinePatch?.(m); // nur für den Selbsttest: einen kaputten Simulator vortäuschen
 

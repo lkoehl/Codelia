@@ -44,11 +44,18 @@ Ergebnis (3. November 2026):
 
 Grundlage sind die offenen Gruppen in `scripts/fuzz/bekannt.json`.
 
-- [ ] Rundung bei genau halber vierter Stelle (Python rundet zur geraden Ziffer)
-- [ ] Listen: `=` vergleicht den Inhalt; Text aus Listen wie in Python (Anführungszeichen, `1.0`, `5e-05`)
-- [ ] Variable ohne Wert: deutsche Fehlermeldung statt „wartet NaN“; falsch typisierte Listenelemente: Fehler wie am Board
-- [ ] `zahl("1_000")`, Funknachricht über 29 Byte (als vermutet gekennzeichnet)
-- [ ] Rest bleibt „hingenommen“ (`docs/DATENTYPEN.md`); Zufallsprüfer in der CI mit `--streng`
+- [x] Rundung bei genau halber vierter Stelle (gerade Ziffer, wie Python und das Board)
+- [x] Listen: `=` vergleicht den Inhalt (auch `<` und `>`, Zahl mit Text ist ein Fehler); Text aus Listen wie in Python (Anführungszeichen, Backslash, Kommazahlen mit bis zu sieben Stellen und `5e-05`; `1.0` bleibt `1`, weil JavaScript es nicht unterscheidet)
+- [x] Variable ohne Wert: deutsche Fehlermeldung statt „wartet NaN“; falsch typisierte Listenelemente: Fehler wie am Board (Warten, Wiederholen, Funkgruppe, Farbe, „zeige Text“, „ändere um“, Funk nur mit Text)
+- [x] `zahl("1_000")`, Funknachricht über 29 Byte (als „aus dem Quelltext gelesen, nicht am Gerät geprüft“ gekennzeichnet)
+- [x] Rest bleibt „hingenommen“ (`docs/DATENTYPEN.md`); Zufallsprüfer in der CI mit `--streng` (`npm run check:fuzz`)
+
+Ergebnis (3. November 2026):
+
+- Von elf offenen Gruppen sind sieben behoben (Rundung genau auf halber Stelle, Listen vergleichen, Listen als Text mit Anführungszeichen, Variable ohne Wert, Zahl aus Text mit Unterstrich, „nan“ und unendlich als Zahl, Funk über 29 Bytes) und die Listenelemente im falschen Eingang zu einem Rest verkleinert; vier bleiben bewusst hingenommen und stehen mit Begründung in `docs/DATENTYPEN.md`: Ganzzahlen über 9 · 10¹⁵, negative Zahl hoch Kommazahl, `1.0` und Kommazahlen in Listen, Kommazahl als Listenelement in einem Texteingang.
+- Die Prüfung des Zufallsprüfers umging an drei Stellen die echten Regeln des Simulators (Warten, Funk, „zeige Text“): Sie ruft jetzt dieselben Funktionen auf. Das war der Grund, warum „wartet NaN“ dort nie auffiel.
+- Neu im Simulator: Vergleiche (`vergleiche`) und int()-Regeln (`ganzeZahl`) nach Python, Farben nur als Farben, „ändere um“ nur mit Zahlen. Ein Fehler zeigt jetzt den betroffenen Block und sagt auf Deutsch, was fehlt („Eine Variable hat noch keinen Wert. Gib ihr zuerst einen Wert.“).
+- Geprüft: 34 neue Fälle in `check:regressions` (zusammen 159; 27 davon laufen gegen CPython), `check:fuzz` mit `--streng` (Seeds 1 bis 3 fest, zusätzlich Seeds 1 bis 14 mit je 300 Programmen ohne Neues), 23 eingepflanzte Fehler ließen jeweils die zuständige Prüfung rot werden.
 
 ## Phase 5 — Bedienung und Lernreihe (L)
 

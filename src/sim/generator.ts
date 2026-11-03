@@ -31,6 +31,14 @@ javascriptGenerator.forBlock["math_arithmetic"] = (block) => {
   return [`${M}.rechne(${JSON.stringify(block.getFieldValue("OP"))}, ${a}, ${b})`, Order.FUNCTION_CALL];
 };
 
+// Vergleiche mit den Regeln des Boards (Listen nach Inhalt, Zahl und Text nie gleich, Zahl mit Text nicht ordenbar),
+// nicht mit JavaScripts == und <.
+javascriptGenerator.forBlock["logic_compare"] = (block) => {
+  const a = javascriptGenerator.valueToCode(block, "A", Order.NONE) || "0";
+  const b = javascriptGenerator.valueToCode(block, "B", Order.NONE) || "0";
+  return [`${M}.vergleiche(${JSON.stringify(block.getFieldValue("OP"))}, ${a}, ${b})`, Order.FUNCTION_CALL];
+};
+
 javascriptGenerator.forBlock["text_join"] = (block) => {
   const teile = block.inputList.filter((input) => /^ADD\d+$/.test(input.name))
     .map((input) => javascriptGenerator.valueToCode(block, input.name, Order.NONE) || "''");
@@ -118,7 +126,13 @@ javascriptGenerator.forBlock["controls_repeat_ext"] = (block) => {
   return `var ${ende} = ${M}.ganz(${anzahl});\nfor (var ${zaehler} = 0; ${zaehler} < ${ende}; ${zaehler}++) {\n${rumpf}}\n`;
 };
 
-javascriptGenerator.forBlock["codelia_var_number_change"] = javascriptGenerator.forBlock["math_change"];
+// „ändere um“: wie x += delta in Python. Ein Text oder eine Variable ohne Wert ist dort ein Fehler (Blocklys Vorgabe
+// würde still mit 0 beginnen oder Text anhängen).
+javascriptGenerator.forBlock["codelia_var_number_change"] = (block) => {
+  const name = javascriptGenerator.getVariableName(block.getFieldValue("VAR"));
+  const delta = javascriptGenerator.valueToCode(block, "DELTA", Order.ASSIGNMENT) || "0";
+  return `${name} = ${M}.rechne("ADD", ${name}, ${delta});\n`;
+};
 javascriptGenerator.forBlock["codelia_var_number_declare"] = javascriptGenerator.forBlock["codelia_var_number_set"];
 javascriptGenerator.forBlock["codelia_var_text_declare"] = javascriptGenerator.forBlock["codelia_var_text_set"];
 javascriptGenerator.forBlock["codelia_list_declare"] = (block) => {
@@ -184,7 +198,7 @@ javascriptGenerator.forBlock["codelia_display_pattern"] = (block) => {
 
 javascriptGenerator.forBlock["codelia_display_text"] = (block) => {
   const text = javascriptGenerator.valueToCode(block, "TEXT", Order.NONE) || "''";
-  return `await ${M}.laufschrift(${M}.text(${text}));\n`;
+  return `await ${M}.laufschrift(${M}.anzeigeText(${text}));\n`;
 };
 
 javascriptGenerator.forBlock["codelia_display_number"] = (block) => {

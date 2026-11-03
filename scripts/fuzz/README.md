@@ -17,7 +17,7 @@ Vom Projektordner aus (die Skripte importieren `.ts`-Dateien und werden deshalb 
 mit esbuild gebündelt):
 
 ```
-npm run check:fuzz                                   # feste Startzahlen, siehe unten; Exit 1 nur bei Neuem
+npm run check:fuzz                                   # feste Startzahlen, siehe unten, mit --streng: Exit 1 bei Neuem und bei Offenem
 npm run check:fuzz -- --seed 10-20 --anzahl 300      # weitersuchen; Optionen nach "--" überschreiben die festen
 npm run check:fuzz -- --seed 4 --programm 154 --zeige   # ein Programm nachstellen, mit Code und Protokollen
 npm run check:fuzz:selbst                            # Selbsttest des Prüfers (einige Sekunden)
@@ -75,7 +75,9 @@ Zweig `oct24-mini3`, `src/codal_port`), ist aber **nicht am Gerät geprüft**:
 - Der Vorbau von `generatePython` (Anzeige an, LEDs aus …) wird nicht protokolliert.
 
 **Simulator** heißt: derselbe Arbeitsraum als JavaScript auf der echten `Maschine` (`src/sim`). Nur Anzeige, Warten, LEDs
-und Funk sind durch Zeilenschreiber ersetzt; Rechnen, Text, Listen und Vergleiche sind die echten Regeln.
+und Funk sind durch Zeilenschreiber ersetzt; Rechnen, Text, Listen und Vergleiche sind die echten Regeln, und auch die Zeilenschreiber
+prüfen mit den echten Funktionen (`ganzeZahl` für das Warten, `funkText` für den Funk). Früher taten sie das nicht, und „wartet NaN“
+fiel deshalb nie als Fehler auf.
 
 ## Arten von Abweichungen
 

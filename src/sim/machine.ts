@@ -20,7 +20,7 @@ import {
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { SimFehler } from "./errors";
-import { listeLesen, listeSetzen, listeEntfernen, rechne, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
+import { anzeigeText, elementAlsText, funkText, ganzeZahl, listeLesen, listeSetzen, listeEntfernen, rechne, vergleiche, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
 export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
@@ -375,7 +375,8 @@ export class Maschine implements FunkEmpfaenger {
   /** Wartet — und bricht ab, sobald das Programm angehalten wird. */
   async schlafe(ms: number): Promise<void> {
     if (this.gestoppt) throw new SimGestoppt();
-    const dauer = Number(ms) / (this.zeitfaktor > 0 ? this.zeitfaktor : 1);
+    // Wie sleep(int(ms)) auf dem Board: Ein Text muss eine ganze Zahl sein, „nan“ und fehlende Werte sind ein Fehler.
+    const dauer = ganzeZahl(ms) / (this.zeitfaktor > 0 ? this.zeitfaktor : 1);
     if (!Number.isFinite(dauer) || dauer <= 0) {
       return this.atme();
     }
@@ -468,7 +469,7 @@ export class Maschine implements FunkEmpfaenger {
     if (wert === null || wert === undefined) return "None";
     if (typeof wert === "number") return zahlAlsText(wert);
     // Listen so, wie Python sie schreibt: [1, 'a'].
-    if (Array.isArray(wert)) return `[${wert.map((t) => typeof t === "string" ? `'${t}'` : this.text(t)).join(", ")}]`;
+    if (Array.isArray(wert)) return elementAlsText(wert);
     return String(wert);
   }
 
@@ -483,17 +484,21 @@ export class Maschine implements FunkEmpfaenger {
     else for (let i = start; i >= ende; i -= weite) yield i;
   }
 
-  /** Ganze Zahl wie int() in Python: Nachkommastellen fallen weg. */
+  /** Ganze Zahl wie int() in Python: Nachkommastellen fallen weg, ein Text muss eine ganze Zahl sein. */
   ganz(wert: unknown): number {
-    const zahl = typeof wert === "boolean" ? Number(wert) : wert;
-    if (typeof zahl !== "number") throw new SimFehler("Hier wird eine Zahl gebraucht.");
-    return Math.trunc(zahl);
+    return ganzeZahl(wert);
   }
 
   readonly listeLesen = listeLesen;
   readonly listeSetzen = listeSetzen;
   readonly listeEntfernen = listeEntfernen;
   readonly rechne = rechne;
+  readonly vergleiche = vergleiche;
+
+  /** Der Text für „zeige Text“: ein fehlender Wert oder eine Liste ist hier ein Fehler wie auf dem Board. */
+  anzeigeText(wert: unknown): string {
+    return anzeigeText(wert, (w) => this.text(w));
+  }
 
   textTeile(teile: unknown[]): string {
     return teile.map((teil) => this.text(teil)).join("");
@@ -599,14 +604,14 @@ export class Maschine implements FunkEmpfaenger {
   // ---------- Funk ----------
 
   funkGruppe(gruppe: number): void {
-    const neu = Math.max(0, Math.min(255, Math.trunc(Number(gruppe)) || 0));
+    const neu = Math.max(0, Math.min(255, ganzeZahl(gruppe)));
     this.funkGruppeWert = neu;
     this.melde(`⌁ Funkgruppe ${neu}`);
     this.geaendert();
   }
 
   funkSenden(nachricht: unknown): void {
-    const text = this.text(nachricht);
+    const text = funkText(nachricht);
     const partner = this.funknetz.senden(this, this.funkGruppeWert, text);
     this.melde(`↗ Funk · Gruppe ${this.funkGruppeWert}: ${text}${partner ? "" : " (kein Partner)"}`);
   }
@@ -709,15 +714,17 @@ export class Maschine implements FunkEmpfaenger {
 
   // ---------- Bunte LEDs ----------
 
+  /** Eine Farbe: ein Tripel aus drei Zahlen von 0 bis 255 oder #rrggbb aus dem Farbwähler. Alles andere ist auf dem Board ein Fehler. */
   private alsFarbe(wert: unknown): string {
     if (Array.isArray(wert) && wert.length === 3) {
-      const rgb = wert.map((teil) => Math.round(Number(teil)));
+      const rgb = wert.map((teil) => (typeof teil === "number" ? Math.round(teil) : Number.NaN));
       if (rgb.every((teil) => Number.isInteger(teil) && teil >= 0 && teil <= 255)) {
         return `#${rgb.map((teil) => teil.toString(16).padStart(2, "0")).join("")}`;
       }
     }
-    const text = String(wert).trim();
-    return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : "#ffffff";
+    if (typeof wert === "string" && /^#[0-9a-f]{6}$/i.test(wert.trim())) return wert.trim().toLowerCase();
+    if (wert === undefined || wert === null) throw new SimFehler("Eine Variable hat noch keinen Wert. Gib ihr zuerst einen Wert.");
+    throw new SimFehler("Hier wird eine Farbe gebraucht: Wähle sie im Farbfeld oder mische sie aus Rot, Grün und Blau.");
   }
 
   rgbEine(nummer: number, farbe: unknown): void {

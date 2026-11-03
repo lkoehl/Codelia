@@ -18,9 +18,22 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
   Simulator `machine.text()`. Beide stehen in `scripts/regressioncheck.mjs` nebeneinander.
 - **Ganze Zahlen:** Wartezeit, Pixel, Listenposition, Funkgruppe, Tonhöhe, Servowinkel und die
   Anzahl von Wiederholungen schneiden Nachkommastellen ab (`int()`), wie Python es täte.
-  Das Board würde dort sonst mit einem Fehler abbrechen.
-- **Text zu Zahl:** `Zahl aus Text` versteht „42“ und „3.5“. Alles andere ist ein Fehler
-  („…ist keine Zahl“), auf dem Board und im Simulator.
+  Das Board würde dort sonst mit einem Fehler abbrechen. Steckt dort ein Text aus einer Liste,
+  muss er eine ganze Zahl sein (`"12"` geht, `"1.5"` und leerer Text nicht); „nan“, unendlich und
+  eine Variable ohne Wert sind ein Fehler, auf dem Board und im Simulator.
+- **Text zu Zahl:** `Zahl aus Text` versteht „42“, „3.5“ und „1_000“ (Unterstriche zwischen Ziffern).
+  Alles andere ist ein Fehler („…ist keine Zahl“), auf dem Board und im Simulator.
+- **Vergleiche:** Zahlen und Wahrheitswerte zählen nach Wert (`wahr = 1`), Texte nach Zeichen, Listen
+  Element für Element (`[1, 2] = [1, 2]` ist wahr, `[10] < [9]` falsch). Zahl und Text sind nie gleich und
+  lassen sich nicht der Größe nach vergleichen: Das ist auf dem Board ein Fehler, im Simulator ein
+  deutscher Satz („Eine Zahl und ein Text lassen sich nicht der Größe nach vergleichen.“).
+- **Fehlende Werte:** Eine Variable, die noch keinen Wert hat (ein Startwert liest sie vor ihrer
+  Deklaration), ist beim Rechnen, Vergleichen, Warten, als Farbe und in „zeige Text“ ein Fehler. Der
+  Simulator sagt „Eine Variable hat noch keinen Wert“, statt mit „NaN“ weiterzulaufen.
+- **Funk** sendet nur Text, höchstens 29 Bytes (Umlaute zählen doppelt); der Rest wird abgeschnitten,
+  laut Firmware-Quelltext (`drv_radio.c`), am Gerät nicht geprüft.
+- **Listen als Text:** Texte mit Anführungszeichen wie in Python (`['a']`, bei einem Apostroph `["it's"]`,
+  Backslash verdoppelt), Kommazahlen mit bis zu sieben Stellen und Exponent ab 1e-5 (`0.3333333`, `5e-05`).
 - **Zahl zu Text:** der Block `Text aus Zahl` ruft dieselbe Regel auf. `Text verbinden` benutzt sie
   für jeden Teil, der kein Textblock ist.
 - **Farbe:** `colour_picker` erzeugt auf dem Board das Tripel `(r, g, b)`. So kann eine Farbe in
@@ -39,13 +52,21 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 ## Bekannte Abweichungen zwischen Board und Simulator
 
 - Das Board rechnet mit 32-Bit-Kommazahlen und zeigt etwa sieben Stellen; der Simulator rechnet
-  genauer. Bei Zahlen mit sehr vielen Nachkommastellen oder über 1e21 können sich die Texte
-  unterscheiden. Auch der Fall „genau eine halbe vierte Stelle“ (0,03125 oder 2,00005) kann
-  abweichen: Python rundet auf die gerade Ziffer (0,0312), der Simulator immer auf (0,0313).
-  Der Zufallsprüfer (`npm run check:fuzz`) führt solche Fälle als „offen“ oder „hingenommen“.
-- Eine Funknachricht schneidet das Board laut Firmware-Quelltext nach 29 Bytes ab (am Gerät nicht geprüft); der Simulator schickt sie ganz.
-- Wer zwei Listen mit `=` vergleicht, bekommt im Simulator „gleiche Liste“ nur bei derselben
-  Liste (Vergleich nach Verweis); auf dem Board zählt der Inhalt.
+  genauer. Beim Runden auf vier Stellen gewinnt bei genau halber Stelle die gerade Ziffer
+  (0,03125 zeigt „0.0312“), auf dem Board und im Simulator. Zahlen, die nur im Dezimalen auf der Mitte
+  liegen (2,00005 oder 0,00005), entscheidet die Binärdarstellung: Board (32 Bit), CPython und Simulator
+  (64 Bit) können verschieden runden. Der Zufallsprüfer (`npm run check:fuzz`) führt solche Fälle als
+  „hingenommen“.
+- Ganze Zahlen über 9 · 10¹⁵ rechnet das Board beliebig genau, der Simulator mit 64-Bit-Kommazahlen:
+  Die letzten Stellen stimmen dann nicht mehr. Ab 1e21 schreibt JavaScript Zahlen mit Exponent
+  (8.1e+21), Python ausgeschrieben.
+- Kommazahlen in Listen schreibt das Board mit bis zu sieben Stellen, ab 1e-5 mit Exponent und ganze
+  Kommazahlen als `1.0`. Der Simulator schreibt sieben Stellen und den Exponenten, aber `1` statt `1.0`
+  (JavaScript kennt den Unterschied nicht). Eine Kommazahl, die als Listenelement in einem Texteingang
+  steckt (zeige Text), zeigt das Board mit bis zu sieben Stellen, der Simulator mit vier.
+- Eine negative Zahl hoch einer Kommazahl (`-3 ** 1.5`) ist auf dem Board eine komplexe Zahl, im
+  Simulator „nan“.
 - Farben im Vergleich (`=`) und Farben in „Text verbinden“: das Board kennt Tripel `(r, g, b)`,
   der Simulator teils Hex-Text. Farben deshalb nur an LED-Blöcke geben.
-- Listen in „Text verbinden“ werden wie in Python geschrieben (`[1, 2]`); Farben in Listen nicht.
+- Farben in Listen, die zu Text werden, schreibt der Simulator nicht wie das Board: als Hex-Text oder
+  `[r, g, b]` statt `(r, g, b)`.

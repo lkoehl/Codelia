@@ -52,6 +52,11 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   Dateien, freiem Speicher und der Größe von `main.py` und vergleicht sie mit der letzten Übertragung (Zeichenverlust
   auf der Leitung würde so sichtbar); „Bericht kopieren“ legt Gerätecheck, Antworten des Calliope und ein
   Übertragungsprotokoll mit Uhrzeiten in die Zwischenablage (ohne Projekte). Protokollbogen: docs/HARDWARETEST.md.
+- Simulator gleich Board: Vergleiche mit den Regeln von Python (Listen nach Inhalt, `1 = "1"` ist falsch, Zahl mit Text lässt
+  sich nicht ordnen), „ändere um“, Warten, Wiederholen, Funkgruppe und Farben nur mit passenden Werten (sonst ein
+  deutscher Fehlersatz am Block, etwa „Eine Variable hat noch keinen Wert“), genau halbe vierte Stellen runden zur
+  geraden Ziffer, `1_000` ist eine Zahl, Listen als Text mit Anführungszeichen und Kommazahlen wie in Python, Funk
+  sendet nur Text und höchstens 29 Bytes. Der Zufallsprüfer läuft in der CI mit `--streng`.
 - Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator),
   Testklasse (182 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und
