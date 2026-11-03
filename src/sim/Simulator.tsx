@@ -20,6 +20,7 @@ import {
 import {
   Maschine,
   SimGestoppt,
+  type Tempo,
   type GroveA0Sensor,
   type GroveA1Sensor,
 } from "./machine";
@@ -37,11 +38,13 @@ interface Props {
   eingaben: SimulatorEingaben;
   /** Ist der Simulator gerade nicht zu sehen, hält er an (kein Ton im Hintergrund). */
   pausiert?: boolean;
+  /** Der Block, der gerade läuft (in „Langsam“ und „Schritt“), oder der, an dem es einen Fehler gab. */
+  onBlock?: (id: string | null, fehler?: boolean) => void;
 }
 
 type Lage = { x: number; y: number };
 
-export const Simulator = memo(function Simulator({ code, leer, eingaben, pausiert = false }: Props) {
+export const Simulator = memo(function Simulator({ code, leer, eingaben, pausiert = false, onBlock }: Props) {
   const funknetz = useMemo(() => new Funknetz(), []);
   const maschine = useMemo(() => new Maschine(funknetz), [funknetz]);
   const maschinenVersion = useSyncExternalStore(
@@ -60,6 +63,16 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
   useEffect(() => {
     if (pausiert) maschine.anhalten();
   }, [pausiert, maschine]);
+
+  // Tempo und Hervorhebung des laufenden Blocks
+  const [tempo, setTempo] = useState<Tempo>("normal");
+  useEffect(() => { maschine.setzeTempo(tempo); }, [tempo, maschine]);
+  const onBlockRef = useRef(onBlock);
+  onBlockRef.current = onBlock;
+  useEffect(() => {
+    maschine.beobachteBloecke((id) => onBlockRef.current?.(id));
+    return () => maschine.beobachteBloecke(null);
+  }, [maschine]);
   const [variablen, setVariablen] = useState<VariablenAnzeige[]>([]);
   // Die Werte ändern sich im laufenden Programm ohne Ereignis; ein kurzer Takt reicht zum Mitlesen.
   useEffect(() => {
@@ -87,22 +100,27 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
     setFehler(null);
     setDurchgelaufen(false);
     maschine.zuruecksetzen();
+    onBlockRef.current?.(null);
     fuehreAus(maschine, code)
       .then(() => {
         if (!lebt) return;
         maschine.fertig();
+        onBlockRef.current?.(null);
         setDurchgelaufen(true);
         setLauf(0);
       })
       .catch((ausnahme) => {
         if (!lebt || ausnahme instanceof SimGestoppt) return;
         maschine.fertig();
+        // Der Block, an dem es schiefging, bleibt markiert.
+        onBlockRef.current?.(maschine.aktiverBlock, true);
         setFehler(fehlertext(ausnahme));
         setLauf(0);
       });
     return () => {
       lebt = false;
       maschine.anhalten();
+      onBlockRef.current?.(null);
     };
   }, [lauf, code, maschine]);
 
@@ -195,6 +213,24 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
             </button>
           )}
         </div>
+      </div>
+
+      <div className="sim-tempo">
+        <label>
+          Tempo{" "}
+          <select value={tempo} onChange={(e) => setTempo(e.target.value as Tempo)} aria-label="Tempo des Simulators">
+            <option value="normal">Normal</option>
+            <option value="langsam">Langsam</option>
+            <option value="schritt">Schritt für Schritt</option>
+          </select>
+        </label>
+        <InfoIcon thema="Tempo">
+          <p><strong>Langsam</strong> zeigt jeden Block, während er läuft. <strong>Schritt für Schritt</strong> hält nach jedem Block an: Mit „Weiter“ geht es einen Block weiter.</p>
+          <p>Bei einem Fehler bleibt der Block markiert, an dem es passiert ist.</p>
+        </InfoIcon>
+        {maschine.wartetAufSchritt && (
+          <button className="btn-primary btn-klein" onClick={() => maschine.weiter()}>Weiter</button>
+        )}
       </div>
 
       <Board m={maschine} version={maschinenVersion} servoBoardAktiv={eingaben.servoBoard} />

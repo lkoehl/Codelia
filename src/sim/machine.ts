@@ -83,6 +83,10 @@ const SCROLL_MS = 150;
  * Pointer-Ereignisse und das Zeichnen des nächsten Bildes.
  */
 const MAX_ARBEIT_AM_STUECK_MS = 4;
+/** Pause je Block im Tempo „Langsam“. */
+const BLOCK_PAUSE_MS = 450;
+
+export type Tempo = "normal" | "langsam" | "schritt";
 
 const LEERSPALTE = [0, 0, 0, 0, 0];
 
@@ -205,6 +209,53 @@ export class Maschine implements FunkEmpfaenger {
     for (const fn of this.zuhoerer) fn();
   }
 
+  // ---------- Ablauf sichtbar machen ----------
+
+  /** „Normal“ läuft mit voller Geschwindigkeit; „Langsam“ und „Schritt“ zeigen jeden Block. */
+  tempo: Tempo = "normal";
+  /** Der Block, der zuletzt gestartet wurde — bei einem Fehler ist es der Übeltäter. */
+  aktiverBlock: string | null = null;
+  /** Im Schritt-Tempo: Das Programm wartet auf „Weiter“. */
+  wartetAufSchritt = false;
+  private blockBeobachter: ((id: string | null) => void) | null = null;
+  private schrittTor: (() => void) | null = null;
+
+  /** Die Oberfläche lässt sich melden, welcher Block gerade läuft (nur in „Langsam“ und „Schritt“). */
+  beobachteBloecke(fn: ((id: string | null) => void) | null): void {
+    this.blockBeobachter = fn;
+  }
+
+  setzeTempo(tempo: Tempo): void {
+    this.tempo = tempo;
+    // Wer das Schritt-Tempo verlässt, während das Programm wartet, soll nicht festhängen.
+    if (tempo !== "schritt") this.weiter();
+  }
+
+  /** Vor jeder Anweisung aufgerufen: merkt sich den Block und bremst auf Wunsch. */
+  async block(id: string): Promise<void> {
+    if (this.gestoppt) throw new SimGestoppt();
+    this.aktiverBlock = id;
+    if (this.tempo === "normal") return;
+    this.blockBeobachter?.(id);
+    if (this.tempo === "langsam") {
+      await this.schlafe(BLOCK_PAUSE_MS);
+      return;
+    }
+    const meinLauf = this.laufNummer;
+    this.wartetAufSchritt = true;
+    this.sofortGeaendert();
+    await new Promise<void>((weiter) => { this.schrittTor = weiter; });
+    this.schrittTor = null;
+    this.wartetAufSchritt = false;
+    if (this.gestoppt || this.laufNummer !== meinLauf) throw new SimGestoppt();
+    this.sofortGeaendert();
+  }
+
+  /** „Weiter“ im Schritt-Tempo. */
+  weiter(): void {
+    this.schrittTor?.();
+  }
+
   // ---------- Variablen ----------
 
   private variablen: { name: string; typ: string; lies: () => unknown }[] = [];
@@ -238,6 +289,8 @@ export class Maschine implements FunkEmpfaenger {
     for (const pin of this.pins) pin.ausgabe = null;
     this.klang = null;
     this.variablen = [];
+    this.aktiverBlock = null;
+    this.wartetAufSchritt = false;
     this.protokoll = [];
     this.gestenSpeicher.clear();
     this.funkWarteschlange = [];
@@ -253,6 +306,8 @@ export class Maschine implements FunkEmpfaenger {
   anhalten(): void {
     this.gestoppt = true;
     this.laeuft = false;
+    this.schrittTor?.();
+    this.wartetAufSchritt = false;
     this.lautsprecher.aus();
     this.klang = null;
     window.clearTimeout(this.schlafTimer);

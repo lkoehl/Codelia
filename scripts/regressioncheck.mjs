@@ -20,7 +20,7 @@ import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from '../src/blocks/declarations.ts';
 import { generatePython } from '../src/blocks/generator.ts';
 import { generateSimJs } from '../src/sim/generator.ts';
-import { Maschine, SimFehler } from '../src/sim/machine.ts';
+import { Maschine, SimFehler, SimGestoppt } from '../src/sim/machine.ts';
 import { BLOCK_FARBEN } from '../src/blocks/palette.ts';
 
 (fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
@@ -470,6 +470,7 @@ for (const [name, p] of runtimeCases) {
     m.atme = async () => {};
     m.taster.a = true;
     let error = null;
+    m.zuruecksetzen(); // wie beim echten Start: erst jetzt gilt das Programm als laufend
     try { await new AsyncFunction('m',generateSimJs(ws))(m); } catch(e) { error=e; }
     assert.deepEqual(result, python.result);
     if (ERWARTET[name]) assert.deepEqual(python.result, ERWARTET[name]);
@@ -570,6 +571,7 @@ await pruefung('Gib aus: Board schreibt mit print(), Simulator ins Protokoll', a
   assert.match(python, /print\(text_von\(7 \/ 2\)\)/);
   assert.match(python, /def text_von/);
   const m = new Maschine();
+  m.zuruecksetzen();
   await new AsyncFunction('m', generateSimJs(ws))(m);
   assert.deepEqual(m.protokoll, ['3.5']);
   m.ausFunknetzEntfernen(); ws.dispose();
@@ -693,6 +695,7 @@ async function simReihenLauf(ws, cfg) {
   m.funkNachrichtVorhanden = () => false;
   m.rgbAlle = () => { log.push('leds'); };
   let fehler = null;
+  m.zuruecksetzen();
   try { await new AsyncFunction('m', generateSimJs(ws))(m); } catch (e) { if (!(e instanceof SimEnde)) fehler = e; }
   const stand = m.variablenStand();
   m.ausFunknetzEntfernen();
@@ -743,6 +746,68 @@ await pruefung('Aufgabenkarte der Lernreihe: Ziel, Schritte, Stufe und Startprog
   }
   assert.equal(aufgabeAusBeispiel(beispielprogramme.find(b => b.id === 'motor-m0-test')), undefined);
 });
+// ---------- Ablauf sichtbar machen: Tempo, Schritt für Schritt, Fehlerblock ----------
+const zweiAnzeigen = () => arbeitsraum({ blocks: { blocks: [{ type: 'codelia_on_start', id: 's1', next: { block: {
+  type: 'codelia_display_text', id: 'b1', inputs: { TEXT: { shadow: { type: 'text', id: 't1', fields: { TEXT: 'A' } } } },
+  next: { block: { type: 'codelia_display_text', id: 'b2', inputs: { TEXT: { shadow: { type: 'text', id: 't2', fields: { TEXT: 'B' } } } } } } } } }] } });
+const kurzWarten = () => new Promise(weiter => setTimeout(weiter, 5));
+await pruefung('Schritt für Schritt: Das Programm hält nach jedem Block an und meldet ihn', async () => {
+  const ws = zweiAnzeigen();
+  const m = new Maschine(); const gesehen = []; const ausgabe = [];
+  m.laufschrift = async t => { ausgabe.push(t); }; m.atme = async () => {};
+  m.beobachteBloecke(id => gesehen.push(id));
+  m.setzeTempo('schritt'); m.zuruecksetzen();
+  const lauf = new AsyncFunction('m', generateSimJs(ws))(m);
+  await kurzWarten();
+  assert.ok(m.wartetAufSchritt); assert.equal(m.aktiverBlock, 'b1'); assert.deepEqual(ausgabe, []);
+  m.weiter(); await kurzWarten();
+  assert.deepEqual(ausgabe, ['A']); assert.equal(m.aktiverBlock, 'b2'); assert.ok(m.wartetAufSchritt);
+  m.weiter(); await lauf;
+  assert.deepEqual(ausgabe, ['A', 'B']); assert.deepEqual(gesehen, ['b1', 'b2']); assert.ok(!m.wartetAufSchritt);
+  m.ausFunknetzEntfernen(); ws.dispose();
+});
+await pruefung('Schritt für Schritt: Anhalten und Tempowechsel lösen das Warten', async () => {
+  const ws = zweiAnzeigen();
+  const m = new Maschine(); const ausgabe = [];
+  m.laufschrift = async t => { ausgabe.push(t); }; m.atme = async () => {};
+  m.setzeTempo('schritt'); m.zuruecksetzen();
+  const gestoppt = new AsyncFunction('m', generateSimJs(ws))(m);
+  await kurzWarten();
+  m.anhalten();
+  await assert.rejects(gestoppt, e => e instanceof SimGestoppt);
+  assert.deepEqual(ausgabe, []); assert.ok(!m.wartetAufSchritt);
+  m.zuruecksetzen(); m.setzeTempo('schritt');
+  const frei = new AsyncFunction('m', generateSimJs(ws))(m);
+  await kurzWarten();
+  m.setzeTempo('normal');
+  await frei;
+  assert.deepEqual(ausgabe, ['A', 'B']);
+  m.ausFunknetzEntfernen(); ws.dispose();
+});
+await pruefung('Langsam: Vor jedem Block eine Pause; normal meldet keine Blöcke', async () => {
+  const ws = zweiAnzeigen();
+  const m = new Maschine(); const pausen = []; const gesehen = [];
+  m.laufschrift = async () => {}; m.atme = async () => {}; m.schlafe = async ms => { pausen.push(ms); };
+  m.beobachteBloecke(id => gesehen.push(id));
+  m.setzeTempo('langsam'); m.zuruecksetzen();
+  await new AsyncFunction('m', generateSimJs(ws))(m);
+  assert.deepEqual(pausen, [450, 450]); assert.deepEqual(gesehen, ['b1', 'b2']);
+  gesehen.length = 0; pausen.length = 0; m.setzeTempo('normal'); m.zuruecksetzen();
+  await new AsyncFunction('m', generateSimJs(ws))(m);
+  assert.deepEqual(pausen, []); assert.deepEqual(gesehen, []); assert.equal(m.aktiverBlock, 'b2');
+  m.ausFunknetzEntfernen(); ws.dispose();
+});
+await pruefung('Fehler: Der Block, an dem es schiefging, ist bekannt', async () => {
+  const ws = arbeitsraum({ blocks: { blocks: [{ type: 'codelia_on_start', id: 's1', next: { block: {
+    type: 'codelia_display_text', id: 'ok1', inputs: { TEXT: { shadow: { type: 'text', id: 'tx', fields: { TEXT: 'x' } } } },
+    next: { block: { type: 'codelia_display_number', id: 'kaputt', inputs: { NUM: { block: { type: 'math_arithmetic', id: 'rechnung', fields: { OP: 'DIVIDE' },
+      inputs: { A: { block: { type: 'math_number', id: 'za', fields: { NUM: 3 } } }, B: { block: { type: 'math_number', id: 'zb', fields: { NUM: 0 } } } } } } } } } } } }] } });
+  const m = new Maschine(); m.laufschrift = async () => {}; m.atme = async () => {};
+  m.zuruecksetzen();
+  await assert.rejects(new AsyncFunction('m', generateSimJs(ws))(m), e => e instanceof SimFehler);
+  assert.equal(m.aktiverBlock, 'kaputt');
+  m.ausFunknetzEntfernen(); ws.dispose();
+});
 // Variablennamen: reservierte Namen und Umlaute müssen in Python und Simulator laufen.
 const variablenProgramm = (name, wert) => ({
   variables: [{ name, id: 'v1', type: 'Zahl' }],
@@ -758,6 +823,7 @@ for (const name of ['m', 'display', 'sleep', 'funk_nachricht', 'servoboard', 'Gr
     const result = [];
     m.laufschrift = async value => {result.push(String(value));};
     m.atme = async () => {};
+    m.zuruecksetzen();
     await new AsyncFunction('m',generateSimJs(ws))(m);
     const erwartetPy = { 'Größe': 'Groesse', 'Zähler': 'Zaehler', 'Punkte 2': 'Punkte_2', '2Spieler': 'v_2Spieler', display: 'display2', sleep: 'sleep2', funk_nachricht: 'funk_nachricht2', servoboard: 'servoboard2' }[name];
     if (erwartetPy) assert.match(generatePython(ws), new RegExp(`\\b${erwartetPy} = 5`), `Python-Name für „${name}“`);

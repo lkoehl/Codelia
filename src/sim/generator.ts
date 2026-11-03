@@ -375,6 +375,9 @@ javascriptGenerator.forBlock["codelia_colour_rgb"] = (block) => {
  */
 export function generateSimJs(workspace: Blockly.Workspace): string {
   javascriptGenerator.init(workspace);
+  // Vor jeder Anweisung meldet sich der Block beim Simulator: So lässt sich der Ablauf
+  // verlangsamen, Schritt für Schritt gehen und bei einem Fehler der Block zeigen.
+  javascriptGenerator.STATEMENT_PREFIX = `await ${M}.block(%1);\n`;
   // Jede Schleife — auch „wiederhole solange" aus dem Standardkatalog —
   // bekommt einen Atemzug an den Anfang. Ohne ihn friert eine Schleife ohne
   // Warte-Block die Seite ein und ließe sich nicht mehr anhalten.

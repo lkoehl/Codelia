@@ -1091,6 +1091,22 @@ export default function App() {
     }
   }
 
+  /** Markiert im Editor den Block, den der Simulator gerade ausführt (oder bei einem Fehler den Übeltäter). */
+  function beiSimulatorBlock(id: string | null, fehler = false) {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    ws.highlightBlock(id);
+    if (!id) return;
+    const block = ws.getBlockById(id) as Blockly.BlockSvg | null;
+    const huelle = block?.getSvgRoot()?.getBoundingClientRect();
+    const sicht = ws.getParentSvg().getBoundingClientRect();
+    // Liegt der Block außerhalb des sichtbaren Bereichs, wird er ins Bild geholt.
+    if (block && huelle && (huelle.bottom < sicht.top || huelle.top > sicht.bottom || huelle.right < sicht.left || huelle.left > sicht.right)) {
+      ws.centerOnBlock(id, true);
+    }
+    if (fehler && block) block.select();
+  }
+
   function handleAufgabeSpeichern(entwurf: AufgabenEntwurf) {
     const ws = workspaceRef.current;
     if (!ws) return;
@@ -1724,7 +1740,7 @@ export default function App() {
         )}
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
-          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} />}
+          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlock} />}
 
           {mini.unterstuetzt && (mini.status === "verbunden" || mini.status === "uebertraegt") && (
             <SerialMonitor
