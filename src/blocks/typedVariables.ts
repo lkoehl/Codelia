@@ -25,6 +25,28 @@ class TypisiertesVariablenFeld extends Blockly.FieldVariable {
   }
 }
 
+/**
+ * Die Zählvariable einer Zählschleife: eine Zahl-Variable, die noch nirgends benutzt wird. Gibt es keine, legt
+ * Blockly eine neue an (i, j, k …). So überschreibt eine Schleife keine Variable des Programms (zum Beispiel
+ * „Punkte“), und eine Schleife in einer Schleife zählt mit einer anderen Variablen als die äußere.
+ */
+class ZaehlerFeld extends TypisiertesVariablenFeld {
+  constructor() { super("Zahl"); }
+  static fromJson(): ZaehlerFeld { return new ZaehlerFeld(); }
+
+  override initModel(): void {
+    if (!this.getVariable()) {
+      const arbeitsraum = this.getSourceBlock()?.workspace as Blockly.WorkspaceSvg | undefined;
+      // Im Werkzeugkasten gehört die Vorschau zu einer eigenen Fläche; benutzt wird eine Variable im Programm.
+      const programm = arbeitsraum?.targetWorkspace ?? arbeitsraum;
+      const frei = programm?.getVariablesOfType("Zahl").find((variable) => programm.getVariableUsesById(variable.getId()).length === 0);
+      if (frei) this.setValue(frei.getId());
+    }
+    // Nicht TypisiertesVariablenFeld.initModel: Das nähme die erste Variable des Programms.
+    Blockly.FieldVariable.prototype.initModel.call(this);
+  }
+}
+
 class ZahlenFeld extends TypisiertesVariablenFeld {
   constructor() { super("Zahl"); }
   static fromJson(): ZahlenFeld { return new ZahlenFeld(); }
@@ -81,6 +103,7 @@ Blockly.fieldRegistry.register("field_codelia_list_variable", ListenFeld);
 Blockly.fieldRegistry.register("field_codelia_bool_declaration", WahrheitsDeklarationsFeld);
 Blockly.fieldRegistry.register("field_codelia_colour_declaration", FarbDeklarationsFeld);
 Blockly.fieldRegistry.register("field_codelia_number_variable", ZahlenFeld);
+Blockly.fieldRegistry.register("field_codelia_counter_variable", ZaehlerFeld);
 Blockly.fieldRegistry.register("field_codelia_text_variable", TextFeld);
 Blockly.fieldRegistry.register("field_codelia_number_declaration", ZahlenDeklarationsFeld);
 Blockly.fieldRegistry.register("field_codelia_text_declaration", TextDeklarationsFeld);

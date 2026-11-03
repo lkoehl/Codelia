@@ -59,12 +59,22 @@ Ergebnis (3. November 2026):
 
 ## Phase 5 — Bedienung und Lernreihe (L)
 
-- [ ] Schmale Bildschirme: Werkzeugkasten nur mit Symbolen, Aufgabenkarte auf kurzen Bildschirmen eingeklappt, laufender Block und „Weiter“ erreichbar
-- [ ] Simulator: Taste „A+B“, schnellerer Textlauf (nur Simulator), Fehlerblock mit eigener Markierung
-- [ ] Blöcke: neue Listenfelder leer statt „None“; Zählschleife nimmt eine freie Variable; „runden“ und „Rest“; „Typ ändern“
-- [ ] Lernreihe: Reihenfolge der Begriffe, kürzere Texte, Aufgabendateien und QR-Links zum Verteilen
-- [ ] Tastaturbedienung der Blöcke mit Test der Tab-Reihenfolge
-- [ ] Jede Oberflächenänderung mit Galerie-Bildern vorher und nachher
+- [x] Schmale Bildschirme: Werkzeugkasten mit Symbol und kleinem Namen (Handy hochkant: etwa ein Fünftel der Breite statt zwei Drittel), Aufgabenkarte auf kleinen Bildschirmen zugeklappt („Aufgabe lesen“)
+- [x] Schmale Bildschirme: „Weiter“ im Schritt-Tempo steht jetzt auch im Reiter „Blöcke“ (schwebender Knopf unten rechts), die Kopfleiste braucht eine Zeile weniger
+- [x] Simulator: Taste „A+B“ (Block und Knopf im Bild), schnellerer Textlauf („Text schnell“, nur Simulator), Fehlerblock mit eigener roter Markierung
+- [x] Blöcke: neue Listenfelder mit Platzhalter statt „None“; Zählschleife nimmt eine freie Variable („runden“ und „Rest“ sind neu)
+- [ ] „Typ ändern“ im Variablenmenü (heute: neue Variable anlegen)
+- [ ] Lernreihe: Reihenfolge der Begriffe, kürzere Texte, Aufgabendateien und QR-Links zum Verteilen: eine Frage des Unterrichts, nicht der Technik; gehört zu „Mit der Lehrkraft“. Geändert ist nur Programm 9 (Orakel), weil das neue Listenfeld einen Platzhalter mitbringt
+- [ ] Tastaturbedienung der Blöcke mit Test der Tab-Reihenfolge: Blockly 11 bringt dafür kein fertiges Modul mit, das Plugin gehört zum Blockly-Wechsel in Phase 7
+- [x] Jede Oberflächenänderung mit Galerie-Bildern: Handy-Bilder vorher und nachher angesehen (`tests/e2e/galerie`)
+
+Ergebnis (3. November 2026):
+
+- Neue Blöcke „Rest von a ÷ b“ (mit dem Vorzeichen des Teilers wie in Python, Division durch 0 ist ein Fehler) und „runden“, „aufrunden“, „abrunden“ (kaufmännisch: 2,5 wird 3, nicht wie Pythons `round()` 2); im Werkzeugkasten ab Stufe Standard. Der Zufallsprüfer kennt sie (60 Blocktypen).
+- „Taste A+B“ als dritte Auswahl im Tastenblock; der Python-Text nimmt bei „wurde gedrückt“ `&` statt `and`, damit beide Tasten abgefragt werden. Im Bild liegt der Knopf „A+B“ über der Matrix.
+- Fehlerblock: Die Markierung ist jetzt rot und bleibt nach dem Fehler stehen. Vorher hat der Aufräumschritt des Simulators nach einem Fehler die Hervorhebung wieder gelöscht (nur die Auswahl blieb); der Test prüfte bisher nur den Zustand der Maschine, nicht das Bild.
+- Zählschleife und Listenfelder: Eine neue Schleife nimmt eine unbenutzte Zahl-Variable oder legt „i“, „j“ … an, statt „Punkte“ zu überschreiben; ein neues Feld im Block „erzeuge Liste mit“ bringt einen Platzhalter vom Typ der anderen Felder mit (Text oder 0), die Vorlage im Werkzeugkasten drei Zahlen statt dreier leerer Felder.
+- Geprüft: 24 neue Fälle in `check:regressions` (zusammen 183), 10 neue Browser-Tests (zusammen 295: schmal, eingaben, bloecke, Text schnell, Fehlerblock und „Weiter“ im Editor), axe unverändert grün; 22 eingepflanzte Fehler ließen jeweils die zuständige Prüfung rot werden (bei den Rest- und Rundenblöcken 9, bei A+B, Tempo, Fehlerblock, Listenfeldern, Zählschleife, schmalem Bildschirm und „Weiter“ 13).
 
 ## Phase 6 — Unabhängige Durchsicht (M, einmal)
 

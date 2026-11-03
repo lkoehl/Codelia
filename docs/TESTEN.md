@@ -10,7 +10,7 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 | --- | --- | --- |
 | Blöcke und Beispiele | `npm run check:blocks` | Jeder Block und jedes Beispiel erzeugt gültiges Python und gültigen Simulatorcode |
 | Firmware und .hex | `npm run check:hex` | Aufbau der .hex, schneller USB-Weg, Größenfehler |
-| Regressionen (159) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck, Dateinamen, Übertragungsprotokoll, Auswertung der Probe am Calliope, Bericht, Vergleiche, Rundung und int()-Regeln des Simulators |
+| Regressionen (183) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck, Dateinamen, Übertragungsprotokoll, Auswertung der Probe am Calliope, Bericht, Vergleiche, Rundung und int()-Regeln des Simulators, Rest und Runden, Taste A+B, Listenfelder und Zählvariable |
 | Texte der Lernreihe | `npm run check:texte` | Jeder Name in „…“ in den Aufgabenkarten und Lehrkraft-Hinweisen steht wirklich so auf dem Bildschirm; Karten bleiben unter 600 Zeichen |
 | Übertragung ohne Gerät | `npm run check:board` | Die USB-Übertragung und die Probe am Calliope gegen eine Nachbildung des Boards (48 Prüfungen), siehe `scripts/fakeboard.md` |
 | Testklasse | `npm run check:klasse` | 182 Dateien (kaputt, riesig, fremde Version …) und eine erzeugte Klasse mit 25 Kindern durch dieselben Wege wie in der App, siehe `tests/fixtures/README.md` |
@@ -28,7 +28,8 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 ## Browser-Tests (`tests/e2e`)
 
 - Eigenes Teilprojekt, damit die Abhängigkeiten der App unberührt bleiben. Einmal `npm ci` in `tests/e2e`. Es nimmt das installierte Google Chrome; ohne Chrome `E2E_KANAL=chromium npx playwright install chromium`.
-- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund drei Minuten durch (285 Tests). Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`. Vom Hauptordner aus: `npm run test:e2e`.
+- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund drei Minuten durch (295 Tests). Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`. Vom Hauptordner aus: `npm run test:e2e`.
+- `schmal.spec.ts` (Handy hochkant und quer: Werkzeugkasten, zugeklappte Aufgabe, „Weiter“ im Editor) und `eingaben.spec.ts` (Knopf „A+B“ im Bild) und `bloecke.spec.ts` (neue Blöcke im Werkzeugkasten); `tempo.spec.ts` prüft auch „Text schnell“ und die rote Markierung des Fehlerblocks.
 - `befunde.spec.ts`: ein Test je Fehler, den die unabhängige Prüfung von Phase 5 gefunden hat. Alle schlagen auf dem Stand davor fehl.
 - **Galerie** (`npx playwright test galerie`): acht Bildschirmzustände in vier Größen (Handy, Tablet, Laptop, Beamer) als Bilder in `tests/e2e/galerie/` (`laptop-start.png` …). Dazu `*.zielgroessen.json` (Tippflächen unter 44 Pixel bei Touch) und die Prüfung, dass nichts waagerecht scrollt. Die Bilder sind zum Anschauen da, kein Pixelvergleich.
 - **Barrierefreiheit** (`a11y.spec.ts`): axe-core je Zustand. Bewusst offene Verstöße gehören als `"Zustand: Regel"` in `tests/e2e/a11y-bekannt.json`; neue lassen den Test scheitern. Blockly selbst ist ausgenommen. Axe findet nur einen Teil der Probleme: Tastatur und Screenreader bleiben Handarbeit.
@@ -61,6 +62,5 @@ Mit angeschlossenem Calliope kommt „Calliope prüfen“ dazu (`pruefeBoard` in
 ## Stand und Lücken
 
 - Offen, bekannt („offen“ in `scripts/fuzz/bekannt.json`, ⚠ in `check:board`, `befund` in `tests/fixtures/erwartung.json`): Beim schnellen Weg liest die App nicht selbst zurück, ob `main.py` unverändert ankam (`zeichenverlust`): „Calliope prüfen“ zeigt es von Hand, das selbsttätige Zurücklesen wartet auf Schritt 1.4 des Hardwaretests; der Simulator weicht nur noch in bewusst hingenommenen Fällen vom Board ab ([DATENTYPEN.md](DATENTYPEN.md)); eine UTF-16-Datei ohne Kennung öffnet nur Chrome (`utf16le`).
-- Offen aus der Prüfung von Phase 5: Die Zählschleife nimmt beim Hineinziehen die erste vorhandene Zahlvariable.
 - Aus der Galerie: Auf dem Handy belegt der Werkzeugkasten zwei Drittel der Breite. Langsam und Schritt für Schritt sind auf schmalen Bildschirmen mühsam, weil „Weiter“ nur im Simulator-Reiter steht.
 - CI: `.github/workflows/tests.yml` führt `npm run check` und die Browser-Tests (mit Chromium statt Chrome) bei jedem Push und jeder Pull Request aus und hebt Bericht, Fehlerbilder und Galerie als Artefakt auf. Der Workflow ist geschrieben, aber noch nicht auf GitHub gelaufen; dieselben Schritte liefen im frischen Klon grün (macOS, Chrome statt Chromium). Der Deploy (`deploy-synology.yml`) führt nur die schnellen Prüfungen aus.

@@ -30,6 +30,13 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 - **Fehlende Werte:** Eine Variable, die noch keinen Wert hat (ein Startwert liest sie vor ihrer
   Deklaration), ist beim Rechnen, Vergleichen, Warten, als Farbe und in „zeige Text“ ein Fehler. Der
   Simulator sagt „Eine Variable hat noch keinen Wert“, statt mit „NaN“ weiterzulaufen.
+- **Rest und Runden:** „Rest von a ÷ b“ hat das Vorzeichen des Teilers (−7 Rest 3 ist 2), Teilen durch 0
+  ist ein Fehler. „Runden“ rundet wie in der Schule (2,5 wird 3, −2,5 wird −3), nicht wie Pythons
+  `round()` zur geraden Zahl; „aufrunden“ und „abrunden“ gehen zur nächsten ganzen Zahl nach oben und
+  unten. Das Ergebnis ist eine ganze Zahl. Auf dem Board sind es die Hilfsfunktionen `runde()`,
+  `aufrunden()` und `abrunden()` im Programm, im Simulator `rest()` und `runden()` in `values.ts`.
+- **Taste A+B:** gilt nur, wenn beide Tasten zugleich gedrückt sind. „Wurde gedrückt“ fragt beide
+  Tasten ab (auf dem Board mit `&` statt `and`), damit keine Taste für später stehen bleibt.
 - **Funk** sendet nur Text, höchstens 29 Bytes (Umlaute zählen doppelt); der Rest wird abgeschnitten,
   laut Firmware-Quelltext (`drv_radio.c`), am Gerät nicht geprüft.
 - **Listen als Text:** Texte mit Anführungszeichen wie in Python (`['a']`, bei einem Apostroph `["it's"]`,

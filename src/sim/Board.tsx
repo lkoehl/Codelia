@@ -320,6 +320,24 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
         );
       })}
 
+      {/* A+B: Der Calliope hat dafür keinen eigenen Knopf, man drückt beide zugleich. Im Bild liegt er als kleine
+          Schaltfläche über der Matrix. */}
+      <g {...halten((an) => m.beideTasterDruecken(an), "Tasten A+B zusammen")}>
+        <rect
+          x="-19"
+          y="-71"
+          width="38"
+          height="15"
+          rx="7.5"
+          fill={m.taster.a && m.taster.b ? "#ffe9b8" : "#f4f1e6"}
+          stroke="#c9c3b0"
+          strokeWidth="0.8"
+        />
+        <text x="0" y="-63.5" className="board-taster-text" textAnchor="middle" dominantBaseline="central">
+          A+B
+        </text>
+      </g>
+
       {/* Die drei bunten LEDs */}
       {[0, 1, 2].map((i) => {
         const cx = (i - 1) * 14;

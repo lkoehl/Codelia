@@ -28,6 +28,14 @@ function ganzzahl(code: string): string {
   return /^-?\d+$/.test(code.trim()) ? code : `int(${code})`;
 }
 
+// „Rest“ ist a % b, wie in Blockly (Python gibt dem Rest das Vorzeichen des Teilers: −7 % 3 ist 2).
+// „Runden“ bekommt eigene Hilfsfunktionen, siehe ZAHLEN_HILFEN.
+pythonGenerator.forBlock["math_round"] = (block) => {
+  const funktion = { ROUND: "runde", ROUNDUP: "aufrunden", ROUNDDOWN: "abrunden" }[String(block.getFieldValue("OP"))] ?? "runde";
+  const zahl = pythonGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
+  return [`${funktion}(${zahl})`, Order.FUNCTION_CALL];
+};
+
 pythonGenerator.forBlock["codelia_forever"] = (block) => {
   const body = pythonGenerator.statementToCode(block, "DO") || "    pass\n";
   return "while True:\n" + body;
@@ -116,6 +124,11 @@ pythonGenerator.forBlock["codelia_set_pixel"] = (block) => {
 pythonGenerator.forBlock["codelia_button_pressed"] = (block) => {
   const button = block.getFieldValue("BUTTON");
   const mode = block.getFieldValue("MODE");
+  // A+B: beide Tasten zugleich. Bei „wurde gedrückt“ mit &, damit beide Tasten abgefragt werden: Ein „and“ ließe die
+  // zweite aus, wenn die erste nicht gedrückt wurde, und ihr „wurde gedrückt“ bliebe für später stehen.
+  if (button === "ab") {
+    return [mode === "was_pressed" ? `(button_a.was_pressed() & button_b.was_pressed())` : `(button_a.is_pressed() and button_b.is_pressed())`, Order.ATOMIC];
+  }
   return [`button_${button}.${mode}()`, Order.ATOMIC];
 };
 
@@ -423,6 +436,15 @@ const ZAHLEN_HILFEN: [string, string][] = [
     "    if von <= bis:\n" +
     "        return range(von, bis + 1, schritt)\n" +
     "    return range(von, bis - 1, -schritt)\n"],
+  // Runden wie in der Schule: 2,5 wird 3 und −2,5 wird −3 (Pythons round() ginge zur geraden Zahl: 2).
+  ["runde(", "def runde(x):\n" +
+    "    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)\n"],
+  ["aufrunden(", "def aufrunden(x):\n" +
+    "    n = int(x)\n" +
+    "    return n + 1 if x > n else n\n"],
+  ["abrunden(", "def abrunden(x):\n" +
+    "    n = int(x)\n" +
+    "    return n - 1 if x < n else n\n"],
   ["zahl_aus_text(", "def zahl_aus_text(t):\n" +
     "    try:\n" +
     "        return int(t)\n" +

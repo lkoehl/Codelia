@@ -260,6 +260,33 @@ export function zeigeVariable(name: string, typ: string, wert: unknown): Variabl
   return { name, typ, text: rein(wert) };
 }
 
+/** Eine Zahl für „Rest“ und „runden“: Wahrheitswerte zählen als 1 und 0, ein fehlender Wert und alles andere ist ein Fehler. */
+function rechenzahl(wert: unknown, wozu: string): number {
+  if (typeof wert === "boolean") return Number(wert);
+  if (typeof wert === "number") return wert;
+  if (istOhneWert(wert)) throw new SimFehler(FEHLT_WERT);
+  throw new SimFehler(`${wozu} wird eine Zahl benötigt.`);
+}
+
+/** Der Rest einer Division wie in Python: Er hat das Vorzeichen des Teilers (−7 Rest 3 ist 2), nicht des Teilers von JavaScript (−1). */
+export function rest(a: unknown, b: unknown): number {
+  const x = rechenzahl(a, "Für den Rest");
+  const y = rechenzahl(b, "Für den Rest");
+  if (y === 0) throw new SimFehler("Durch 0 kannst du nicht teilen. Ändere die Zahl im Rechenblock.");
+  const r = x % y;
+  return r !== 0 && (r < 0) !== (y < 0) ? r + y : r;
+}
+
+/** Runden wie in der Schule (2,5 wird 3, −2,5 wird −3), auf- und abrunden wie math.ceil und math.floor. Das Ergebnis ist eine ganze Zahl. */
+export function runden(art: string, wert: unknown): number {
+  const x = rechenzahl(wert, "Zum Runden");
+  if (!Number.isFinite(x)) throw new SimFehler("Hier wird eine Zahl gebraucht. „nan“ und „unendlich“ lassen sich nicht runden.");
+  const n = Math.trunc(x);
+  if (art === "ROUNDUP") return x > n ? n + 1 : n;
+  if (art === "ROUNDDOWN") return x < n ? n - 1 : n;
+  return (x >= 0 ? Math.trunc(x + 0.5) : -Math.trunc(-x + 0.5)) || 0;
+}
+
 export function rechne(operation: string, a: number | boolean, b: number | boolean): number {
   // In Python sind True und False beim Rechnen 1 und 0.
   if (typeof a === "boolean") a = Number(a);

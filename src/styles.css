@@ -261,6 +261,14 @@ body {
 }
 
 @media (max-width: 34rem) {
+  /* Ohne die senkrechten Trennstriche passt „Über“ noch in die Zeile mit „Calliope verbinden“ und spart eine Zeile. */
+  .topbar-tools,
+  .topbar-device {
+    border-right: 0;
+    padding-right: 0;
+    margin-right: 0;
+  }
+
   .topbar-download {
     width: 2.3rem;
     padding-inline: 0;
@@ -368,6 +376,41 @@ body {
 
 .blocklyTreeSelected .blocklyTreeLabel {
   color: var(--ink) !important;
+}
+
+/* Handy hochkant: Der Werkzeugkasten zeigt das Symbol mit dem Namen in kleiner Schrift darunter. Er braucht so etwa
+   ein Fünftel der Breite statt zwei Drittel, und die Blöcke bekommen den Rest. */
+@media (max-width: 34rem) {
+  .workspace-pane {
+    --werkzeugkasten-breite: 4.5rem;
+  }
+
+  .blocklyToolboxDiv {
+    padding-right: 0 !important;
+  }
+
+  .blocklyTreeRow {
+    min-height: 3.1rem !important;
+    margin: 0.1rem 0 !important;
+    padding: 0.25rem 0 !important;
+    border-radius: 0 !important;
+    justify-content: center !important;
+  }
+
+  .blocklyTreeRowContentContainer {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+
+  .blocklyTreeRowContentContainer > span[class^="tb-"] {
+    margin: 0 0 0.15rem !important;
+  }
+
+  .blocklyTreeLabel {
+    font-size: 0.6rem !important;
+    text-align: center;
+  }
 }
 
 /* Die Kartenauswahl liegt wie ein Flyout direkt neben den Kategorien. */
@@ -1080,6 +1123,26 @@ body {
 .geraetecheck-fehlt .geraetecheck-zeichen { color: #b3362b; }
 .geraetecheck-kurz { color: var(--ink-soft); }
 .geraetecheck-fazit { margin: 0.5rem 0 0; font-weight: 700; }
+/* „Weiter“ im Schritt-Tempo, wenn auf schmalen Bildschirmen der Reiter „Blöcke“ offen ist. */
+.schritt-schweber {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 6;
+  min-width: 5.5rem;
+  min-height: 2.75rem;
+}
+
+.schritt-schweber[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+/* Der Block, an dem der Simulator mit einem Fehler stehen blieb: roter Rand statt des gelben Glühens des laufenden Blocks. */
+.codelia-fehlerblock > .blocklyPath {
+  stroke: #c0392b;
+  stroke-width: 4px;
+}
+
 .geraetecheck-aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .geraetecheck-bericht {
   display: block;

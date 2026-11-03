@@ -20,7 +20,7 @@ import {
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { SimFehler } from "./errors";
-import { anzeigeText, elementAlsText, funkText, ganzeZahl, listeLesen, listeSetzen, listeEntfernen, rechne, vergleiche, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
+import { anzeigeText, elementAlsText, funkText, ganzeZahl, listeLesen, listeSetzen, listeEntfernen, rechne, rest, runden, vergleiche, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
 export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
@@ -86,7 +86,13 @@ const MAX_ARBEIT_AM_STUECK_MS = 4;
 /** Pause je Block im Tempo „Langsam“. */
 const BLOCK_PAUSE_MS = 450;
 
-export type Tempo = "normal" | "langsam" | "schritt";
+/**
+ * normal: wie auf dem Calliope. schnell: nur die Laufschrift läuft schneller (der Simulator darf das, das Board nicht);
+ * Wartezeiten bleiben, und es gibt keine Markierungen. langsam und schritt zeigen den laufenden Block.
+ */
+export type Tempo = "normal" | "schnell" | "langsam" | "schritt";
+/** So viel schneller läuft die Laufschrift im Tempo „schnell“. */
+const TEXT_SCHNELL = 5;
 /** So tief dürfen Funktionen ineinander aufgerufen werden (auf dem Board gilt die Grenze von MicroPython). */
 const MAX_AUFRUFTIEFE = 40;
 
@@ -237,7 +243,7 @@ export class Maschine implements FunkEmpfaenger {
   async block(id: string): Promise<void> {
     if (this.gestoppt) throw new SimGestoppt();
     this.aktiverBlock = id;
-    if (this.tempo === "normal") return;
+    if (this.tempo === "normal" || this.tempo === "schnell") return;
     this.blockBeobachter?.(id);
     if (this.tempo === "langsam") {
       await this.schlafe(BLOCK_PAUSE_MS);
@@ -459,7 +465,7 @@ export class Maschine implements FunkEmpfaenger {
         fenster.map((spalte) => spalte[y]),
       );
       this.geaendert();
-      await this.schlafe(SCROLL_MS);
+      await this.schlafe(this.tempo === "schnell" ? SCROLL_MS / TEXT_SCHNELL : SCROLL_MS);
     }
   }
 
@@ -494,6 +500,8 @@ export class Maschine implements FunkEmpfaenger {
   readonly listeEntfernen = listeEntfernen;
   readonly rechne = rechne;
   readonly vergleiche = vergleiche;
+  readonly rest = rest;
+  readonly runden = runden;
 
   /** Der Text für „zeige Text“: ein fehlender Wert oder eine Liste ist hier ein Fehler wie auf dem Board. */
   anzeigeText(wert: unknown): string {
@@ -506,7 +514,13 @@ export class Maschine implements FunkEmpfaenger {
 
   // ---------- Eingaben ----------
 
-  taste(welche: "a" | "b", modus: string): boolean {
+  taste(welche: "a" | "b" | "ab", modus: string): boolean {
+    if (welche === "ab") {
+      // Beide Tasten abfragen (kein Kurzschluss), damit „wurde gedrückt“ bei beiden verbraucht wird wie auf dem Board.
+      const a = this.taste("a", modus);
+      const b = this.taste("b", modus);
+      return a && b;
+    }
     if (modus === "is_pressed") return this.taster[welche];
     // was_pressed: einmal wahr, danach wieder falsch.
     const gedrueckt = this.gedruecktSeit[welche];
@@ -831,6 +845,12 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   // ---------- Bedienung durch die Oberfläche ----------
+
+  /** Beide Tasten zugleich: der Knopf „A+B“ im Bild. */
+  beideTasterDruecken(gedrueckt: boolean): void {
+    this.tasterDruecken("a", gedrueckt);
+    this.tasterDruecken("b", gedrueckt);
+  }
 
   tasterDruecken(welche: "a" | "b", gedrueckt: boolean): void {
     this.taster[welche] = gedrueckt;

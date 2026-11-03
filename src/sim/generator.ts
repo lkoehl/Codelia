@@ -31,6 +31,17 @@ javascriptGenerator.forBlock["math_arithmetic"] = (block) => {
   return [`${M}.rechne(${JSON.stringify(block.getFieldValue("OP"))}, ${a}, ${b})`, Order.FUNCTION_CALL];
 };
 
+// „Rest“ und „runden“ mit den Regeln von Python (Vorzeichen des Rests, 2,5 wird 3) statt denen von JavaScript.
+javascriptGenerator.forBlock["math_modulo"] = (block) => {
+  const a = javascriptGenerator.valueToCode(block, "DIVIDEND", Order.NONE) || "0";
+  const b = javascriptGenerator.valueToCode(block, "DIVISOR", Order.NONE) || "0";
+  return [`${M}.rest(${a}, ${b})`, Order.FUNCTION_CALL];
+};
+javascriptGenerator.forBlock["math_round"] = (block) => {
+  const zahl = javascriptGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
+  return [`${M}.runden(${JSON.stringify(block.getFieldValue("OP"))}, ${zahl})`, Order.FUNCTION_CALL];
+};
+
 // Vergleiche mit den Regeln des Boards (Listen nach Inhalt, Zahl und Text nie gleich, Zahl mit Text nicht ordenbar),
 // nicht mit JavaScripts == und <.
 javascriptGenerator.forBlock["logic_compare"] = (block) => {

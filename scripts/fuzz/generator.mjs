@@ -59,7 +59,7 @@ export class Zufall {
 
 /** Ausgabetyp (Blockly-`check`) je Ausdrucksblock. null heißt: Blockly prüft nichts, der Block passt überall. */
 export const AUSGABE = {
-  math_number: 'Number', codelia_var_number_get: 'Number', math_arithmetic: 'Number',
+  math_number: 'Number', codelia_var_number_get: 'Number', math_arithmetic: 'Number', math_modulo: 'Number', math_round: 'Number',
   codelia_to_number: 'Number', codelia_list_length: 'Number',
   text: 'String', codelia_var_text_get: 'String', text_join: 'String', codelia_to_text: 'String',
   logic_boolean: 'Boolean', codelia_var_bool_get: 'Boolean', logic_compare: 'Boolean',
@@ -75,6 +75,8 @@ export const AUSGABE = {
  */
 export const EINGANG = {
   math_arithmetic: { A: 'Number', B: 'Number' },
+  math_modulo: { DIVIDEND: 'Number', DIVISOR: 'Number' },
+  math_round: { NUM: 'Number' },
   logic_compare: { A: null, B: null },
   logic_operation: { A: 'Boolean', B: 'Boolean' },
   logic_negate: { BOOL: 'Boolean' },
@@ -399,11 +401,26 @@ function zahlAusdruck(K, tiefe) {
   if (tiefe <= 0 || K.z.wahr(0.22)) return zahlBlatt(K);
   return waehle(K, [
     [14, () => arithmetik(K, tiefe)],
+    [3, () => restBlock(K, tiefe)],
+    [3, () => rundenBlock(K, tiefe)],
     [2, () => umwandlungZahl(K, tiefe)],
     [2, () => { const l = einVar(K, 'Liste'); return l ? mitEingaengen(neu(K, 'codelia_list_length'), { LISTE: lesen(K, l) }) : null; }],
     [4, () => listenElement(K, tiefe, (v) => v.elem === 'Number')],
     [6, () => zahlBlatt(K)],
   ]);
+}
+
+/** „Rest von a ÷ b“: meist ein fester Teiler (auch negativ und mit Komma, weil Python und JavaScript dort verschieden rechnen), selten ein Ausdruck, der null werden kann. */
+function restBlock(K, tiefe) {
+  return mitEingaengen(neu(K, 'math_modulo'), {
+    DIVIDEND: zahlAusdruck(K, tiefe - 1),
+    DIVISOR: K.z.wahr(0.85) ? zahlBlock(K, K.z.wahl([1, 2, 3, 4, 5, 7, -2, -3, 2.5])) : zahlAusdruck(K, tiefe - 1),
+  });
+}
+
+/** „runden“, „aufrunden“, „abrunden“. */
+function rundenBlock(K, tiefe) {
+  return mitEingaengen(neu(K, 'math_round', { fields: { OP: K.z.wahl(['ROUND', 'ROUNDUP', 'ROUNDDOWN']) } }), { NUM: zahlAusdruck(K, tiefe - 1) });
 }
 
 function arithmetik(K, tiefe) {

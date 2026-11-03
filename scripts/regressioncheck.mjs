@@ -409,6 +409,7 @@ sys.modules['neopixel']=neopixel
 board.sleep=lambda value: None
 board.temperature=lambda: 24
 board.button_a=types.SimpleNamespace(is_pressed=lambda: True, was_pressed=lambda: True)
+board.button_b=types.SimpleNamespace(is_pressed=lambda: False, was_pressed=lambda: False)
 sys.modules['calliopemini']=board
 error=None
 try: exec(sys.stdin.read(), {})
@@ -471,6 +472,9 @@ const listeAlsText = liste => zeigeText({ type: 'text_join', extraState: { itemC
 const vergleich = (op, a, b) => ({ type: 'logic_compare', fields: { OP: op }, inputs: { A: inp(a), B: inp(b) } });
 const wennZeige = (bedingung, zahl = 1) => ({ type: 'controls_if', inputs: { IF0: inp(bedingung), DO0: inp(show(num(zahl))) } });
 const warteMit = block => ({ type: 'codelia_wait', inputs: { TIME: inp(block) } });
+const restVon = (a, b) => ({ type: 'math_modulo', inputs: { DIVIDEND: inp(num(a)), DIVISOR: inp(num(b)) } });
+const runde = (art, x) => ({ type: 'math_round', fields: { OP: art }, inputs: { NUM: inp(num(x)) } });
+const tasteBlock = (taste, modus = 'is_pressed') => ({ type: 'codelia_button_pressed', fields: { BUTTON: taste, MODE: modus } });
 const ohneWert = () => ({ type: 'codelia_var_number_get', fields: { VAR: { id: 'va' } } });
 const mitLeererVariable = (...blocks) => mitVariable({ name: 'a', id: 'va', type: 'Zahl' },
   { type: 'codelia_var_number_declare', fields: { VAR: { id: 'va' } }, inputs: { VALUE: inp(ohneWert()) } }, ...blocks);
@@ -485,6 +489,11 @@ const ERWARTET = {
   'Zahl gleich Text ist falsch': [], 'Wahrheitswert gleich Zahl': ['1'],
   'Wartezeit aus Zahltext einer Liste': ['5'], 'Wiederholung mit Zahltext': ['7', '7', '7'],
   'Variable ohne Wert anzeigen': ['None'],
+  'Taste A+B: nur A gedrückt': [], 'Taste B allein': [], 'Taste A allein': ['1'],
+  'Rest: 7 durch 2': ['1'], 'Rest: negative Zahl wie in Python': ['2'], 'Rest: Kommazahl': ['1.5'], 'Rest: ohne Rest': ['0'],
+  'Runden: halbe Zahlen aufwärts': ['3'], 'Runden: 3.5': ['4'], 'Runden: 2.4': ['2'], 'Runden: negative halbe Zahl vom Nullpunkt weg': ['-3'],
+  'Runden: negativ 2.4': ['-2'], 'Aufrunden: 2.1': ['3'], 'Aufrunden: negativ': ['-2'], 'Abrunden: 2.9': ['2'], 'Abrunden: negativ': ['-3'],
+  'Runden: ganze Zahl bleibt': ['5'],
   'Zahl aus Text mit einer Zahl aus der Liste': ['7'], 'Zahl aus Text mit einer Kommazahl aus der Liste': ['2'],
   'Division ohne .0': ['3'], 'Division mit Rest': ['3.5'], 'Drittel auf vier Stellen': ['0.3333'],
   'Text mit Kommazahl': ['Wert: 3'], 'Text aus Zahl': ['2.5'], 'Zahl aus Text': ['42'], 'Kommazahl aus Text': ['7'],
@@ -555,6 +564,27 @@ const runtimeCases = [
   ['Variable ohne Wert in einer Rechnung', mitLeererVariable(show({ type: 'math_arithmetic', fields: { OP: 'ADD' }, inputs: { A: inp(ohneWert()), B: inp(num(1)) } }))],
   ['Variable ohne Wert im Vergleich', mitLeererVariable(wennZeige(vergleich('LT', ohneWert(), num(1))))],
   ['Variable ohne Wert anzeigen', mitLeererVariable(show(ohneWert()))],
+  // Phase 5: Taste A+B (beide zugleich) — in diesen Läufen ist nur A gedrückt, B nicht.
+  ['Taste A allein', program(wennZeige(tasteBlock('a')))],
+  ['Taste B allein', program(wennZeige(tasteBlock('b')))],
+  ['Taste A+B: nur A gedrückt', program(wennZeige(tasteBlock('ab')))],
+  ['Taste A+B: wurde gedrückt, nur A', program(wennZeige(tasteBlock('ab', 'was_pressed')))],
+  // Phase 5: „Rest“ und „runden“ (kaufmännisch: 2,5 wird 3, nicht wie Pythons round() 2).
+  ['Rest: 7 durch 2', program(show(restVon(7, 2)))],
+  ['Rest: negative Zahl wie in Python', program(show(restVon(-7, 3)))],
+  ['Rest: Kommazahl', program(show(restVon(5.5, 2)))],
+  ['Rest: ohne Rest', program(show(restVon(6, 3)))],
+  ['Rest durch null ist ein Fehler', program(show(restVon(5, 0)))],
+  ['Runden: halbe Zahlen aufwärts', program(show(runde('ROUND', 2.5)))],
+  ['Runden: 3.5', program(show(runde('ROUND', 3.5)))],
+  ['Runden: 2.4', program(show(runde('ROUND', 2.4)))],
+  ['Runden: negative halbe Zahl vom Nullpunkt weg', program(show(runde('ROUND', -2.5)))],
+  ['Runden: negativ 2.4', program(show(runde('ROUND', -2.4)))],
+  ['Aufrunden: 2.1', program(show(runde('ROUNDUP', 2.1)))],
+  ['Aufrunden: negativ', program(show(runde('ROUNDUP', -2.1)))],
+  ['Abrunden: 2.9', program(show(runde('ROUNDDOWN', 2.9)))],
+  ['Abrunden: negativ', program(show(runde('ROUNDDOWN', -2.1)))],
+  ['Runden: ganze Zahl bleibt', program(show(runde('ROUND', 5)))],
   ['Zahl aus Text mit einer Zahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(7), num(0))) } }))],
   ['Zahl aus Text mit einer Kommazahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(2.9), num(0))) } }))],
 ];
@@ -647,6 +677,8 @@ await pruefung('Stufen: Einsteiger zeigt wenig, Alles zeigt jede Erweiterung, St
   assert.ok(einsteiger.includes('codelia_display_text') && einsteiger.includes('controls_if'));
   for (const typ of ['codelia_scd40', 'codelia_radio_send', 'codelia_servoboard_winkel', 'codelia_pin_read_digital']) assert.ok(alles.includes(typ), typ);
   assert.ok(!standard.includes('codelia_scd40'));
+  // „Rest“ und „runden“ gehören in Standard und Alles, nicht in Einsteiger.
+  for (const typ of ['math_modulo', 'math_round']) assert.ok(standard.includes(typ) && alles.includes(typ) && !einsteiger.includes(typ), typ);
   const kasten = baueWerkzeugkasten([], [], 'einsteiger');
   assert.ok(kasten.contents.some(k => k.custom === 'CODELIA_VARIABLES'), 'Variablen bleiben in der Stufe Einsteiger');
 });
@@ -1402,6 +1434,134 @@ await pruefung('Simulator: „zeige Text“ mit einer Variablen ohne Wert und �
   assert.deepEqual(mitZahl.angezeigt, ['7.5']);
   const text = await simLauf(program(zeigeText(textBlock('Hallo'))));
   assert.deepEqual(text.angezeigt, ['Hallo']);
+});
+
+// ---------- Phase 5: Listenfelder und Zählvariable ----------
+await pruefung('Neue Listenfelder sind nicht leer: ein Platzhalter vom Typ der anderen Felder, im Python kein None', () => {
+  const ws = new Blockly.Workspace();
+  try {
+    const nachBearbeiten = (blockJson, anzahl) => {
+      const liste = Blockly.serialization.blocks.append(blockJson, ws);
+      // Wie der Zahnrad-Dialog (ohne dessen Zeichenfläche): ein Behälter mit einem Eintrag je Feld; die alten Einträge merken
+      // sich, was an ihrem Feld hing, die neuen nichts.
+      const container = ws.newBlock('lists_create_with_container');
+      let letzter = container.getInput('STACK').connection;
+      for (let i = 0; i < anzahl; i++) {
+        const eintrag = ws.newBlock('lists_create_with_item');
+        eintrag.valueConnection_ = liste.getInput('ADD' + i)?.connection.targetConnection ?? null;
+        letzter.connect(eintrag.previousConnection);
+        letzter = eintrag.nextConnection;
+      }
+      liste.compose(container);
+      return liste;
+    };
+    const textListe = nachBearbeiten({ type: 'lists_create_with', extraState: { itemCount: 2 }, inputs: {
+      ADD0: { block: { type: 'text', fields: { TEXT: 'ja' } } }, ADD1: { block: { type: 'text', fields: { TEXT: 'nein' } } } } }, 3);
+    assert.equal(textListe.itemCount_, 3);
+    const neuesFeld = textListe.getInputTargetBlock('ADD2');
+    assert.ok(neuesFeld, 'das neue Feld ist belegt');
+    assert.equal(neuesFeld.type, 'text');
+    assert.ok(neuesFeld.isShadow(), 'ein Platzhalter, den man direkt beschriften oder durch einen Block ersetzen kann');
+    assert.equal(neuesFeld.getFieldValue('TEXT'), '');
+    const zahlListe = nachBearbeiten({ type: 'lists_create_with', extraState: { itemCount: 1 }, inputs: { ADD0: { block: { type: 'math_number', fields: { NUM: 7 } } } } }, 2);
+    assert.equal(zahlListe.getInputTargetBlock('ADD1').type, 'math_number');
+    assert.equal(zahlListe.getInputTargetBlock('ADD1').getFieldValue('NUM'), 0);
+    // Ein bereits belegtes Feld bleibt unberührt.
+    assert.equal(textListe.getInputTargetBlock('ADD0').getFieldValue('TEXT'), 'ja');
+    assert.equal(textListe.getInputTargetBlock('ADD0').isShadow(), false);
+  } finally { ws.dispose(); }
+});
+await pruefung('Zählschleife: Die Zählvariable ist neu oder unbenutzt, nie eine Variable des Programms', () => {
+  const ws = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load({
+      variables: [{ name: 'Punkte', id: 'p1', type: 'Zahl' }],
+      blocks: { blocks: [{ type: 'codelia_on_start', inputs: { DECLARATIONS: { block: { type: 'codelia_var_number_declare', fields: { VAR: { id: 'p1' } }, inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 0 } } } } } } } }] },
+    }, ws);
+    const schleife1 = Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws);
+    const var1 = ws.getVariableById(schleife1.getFieldValue('VAR'));
+    assert.notEqual(var1.getId(), 'p1', 'die Variable „Punkte“ wird nicht überschrieben');
+    assert.equal(var1.type, 'Zahl');
+    assert.equal(var1.name, 'i');
+    // Die erste Schleife benutzt „i“ jetzt: eine zweite, etwa darin, bekommt eine andere.
+    const schleife2 = Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws);
+    assert.notEqual(schleife2.getFieldValue('VAR'), schleife1.getFieldValue('VAR'));
+    assert.notEqual(schleife2.getFieldValue('VAR'), 'p1');
+    // Eine vorhandene, aber noch nirgends benutzte Zahl-Variable wird genommen, statt eine neue anzulegen.
+    const rest = ws.createVariable('Rest', 'Zahl');
+    const schleife3 = Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws);
+    assert.equal(schleife3.getFieldValue('VAR'), rest.getId());
+    // Gespeicherte Programme behalten ihre Variable.
+    const gespeichert = Blockly.serialization.blocks.append({ type: 'codelia_for', fields: { VAR: { id: 'p1' } } }, ws);
+    assert.equal(gespeichert.getFieldValue('VAR'), 'p1');
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Taste A+B: gilt nur, wenn beide zugleich gedrückt sind (gerade gedrückt und „wurde gedrückt“, jedes Mal beide Zeiger weiter)', () => {
+  const m = new Maschine();
+  try {
+    m.zuruecksetzen();
+    assert.equal(m.taste('ab', 'is_pressed'), false);
+    m.tasterDruecken('a', true);
+    assert.equal(m.taste('ab', 'is_pressed'), false, 'nur A');
+    m.tasterDruecken('b', true);
+    assert.equal(m.taste('ab', 'is_pressed'), true, 'beide');
+    m.tasterDruecken('a', false); m.tasterDruecken('b', false);
+    assert.equal(m.taste('ab', 'is_pressed'), false);
+    // „wurde gedrückt“: beide wurden seit dem letzten Mal gedrückt; danach ist es wieder falsch. Auch A allein wird dabei verbraucht.
+    assert.equal(m.taste('ab', 'was_pressed'), true);
+    assert.equal(m.taste('ab', 'was_pressed'), false);
+    m.tasterDruecken('a', true); m.tasterDruecken('a', false);
+    assert.equal(m.taste('ab', 'was_pressed'), false, 'nur A wurde gedrückt');
+    assert.equal(m.taste('b', 'was_pressed'), false);
+    // Auch B allein wird verbraucht, wenn A nicht gedrückt wurde (kein Kurzschluss wie bei „and“): sonst bliebe es für später stehen.
+    m.tasterDruecken('b', true); m.tasterDruecken('b', false);
+    assert.equal(m.taste('ab', 'was_pressed'), false, 'nur B wurde gedrückt');
+    assert.equal(m.taste('b', 'was_pressed'), false, 'B ist verbraucht');
+    m.beideTasterDruecken(true);
+    assert.deepEqual([m.taster.a, m.taster.b], [true, true]);
+    m.beideTasterDruecken(false);
+    assert.deepEqual([m.taster.a, m.taster.b], [false, false]);
+  } finally { m.ausFunknetzEntfernen(); }
+});
+await pruefung('Taste A+B: Der Block bietet A+B an, und der Python-Text braucht beide Tasten', () => {
+  const ws = arbeitsraum(program(wennZeige(tasteBlock('ab')), wennZeige(tasteBlock('ab', 'was_pressed'))));
+  try {
+    const python = generatePython(ws);
+    assert.match(python, /\(button_a\.is_pressed\(\) and button_b\.is_pressed\(\)\)/);
+    assert.match(python, /\(button_a\.was_pressed\(\) & button_b\.was_pressed\(\)\)/, 'beide Zeiger werden verbraucht, auch wenn A allein gedrückt wurde');
+    const block = ws.getBlocksByType('codelia_button_pressed')[0];
+    const optionen = block.getField('BUTTON').getOptions().map(([text, wert]) => `${text}=${wert}`);
+    assert.deepEqual(optionen, ['A=a', 'B=b', 'A+B=ab']);
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Tempo „Text schnell“: Die Laufschrift läuft fünfmal so schnell, Wartezeiten und Markierungen bleiben wie im normalen Tempo', async () => {
+  const m = new Maschine();
+  try {
+    m.zuruecksetzen();
+    m.zeitfaktor = 1;
+    const wartezeiten = [];
+    m.schlafe = async (ms) => { wartezeiten.push(ms); };
+    await m.laufschrift('A');
+    const normal = wartezeiten.length;
+    assert.ok(normal > 5 && wartezeiten.every((ms) => ms === 150), `normal: ${[...new Set(wartezeiten)]}`);
+    wartezeiten.length = 0;
+    m.setzeTempo('schnell');
+    await m.laufschrift('A');
+    assert.equal(wartezeiten.length, normal, 'dieselben Schritte');
+    assert.ok(wartezeiten.every((ms) => ms === 30), `schnell: ${[...new Set(wartezeiten)]}`);
+    // Markierungen gibt es nur in „langsam“ und „schritt“.
+    const gemeldet = [];
+    m.beobachteBloecke((id) => gemeldet.push(id));
+    await m.block('b1');
+    assert.deepEqual(gemeldet, [], 'schnell meldet keine Blöcke');
+    assert.equal(m.aktiverBlock, 'b1');
+    m.setzeTempo('normal');
+    wartezeiten.length = 0;
+    await m.laufschrift('A');
+    assert.ok(wartezeiten.every((ms) => ms === 150), 'zurück im normalen Tempo');
+  } finally { m.ausFunknetzEntfernen(); }
 });
 
 if (fehlschlaege.length) {

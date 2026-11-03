@@ -52,6 +52,10 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   Dateien, freiem Speicher und der Größe von `main.py` und vergleicht sie mit der letzten Übertragung (Zeichenverlust
   auf der Leitung würde so sichtbar); „Bericht kopieren“ legt Gerätecheck, Antworten des Calliope und ein
   Übertragungsprotokoll mit Uhrzeiten in die Zwischenablage (ohne Projekte). Protokollbogen: docs/HARDWARETEST.md.
+- Neue Blöcke „Rest von a ÷ b“, „runden“, „aufrunden“, „abrunden“ und die Auswahl „A+B“ im Tastenblock (Knopf „A+B“ im
+  Simulator-Bild); Tempo „Text schnell“ für die Laufschrift im Simulator; der Fehlerblock bleibt rot markiert. Neue
+  Felder im Block „erzeuge Liste mit“ bringen einen Platzhalter mit statt None, eine neue Zählschleife nimmt eine freie
+  Variable. Auf dem Handy braucht der Werkzeugkasten ein Fünftel der Breite, und eine neue Aufgabe ist zugeklappt.
 - Simulator gleich Board: Vergleiche mit den Regeln von Python (Listen nach Inhalt, `1 = "1"` ist falsch, Zahl mit Text lässt
   sich nicht ordnen), „ändere um“, Warten, Wiederholen, Funkgruppe und Farben nur mit passenden Werten (sonst ein
   deutscher Fehlersatz am Block, etwa „Eine Variable hat noch keinen Wert“), genau halbe vierte Stellen runden zur

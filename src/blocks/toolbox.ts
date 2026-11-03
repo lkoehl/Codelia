@@ -197,6 +197,8 @@ const basisWerkzeugkasten = {
       contents: [
         block("math_number", { fields: { NUM: 0 } }),
         block("math_arithmetic", mitZahlvorgaben({ A: 1, B: 1 })),
+        block("math_modulo", mitZahlvorgaben({ DIVIDEND: 7, DIVISOR: 2 })),
+        block("math_round", mitZahlvorgaben({ NUM: 2.5 })),
         block("math_random_int", mitZahlvorgaben({ FROM: 1, TO: 10 })),
       ],
     },

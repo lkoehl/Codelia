@@ -40,11 +40,16 @@ interface Props {
   pausiert?: boolean;
   /** Der Block, der gerade läuft (in „Langsam“ und „Schritt“), oder der, an dem es einen Fehler gab. */
   onBlock?: (id: string | null, fehler?: boolean) => void;
+  /**
+   * Im Tempo „Schritt für Schritt“, solange das Programm läuft: wartet es auf „Weiter“, und wie geht es weiter?
+   * Sonst null. Auf schmalen Bildschirmen steht der Knopf auch im Editor-Reiter, wo man dem markierten Block folgt.
+   */
+  onSchritt?: (schritt: { wartet: boolean; weiter: () => void } | null) => void;
 }
 
 type Lage = { x: number; y: number };
 
-export const Simulator = memo(function Simulator({ code, leer, eingaben, pausiert = false, onBlock }: Props) {
+export const Simulator = memo(function Simulator({ code, leer, eingaben, pausiert = false, onBlock, onSchritt }: Props) {
   const funknetz = useMemo(() => new Funknetz(), []);
   const maschine = useMemo(() => new Maschine(funknetz), [funknetz]);
   const maschinenVersion = useSyncExternalStore(
@@ -68,7 +73,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
   // Ist der Simulator nicht zu sehen, ruht er: Der Lauf ist beendet, und eine Änderung der Blöcke
   // startet ihn nicht heimlich neu. Ausnahme „Langsam“ und „Schritt“: Dort schaut man im Editor
   // auf den markierten Block und erwartet, dass es dort weitergeht.
-  const ruht = pausiert && tempo === "normal";
+  const ruht = pausiert && (tempo === "normal" || tempo === "schnell");
   useEffect(() => {
     if (!ruht) return;
     maschine.anhalten();
@@ -76,6 +81,14 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
   }, [ruht, maschine]);
   const onBlockRef = useRef(onBlock);
   onBlockRef.current = onBlock;
+  const onSchrittRef = useRef(onSchritt);
+  onSchrittRef.current = onSchritt;
+  const schrittAktiv = tempo === "schritt" && maschine.laeuft;
+  const schrittWartet = schrittAktiv && maschine.wartetAufSchritt;
+  useEffect(() => {
+    onSchrittRef.current?.(schrittAktiv ? { wartet: schrittWartet, weiter: () => maschine.weiter() } : null);
+  }, [schrittAktiv, schrittWartet, maschine]);
+  useEffect(() => () => onSchrittRef.current?.(null), []);
   useEffect(() => {
     maschine.beobachteBloecke((id) => onBlockRef.current?.(id));
     return () => maschine.beobachteBloecke(null);
@@ -104,6 +117,8 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
       return;
     }
     let lebt = true;
+    // Nach einem Fehler läuft nichts mehr (lauf wird 0, dieser Effekt räumt auf): Der Fehlerblock soll dabei markiert bleiben.
+    let fehlerGezeigt = false;
     setFehler(null);
     setDurchgelaufen(false);
     maschine.zuruecksetzen();
@@ -120,6 +135,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
         if (!lebt || ausnahme instanceof SimGestoppt) return;
         maschine.fertig();
         // Der Block, an dem es schiefging, bleibt markiert.
+        fehlerGezeigt = true;
         onBlockRef.current?.(maschine.aktiverBlock, true);
         setFehler(fehlertext(ausnahme));
         setLauf(0);
@@ -127,7 +143,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
     return () => {
       lebt = false;
       maschine.anhalten();
-      onBlockRef.current?.(null);
+      if (!fehlerGezeigt) onBlockRef.current?.(null);
     };
   }, [lauf, code, maschine]);
 
@@ -231,16 +247,18 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
               const neu = e.target.value as Tempo;
               setTempo(neu);
               // Im normalen Tempo gibt es keine Markierung mehr; die letzte soll nicht stehen bleiben.
-              if (neu === "normal") onBlockRef.current?.(null);
+              if (neu === "normal" || neu === "schnell") onBlockRef.current?.(null);
             }}
             aria-label="Tempo des Simulators"
           >
             <option value="normal">Normal</option>
+            <option value="schnell">Text schnell</option>
             <option value="langsam">Langsam</option>
             <option value="schritt">Schritt für Schritt</option>
           </select>
         </label>
         <InfoIcon thema="Tempo">
+          <p><strong>Text schnell</strong> lässt nur die Laufschrift schneller laufen; der Calliope selbst schafft das nicht.</p>
           <p><strong>Langsam</strong> zeigt jeden Block, während er läuft. <strong>Schritt für Schritt</strong> hält nach jedem Block an: Mit „Weiter“ geht es einen Block weiter.</p>
           <p>Bei einem Fehler bleibt der Block markiert, an dem es passiert ist.</p>
         </InfoIcon>
@@ -289,7 +307,7 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
               : status)}
       </p>
       <InfoIcon thema="Simulator" ausrichtung="rechts">
-        <p>Tasten A und B, die Ringpads und der Schriftzug auf dem Bild sind anklickbar.</p>
+        <p>Tasten A und B (und A+B zusammen), die Ringpads und der Schriftzug auf dem Bild sind anklickbar.</p>
         <p>Ändern sich die Blöcke, startet das Programm von selbst neu.</p>
       </InfoIcon>
       </div>

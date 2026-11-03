@@ -261,6 +261,8 @@ export default function App() {
   const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
   // Auf schmalen Bildschirmen zeigt die Seite entweder die Blöcke oder den Simulator.
   const [ansicht, setAnsicht] = useState<"editor" | "simulator">("editor");
+  // Der Simulator im Schritt-Tempo: Auf schmalen Bildschirmen steht „Weiter“ auch im Reiter „Blöcke“.
+  const [schritt, setSchritt] = useState<{ wartet: boolean; weiter: () => void } | null>(null);
   // Beamer-Ansicht: größere Oberfläche und Blöcke für die Projektion im Klassenraum.
   const [beamer, setBeamer] = useState(() => {
     try { return localStorage.getItem("codelia.beamer") === "1"; } catch { return false; }
@@ -643,7 +645,12 @@ export default function App() {
         };
         inhalt.push(
           { kind: "block", type: "lists_create_empty" },
-          { kind: "block", type: "lists_create_with" },
+          {
+            kind: "block",
+            type: "lists_create_with",
+            // Drei Platzhalter statt dreier leerer Felder: Aus leeren Feldern würde None in der Liste.
+            inputs: Object.fromEntries([1, 2, 3].map((zahl, i) => [`ADD${i}`, { shadow: { type: "math_number", fields: { NUM: zahl } } }])),
+          },
           { kind: "block", type: "codelia_list_append", inputs: { LISTE: listeAlsEingabe } },
           { kind: "block", type: "codelia_list_length", inputs: { LISTE: listeAlsEingabe } },
           { kind: "block", type: "codelia_list_is_empty", inputs: { LISTE: listeAlsEingabe } },
@@ -895,8 +902,9 @@ export default function App() {
       revRef.current = projekt.rev;
       stufeRef.current = istStufe(projekt.stufe) ? projekt.stufe : "standard";
       setStufe(stufeRef.current);
-      // Eine frisch geöffnete Aufgabe zeigt ihren Text; ein schon bekanntes Projekt klappt zu.
-      setAufgabeOffen(!!projekt.aufgabe && !ladeProjekt(projekt.id));
+      // Eine frisch geöffnete Aufgabe zeigt ihren Text; ein schon bekanntes Projekt klappt zu. Auf kleinen Bildschirmen
+      // (Handy hochkant oder quer) bliebe neben dem Text kaum Platz für die Blöcke: Dort klappt auch die neue Aufgabe zu.
+      setAufgabeOffen(!!projekt.aufgabe && !ladeProjekt(projekt.id) && !window.matchMedia("(max-width: 34rem), (max-height: 40rem)").matches);
       aufgabeRef.current = projekt.aufgabe ?? null;
       setAufgabe(aufgabeRef.current);
       dirtyRef.current = false;
@@ -1215,6 +1223,9 @@ export default function App() {
   function beiSimulatorBlock(id: string | null, fehler = false) {
     const ws = workspaceRef.current;
     if (!ws) return;
+    // Der Fehlerblock hat eine eigene, rote Markierung; sie gilt nur bis zum nächsten Lauf.
+    try { fehlerBlockRef.current?.getSvgRoot()?.classList.remove("codelia-fehlerblock"); } catch { /* der Block ist schon weg */ }
+    fehlerBlockRef.current = null;
     ws.highlightBlock(id);
     if (!id) return;
     const block = ws.getBlockById(id) as Blockly.BlockSvg | null;
@@ -1226,8 +1237,13 @@ export default function App() {
     if (block && huelle && (huelle.bottom < sicht.top || huelle.top > sicht.bottom || huelle.right < sicht.left || huelle.left > sicht.right)) {
       ws.centerOnBlock(id, true);
     }
-    if (fehler && block) block.select();
+    if (fehler && block) {
+      block.select();
+      block.getSvgRoot().classList.add("codelia-fehlerblock");
+      fehlerBlockRef.current = block;
+    }
   }
+  const fehlerBlockRef = useRef<Blockly.BlockSvg | null>(null);
 
   // Stabile Identität: Sonst zeichnet sich der ganze Simulator (memo) bei jedem Zeichnen der App neu,
   // auch bei Ausgaben vom Calliope oder Meldungen.
@@ -1910,6 +1926,16 @@ export default function App() {
               <p>Ziehe Blöcke hierher.</p>
             </div>
           )}
+          {schmal && ansicht === "editor" && schritt && (
+            // Bleibt während des Laufs stehen und ist nur ausgegraut, solange ein Block arbeitet (wie im Simulator).
+            <button
+              className="btn-primary schritt-schweber"
+              aria-disabled={!schritt.wartet}
+              onClick={() => { if (schritt.wartet) schritt.weiter(); }}
+            >
+              Weiter
+            </button>
+          )}
         </div>
 
         {seitenleisteOffen && (
@@ -1928,7 +1954,7 @@ export default function App() {
         )}
 
         <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
-          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlockStabil} />}
+          {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlockStabil} onSchritt={setSchritt} />}
 
           {mini.unterstuetzt && (mini.status === "verbunden" || mini.status === "uebertraegt") && (
             <SerialMonitor

@@ -70,7 +70,7 @@ export const typBloeckeDefinitionen: Definition[] = [
     type: "codelia_for",
     message0: "zähle %1 von %2 bis %3 mit Schritt %4",
     args0: [
-      { type: "field_codelia_number_variable", name: "VAR" },
+      { type: "field_codelia_counter_variable", name: "VAR" },
       { type: "input_value", name: "VON", check: "Number" },
       { type: "input_value", name: "BIS", check: "Number" },
       { type: "input_value", name: "SCHRITT", check: "Number" },

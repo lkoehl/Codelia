@@ -307,7 +307,7 @@ export const lernreihe: readonly Beispielprogramm[] = [
       ziel: "Du speicherst mehrere Werte in einer Liste und greifst über die Position darauf zu.",
       schritte: [
         "Klicke auf „Ausprobieren“. Warte, bis der Text „Frag mich“ durchgelaufen ist, und drücke dann A: Der Calliope antwortet zufällig. Warte vor dem nächsten Druck, bis die Antwort durchgelaufen ist.",
-        "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Ziehe aus dem Bereich „Text“ einen Textblock in das neue Feld und schreibe die Antwort hinein. Muss dafür noch etwas anderes im Programm geändert werden?",
+        "Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Schreibe die neue Antwort in das neue Feld. Muss dafür noch etwas anderes im Programm geändert werden?",
         "Warum steht im Programm „Länge der Liste“ minus 1? Tipp: Die erste Position in einer Liste ist die 0.",
       ],
       zusatz: "Zeige zusätzlich die Nummer der Antwort an.",

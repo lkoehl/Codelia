@@ -5,6 +5,7 @@
 import { STANDARD_MUSTER } from "./matrix";
 import "./typedVariables";
 import "./declarations";
+import "./listenfelder";
 import { BLOCK_FARBEN } from "./palette";
 import { typBloeckeDefinitionen } from "./typBloecke";
 import "./funktionen";
@@ -383,6 +384,7 @@ export const blockDefinitions: BlockDefinition[] = [
         options: [
           ["A", "a"],
           ["B", "b"],
+          ["A+B", "ab"],
         ],
       },
       {
@@ -397,7 +399,7 @@ export const blockDefinitions: BlockDefinition[] = [
     output: "Boolean",
     colour: COLOR_SENSOREN,
     tooltip:
-      "„Wird gerade gedrückt“ ist wahr, solange der Finger drauf ist. „Wurde gedrückt“ ist einmal wahr, nachdem jemand gedrückt hat.",
+      "„Wird gerade gedrückt“ ist wahr, solange der Finger drauf ist. „Wurde gedrückt“ ist einmal wahr, nachdem jemand gedrückt hat. „A+B“ gilt nur, wenn beide Tasten zugleich gedrückt sind.",
   },
   {
     type: "codelia_pin_touched",
