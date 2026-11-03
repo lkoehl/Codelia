@@ -48,7 +48,7 @@ const EINSTEIGER_BLOECKE = new Set([
   "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear", "codelia_print",
   "codelia_button_pressed", "codelia_temperature",
   "codelia_forever", "codelia_wait", "controls_repeat_ext", "controls_if", "controls_ifelse",
-  "logic_compare", "logic_boolean",
+  "logic_compare", "logic_operation", "logic_negate", "logic_boolean",
   "math_number", "math_arithmetic",
   "text",
   "codelia_rgb_all", "codelia_rgb_off", "colour_picker",

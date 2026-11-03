@@ -775,6 +775,19 @@ await pruefung('Begleitblatt der Lernreihe: Hinweise für jedes Programm, und do
   const vorhanden = readFileSync(join(process.cwd(), 'docs', 'LERNREIHE.md'), 'utf8');
   assert.equal(vorhanden, baueDoku(), 'docs/LERNREIHE.md ist veraltet: npm run docs:lernreihe');
 });
+await pruefung('Jedes Programm der Stufe „Einsteiger“ besteht nur aus Blöcken, die der Einsteiger-Werkzeugkasten anbietet', () => {
+  const typenImWerkzeugkasten = new Set();
+  (function lauf(w) { if (!w || typeof w !== 'object') return; if (typeof w.type === 'string') typenImWerkzeugkasten.add(w.type); Object.values(w).forEach(lauf); })(baueWerkzeugkasten([], [], 'einsteiger'));
+  // Variablenblöcke bietet der dynamische Bereich „Variablen“ an; den Startblock gibt es immer.
+  const immerDa = typ => typ === 'codelia_on_start' || /^codelia_var_(number|text)_(get|set|change|declare)$/.test(typ);
+  for (const b of lernreihe.filter(b => b.stufe === 'einsteiger')) {
+    const benutzt = new Set();
+    (function lauf(w) { if (!w || typeof w !== 'object') return; if (typeof w.type === 'string') benutzt.add(w.type); Object.values(w).forEach(lauf); })(b.workspace.blocks);
+    for (const typ of benutzt) assert.ok(typenImWerkzeugkasten.has(typ) || immerDa(typ), `${b.id}: „${typ}“ fehlt im Einsteiger-Werkzeugkasten`);
+  }
+  // Auch die Zusatzaufgabe von Programm 3 braucht „und“.
+  assert.ok(typenImWerkzeugkasten.has('logic_operation'));
+});
 await pruefung('Aufgabenkarte der Lernreihe: Ziel, Schritte, Stufe und Startprogramm', () => {
   for (const b of lernreihe) {
     const a = aufgabeAusBeispiel(b);
