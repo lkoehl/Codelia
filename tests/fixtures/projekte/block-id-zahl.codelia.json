@@ -1,0 +1,19 @@
+{
+  "id": "fixture-kennung-zahl",
+  "name": "Kennung Zahl",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": 5
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

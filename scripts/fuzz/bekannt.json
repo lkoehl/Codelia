@@ -1,0 +1,139 @@
+{
+  "format": 2,
+  "beschreibung": "Bekannte Unterschiede zwischen dem Board (CPython mit Attrappe) und dem Simulator, nach Gruppen aus scripts/fuzz/fuzz.mjs. Reihenfolge zählt: Der erste passende Eintrag gilt. status „hingenommen“: bewusst, laut docs/DATENTYPEN.md. status „offen“: echte Abweichung, noch nicht entschieden (im Produkt beheben und den Eintrag löschen, oder hinnehmen und hier wie in der Datei begründen). Aufbau und Regelfelder: scripts/fuzz/README.md.",
+  "eintraege": [
+    {
+      "id": "rundung-genau-halbe-stelle",
+      "status": "offen",
+      "warum": "Zahlen genau auf einer halben vierten Nachkommastelle (ungerade Vielfache von 1/32, etwa 0.03125, 0.28125 oder 2 / 64): Python und das Board runden zur geraden Ziffer (0.0312, nearbyint), der Simulator rundet mit Math.round immer auf (0.0313). Das ist kein Zufall der Zahlendarstellung, sondern eine feste Regel, die sich im Simulator angleichen ließe (src/sim/values.ts, zahlAlsText: bei genau .5 zur geraden Ziffer runden). Sichtbar wird es zum Beispiel, wenn eine Zahl fünfmal halbiert wird (1 / 32).",
+      "art": "rundung",
+      "tie": "genau",
+      "beispiel": "beim Start: zeige_zahl(0.03125)   Board 0.0312, Simulator 0.0313"
+    },
+    {
+      "id": "rundung-ungenau-binaerdarstellung",
+      "status": "hingenommen",
+      "warum": "Dezimalzahlen wie 2.00005, die nur im Dezimalen genau auf einer halben vierten Stelle liegen. Ob auf- oder abgerundet wird, hängt von der Binärdarstellung ab: CPython rundet den genauen Wert (2), JavaScript das Produkt mit 10000 (2.0001), das Board rechnet mit 32-Bit-Kommazahlen. Es gibt dafür keine gemeinsame Regel. Der Fall „halbe vierte Stelle“ steht in der Datei nicht ausdrücklich; gemeint ist der erste Punkt (32 Bit gegen genauer rechnenden Simulator).",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, erster Punkt",
+      "art": "rundung",
+      "tie": "ungenau",
+      "beispiel": "beim Start: zeige_zahl(2.00005)   Python 2, Simulator 2.0001"
+    },
+    {
+      "id": "grosse-zahl-exponent",
+      "status": "hingenommen",
+      "warum": "Ab 1e21 schreibt JavaScript Zahlen mit Exponent (8.1e+21), Python ganze Zahlen immer ausgeschrieben. Die Datei nennt das ausdrücklich („über 1e21“).",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, erster Punkt",
+      "art": "ereignis",
+      "python": "\\d{17}",
+      "sim": "\\de\\+\\d|\\d\\.\\d+e\\+\\d",
+      "beispiel": "beim Start: zeige_zahl(((99999 * 3) ** 4))   Python 8099676004859967600081, Simulator 8.099676004859968e+21"
+    },
+    {
+      "id": "ganze-zahl-mit-nachkommastellen",
+      "status": "offen",
+      "warum": "Der Simulator rundet jede Zahl mit Math.round(x * 10000) / 10000, auch ganze (src/sim/values.ts, zahlAlsText). Ab etwa 3 · 10^13 geht dabei Genauigkeit verloren: Eine ganze Zahl erscheint mit Nachkommastellen (281462092005375 wird 281462092005374.97, 123456789012345 wird 123456789012345.02). Auf dem Board (Python, lange ganze Zahlen) bleibt sie ganz. Behebbar, indem ganze Zahlen vor dem Runden unverändert bleiben.",
+      "art": "ereignis",
+      "python": "\\d{13}",
+      "sim": "\\d{13}\\.\\d",
+      "beispiel": "beim Start: zeige_zahl(123456789012345)   Board 123456789012345, Simulator 123456789012345.02"
+    },
+    {
+      "id": "ganze-zahl-ueber-2-hoch-53",
+      "status": "offen",
+      "warum": "Ganze Zahlen rechnen Python und die Firmware (MICROPY_LONGINT_IMPL_MPZ in mpconfigport.h) beliebig genau, der Simulator mit 64-Bit-Kommazahlen: ab 2^53 (etwa 9 · 10^15) stimmen beim Rechnen die letzten Stellen nicht mehr. Die Datei nennt nur Zahlen über 1e21.",
+      "art": "ereignis",
+      "python": "\\d{16}",
+      "sim": "\\d{16}",
+      "beispiel": "beim Start: ausgabe(((0 - 99999) ** 4))   Python 99996000059999600001, Simulator 99996000059999600000"
+    },
+    {
+      "id": "funk-nachricht-ueber-29-bytes",
+      "status": "offen",
+      "warum": "Das Board schickt höchstens 29 Bytes Text je Nachricht (Paket 32 Bytes, 3 Bytes Kopf; drv_radio.c, radio_send) und schneidet den Rest still ab. Der Simulator sendet die ganze Nachricht. Sichtbar wird das bei langen Texten und bei Umlauten (zwei Bytes je Zeichen).",
+      "art": "funk-gekuerzt",
+      "beispiel": "beim Start: funk_senden(verbinde(\"Hallo Welt\", \"Hallo Welt\", \"Hallo Welt\"))   Board: die ersten 29 Zeichen"
+    },
+    {
+      "id": "liste-vergleich",
+      "status": "offen",
+      "warum": "Listen vergleichen Python und JavaScript verschieden: Python Element für Element ([] = [] ist wahr, [1] < [\"a\"] ist ein TypeError), JavaScript über den Verweis (zwei leere Listen sind nie gleich) oder als Text (kein Fehler). Auf dem Board läuft dieselbe Bedingung also anders als im Simulator.",
+      "programm": "«Liste»",
+      "beispiel": "beim Start: wenn ([] = []): zeige_zahl(1)   Board zeigt 1, Simulator nicht"
+    },
+    {
+      "id": "variable-ohne-wert",
+      "status": "offen",
+      "warum": "Liest ein Startwert eine Variable, die noch keinen Wert hat (die eigene oder eine weiter unten angelegte), ist sie auf dem Board None: Rechnen, Vergleichen und Warten brechen mit einem TypeError ab. Im Simulator ist sie undefined: Das Programm läuft weiter (NaN, Vergleiche falsch). Der Simulator verschweigt also einen Fehler, den das Board meldet.",
+      "programm": "«noch ohne Wert»",
+      "beispiel": "var Zahl a = a; beim Start: warte(a)   Board: TypeError, Simulator wartet NaN"
+    },
+    {
+      "id": "listenelement-im-falschen-eingang",
+      "status": "offen",
+      "warum": "Ein Listenelement hat keinen festen Typ; der Editor lässt es in jeden Eingang stecken. Dort sind Board und Simulator verschieden streng: Ein Text in einem Zahleneingang (Wartezeit, Funkgruppe, Rechnen) bricht auf dem Board ab (int(''), int + str), der Simulator rechnet mit 0 oder hängt Text an. Eine Zahl im Funk- oder Farbeingang ist auf dem Board ein TypeError, im Simulator geht sie durch. Eine Kommazahl im Texteingang zeigt das Board mit allen Stellen (0.3333333), der Simulator mit vier (0.3333). Umgekehrt ist der Simulator strenger bei „Zahl aus Text“ mit einer Zahl.",
+      "programm": "«als ",
+      "beispiel": "var Liste Z = [\"\"]; beim Start: warte(Z[0] «als Zahl»)   Board: ValueError, Simulator wartet 0"
+    },
+    {
+      "id": "liste-kommazahl-schreibweise",
+      "status": "offen",
+      "warum": "Kommazahlen in einer Liste schreibt das Board wie Python (0.15625, 1.0, 0.3333333, 5e-05), der Simulator rundet jede auf vier Stellen und lässt „.0“ weg (0.1563, 1, 0.3333, 0.0001). JavaScript kennt keinen Unterschied zwischen 1 und 1.0. Die Datei nennt nur ganze Zahlen in Listen („[1, 2]“).",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, dritter Punkt (Listen in „Text verbinden“); Kommazahlen darin sind nicht genannt",
+      "art": "ereignis",
+      "python": "\\[[^\\]]*(\\d\\.\\d|\\de-\\d)",
+      "beispiel": "beim Start: ausgabe([(1 / 1)])   Python [1.0], Simulator [1]"
+    },
+    {
+      "id": "liste-anfuehrungszeichen",
+      "status": "offen",
+      "warum": "Python schreibt Texte in Listen mit repr: Enthält ein Text ein ' (Apostroph), stehen doppelte Anführungszeichen drumherum (\"it's\"), ein Backslash wird verdoppelt. Der Simulator setzt immer einfache Anführungszeichen und lässt alles stehen ('it's').",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, dritter Punkt (Listen in „Text verbinden“); Anführungszeichen darin sind nicht genannt",
+      "art": "ereignis",
+      "python": "\\[.*[\"\\\\]",
+      "beispiel": "beim Start: ausgabe([\"it's\"])   Python [\"it's\"], Simulator ['it's']"
+    },
+    {
+      "id": "zahl-nan-unendlich",
+      "status": "offen",
+      "warum": "„Zahl aus Text“ versteht „nan“ und „inf“ (Python float, Simulator zahlAusText). Wird so eine Zahl zum Warten, als Position oder Funkgruppe genutzt, bricht das Board bei int() ab, der Simulator rechnet mit NaN oder unendlich weiter.",
+      "fehlerPython": "convert float (NaN|infinity)",
+      "beispiel": "beim Start: warte(zahl(\"NaN\"))   Python ValueError, Simulator wartet NaN"
+    },
+    {
+      "id": "farbe-in-text",
+      "status": "hingenommen",
+      "warum": "Das Board kennt eine Farbe als Tripel (r, g, b) und schreibt sie so in einen Text; der Simulator schreibt Farben aus dem Farbwähler als #rrggbb und aus dem rgb-Block als [r, g, b]. Die Datei rät, Farben nur an LED-Blöcke zu geben. Der Prüfer erzeugt Farben in Texten nur mit --exotisch.",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, zweiter Punkt",
+      "art": "ereignis",
+      "python": "\\(\\d+, \\d+, \\d+\\)",
+      "sim": "#[0-9a-f]{6}|\\[\\d+, \\d+, \\d+\\]",
+      "beispiel": "beim Start: zeige_text(verbinde(1, farbe(#000000)))   Board 1(0, 0, 0), Simulator 1#000000"
+    },
+    {
+      "id": "farbe-vergleich",
+      "status": "hingenommen",
+      "warum": "Farben im Vergleich: Das Board vergleicht Tripel (Python vergleicht Tupel Element für Element), der Simulator Hex-Text oder Listen. Die Datei rät, Farben nur an LED-Blöcke zu geben. Der Prüfer erzeugt Farbvergleiche nur mit --exotisch.",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, zweiter Punkt",
+      "programm": "«Farbe»",
+      "beispiel": "beim Start: wenn (farbe(#ff0000) < rgb(7, 64, 33)): …"
+    },
+    {
+      "id": "negative-basis-bruch-exponent",
+      "status": "offen",
+      "warum": "Eine negative Zahl hoch einer Kommazahl (-3 ** 1.5) ist auf dem Board eine komplexe Zahl (die Firmware hat MICROPY_PY_BUILTINS_COMPLEX, da mpconfigport.h es nicht abschaltet), im Simulator NaN. Das ist ein echter Unterschied, aber für den Unterricht kaum von Belang; der Prüfer erzeugt solche Potenzen nur mit --exotisch.",
+      "art": "ereignis",
+      "programm": "\\*\\* -?\\d+\\.\\d*[1-9]",
+      "sim": "nan",
+      "beispiel": "var Zahl a = -3; beim Start: zeige_zahl((a ** 1.5))   Board (…j), Simulator nan"
+    },
+    {
+      "id": "zahl-aus-text-unterstrich",
+      "status": "offen",
+      "warum": "int() und float() der Firmware lassen Unterstriche in Zahlen zu (parsenum.c: „1_000“ ist 1000), „Zahl aus Text“ im Simulator (zahlAusText) nicht. Kaum von Belang; der Prüfer erzeugt solche Texte nur mit --exotisch.",
+      "art": "sim-bricht-ab",
+      "programm": "zahl\\(\"[^\"]*_",
+      "beispiel": "beim Start: zeige_zahl(zahl(\"1_000\"))   Board 1000, Simulator Fehler"
+    }
+  ]
+}

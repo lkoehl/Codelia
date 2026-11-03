@@ -1,0 +1,26 @@
+{
+  "id": "fixture-eingaben-kaputt",
+  "name": "Eingaben kaputt",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_image",
+              "id": "bild",
+              "inputs": []
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

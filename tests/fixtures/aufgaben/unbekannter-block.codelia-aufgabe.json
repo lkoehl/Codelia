@@ -1,0 +1,47 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-aufgabe",
+  "titel": "Eine Aufgabe",
+  "schritte": [
+    "Probiere es aus."
+  ],
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "zukunftsblock_a",
+              "id": "fremd1",
+              "next": {
+                "block": {
+                  "type": "codelia_display_number",
+                  "id": "anzeige",
+                  "inputs": {
+                    "NUM": {
+                      "block": {
+                        "type": "zukunftsblock_b",
+                        "id": "fremd2"
+                      },
+                      "shadow": {
+                        "type": "math_number",
+                        "id": "anzeige-ersatz",
+                        "fields": {
+                          "NUM": 5
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

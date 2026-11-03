@@ -1,0 +1,9 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-aufgabe",
+  "titel": "Eine Aufgabe",
+  "schritte": [
+    "Probiere es aus."
+  ]
+}

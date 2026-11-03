@@ -1,0 +1,23 @@
+{
+  "id": "fixture-doppelte-kennung",
+  "name": "Doppelte Kennung",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "gleich"
+        },
+        {
+          "type": "codelia_display_clear",
+          "id": "gleich"
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

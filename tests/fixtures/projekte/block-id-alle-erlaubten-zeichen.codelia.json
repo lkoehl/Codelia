@@ -1,0 +1,61 @@
+{
+  "id": "fixture-alle-zeichen",
+  "name": "Alle Zeichen",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_clear",
+              "id": "!#$%()*+,-./:;=?@[]^_`{|}~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+              "next": {
+                "block": {
+                  "type": "codelia_display_clear",
+                  "id": "${globalThis.gepollt=1}",
+                  "next": {
+                    "block": {
+                      "type": "codelia_display_clear",
+                      "id": "`${globalThis.gepollt=1}`",
+                      "next": {
+                        "block": {
+                          "type": "codelia_display_clear",
+                          "id": "x);globalThis.gepollt=1;//",
+                          "next": {
+                            "block": {
+                              "type": "codelia_display_clear",
+                              "id": "*/globalThis.gepollt=1;/*",
+                              "next": {
+                                "block": {
+                                  "type": "codelia_display_clear",
+                                  "id": "a.b-c_d:e",
+                                  "next": {
+                                    "block": {
+                                      "type": "codelia_display_clear",
+                                      "id": "0"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

@@ -1,0 +1,207 @@
+{
+  "id": "fixture-format3-motor",
+  "name": "Motor alt",
+  "formatVersion": 3,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start-m0",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "m0-hinweis",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "m0-hinweis-text",
+                    "fields": {
+                      "TEXT": "A vor B rueck"
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_forever",
+                  "id": "immer-m0",
+                  "inputs": {
+                    "DO": {
+                      "block": {
+                        "type": "controls_if",
+                        "id": "wenn-m0-vor",
+                        "inputs": {
+                          "IF0": {
+                            "block": {
+                              "type": "codelia_button_pressed",
+                              "id": "m0-taste-a",
+                              "fields": {
+                                "BUTTON": "a",
+                                "MODE": "was_pressed"
+                              }
+                            }
+                          },
+                          "DO0": {
+                            "block": {
+                              "type": "codelia_display_image",
+                              "id": "m0-pfeil-vor",
+                              "fields": {
+                                "IMAGE": "ARROW_E"
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "codelia_motor_fahren",
+                                  "id": "m0-vor",
+                                  "fields": {
+                                    "MOTOR": "M0",
+                                    "RICHTUNG": "0"
+                                  },
+                                  "inputs": {
+                                    "TEMPO": {
+                                      "shadow": {
+                                        "type": "math_number",
+                                        "id": "m0-vor-tempo",
+                                        "fields": {
+                                          "NUM": 30
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "codelia_wait",
+                                      "id": "m0-vor-warte",
+                                      "inputs": {
+                                        "TIME": {
+                                          "shadow": {
+                                            "type": "math_number",
+                                            "id": "m0-vor-warte-zeit",
+                                            "fields": {
+                                              "NUM": 800
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "codelia_motor_stopp",
+                                          "id": "m0-vor-stopp",
+                                          "fields": {
+                                            "MOTOR": "M0"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "controls_if",
+                            "id": "wenn-m0-rueck",
+                            "inputs": {
+                              "IF0": {
+                                "block": {
+                                  "type": "codelia_button_pressed",
+                                  "id": "m0-taste-b",
+                                  "fields": {
+                                    "BUTTON": "b",
+                                    "MODE": "was_pressed"
+                                  }
+                                }
+                              },
+                              "DO0": {
+                                "block": {
+                                  "type": "codelia_display_image",
+                                  "id": "m0-pfeil-rueck",
+                                  "fields": {
+                                    "IMAGE": "ARROW_W"
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "codelia_motor_fahren",
+                                      "id": "m0-rueck",
+                                      "fields": {
+                                        "MOTOR": "M0",
+                                        "RICHTUNG": "1"
+                                      },
+                                      "inputs": {
+                                        "TEMPO": {
+                                          "shadow": {
+                                            "type": "math_number",
+                                            "id": "m0-rueck-tempo",
+                                            "fields": {
+                                              "NUM": 30
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "codelia_wait",
+                                          "id": "m0-rueck-warte",
+                                          "inputs": {
+                                            "TIME": {
+                                              "shadow": {
+                                                "type": "math_number",
+                                                "id": "m0-rueck-warte-zeit",
+                                                "fields": {
+                                                  "NUM": 800
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "next": {
+                                            "block": {
+                                              "type": "codelia_motor_stopp",
+                                              "id": "m0-rueck-stopp",
+                                              "fields": {
+                                                "MOTOR": "M0"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "codelia_wait",
+                                "id": "m0-pause",
+                                "inputs": {
+                                  "TIME": {
+                                    "shadow": {
+                                      "type": "math_number",
+                                      "id": "m0-pause-zeit",
+                                      "fields": {
+                                        "NUM": 30
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-09-20T10:00:00.000Z"
+}

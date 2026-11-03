@@ -1,0 +1,75 @@
+{
+  "id": "fixture-gleicher-name",
+  "name": "Gleicher Name",
+  "formatVersion": 4,
+  "workspace": {
+    "variables": [
+      {
+        "id": "v-zahl",
+        "name": "Wert",
+        "type": "Zahl"
+      },
+      {
+        "id": "v-text",
+        "name": "Wert",
+        "type": "Text"
+      }
+    ],
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_var_number_set",
+              "id": "setze-zahl",
+              "fields": {
+                "VAR": {
+                  "id": "v-zahl"
+                }
+              },
+              "inputs": {
+                "VALUE": {
+                  "block": {
+                    "type": "math_number",
+                    "id": "z",
+                    "fields": {
+                      "NUM": 3
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_var_text_set",
+                  "id": "setze-text",
+                  "fields": {
+                    "VAR": {
+                      "id": "v-text"
+                    }
+                  },
+                  "inputs": {
+                    "VALUE": {
+                      "block": {
+                        "type": "text",
+                        "id": "t",
+                        "fields": {
+                          "TEXT": "x"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

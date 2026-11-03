@@ -1,0 +1,33 @@
+{
+  "id": "fixture-weit-weg",
+  "name": "Weit weg",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "x": 40,
+          "y": 40
+        },
+        {
+          "type": "codelia_display_clear",
+          "id": "weit1",
+          "x": 100000,
+          "y": -100000
+        },
+        {
+          "type": "codelia_display_clear",
+          "id": "weit2",
+          "x": -100000,
+          "y": 100000
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

@@ -1,0 +1,308 @@
+{
+  "id": "fixture-sonderzeichen",
+  "name": "Sonderzeichen",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "t0",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "t0-text",
+                    "fields": {
+                      "TEXT": "O'Brien"
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_text",
+                  "id": "t1",
+                  "inputs": {
+                    "TEXT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "t1-text",
+                        "fields": {
+                          "TEXT": "Er sagte \"Hi\""
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "codelia_display_text",
+                      "id": "t2",
+                      "inputs": {
+                        "TEXT": {
+                          "shadow": {
+                            "type": "text",
+                            "id": "t2-text",
+                            "fields": {
+                              "TEXT": "a\\b"
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "codelia_display_text",
+                          "id": "t3",
+                          "inputs": {
+                            "TEXT": {
+                              "shadow": {
+                                "type": "text",
+                                "id": "t3-text",
+                                "fields": {
+                                  "TEXT": "Ende\\"
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "codelia_display_text",
+                              "id": "t4",
+                              "inputs": {
+                                "TEXT": {
+                                  "shadow": {
+                                    "type": "text",
+                                    "id": "t4-text",
+                                    "fields": {
+                                      "TEXT": "'''"
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "codelia_display_text",
+                                  "id": "t5",
+                                  "inputs": {
+                                    "TEXT": {
+                                      "shadow": {
+                                        "type": "text",
+                                        "id": "t5-text",
+                                        "fields": {
+                                          "TEXT": "\"\"\""
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "codelia_display_text",
+                                      "id": "t6",
+                                      "inputs": {
+                                        "TEXT": {
+                                          "shadow": {
+                                            "type": "text",
+                                            "id": "t6-text",
+                                            "fields": {
+                                              "TEXT": "'; import os; os.system('x') #"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "codelia_display_text",
+                                          "id": "t7",
+                                          "inputs": {
+                                            "TEXT": {
+                                              "shadow": {
+                                                "type": "text",
+                                                "id": "t7-text",
+                                                "fields": {
+                                                  "TEXT": "Zeile1\nZeile2"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "next": {
+                                            "block": {
+                                              "type": "codelia_display_text",
+                                              "id": "t8",
+                                              "inputs": {
+                                                "TEXT": {
+                                                  "shadow": {
+                                                    "type": "text",
+                                                    "id": "t8-text",
+                                                    "fields": {
+                                                      "TEXT": "Tab\tTab"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "next": {
+                                                "block": {
+                                                  "type": "codelia_display_text",
+                                                  "id": "t9",
+                                                  "inputs": {
+                                                    "TEXT": {
+                                                      "shadow": {
+                                                        "type": "text",
+                                                        "id": "t9-text",
+                                                        "fields": {
+                                                          "TEXT": "Größe äöüß"
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  "next": {
+                                                    "block": {
+                                                      "type": "codelia_display_text",
+                                                      "id": "t10",
+                                                      "inputs": {
+                                                        "TEXT": {
+                                                          "shadow": {
+                                                            "type": "text",
+                                                            "id": "t10-text",
+                                                            "fields": {
+                                                              "TEXT": "😀 Emoji"
+                                                            }
+                                                          }
+                                                        }
+                                                      },
+                                                      "next": {
+                                                        "block": {
+                                                          "type": "codelia_display_text",
+                                                          "id": "t11",
+                                                          "inputs": {
+                                                            "TEXT": {
+                                                              "shadow": {
+                                                                "type": "text",
+                                                                "id": "t11-text",
+                                                                "fields": {
+                                                                  "TEXT": "${hack}"
+                                                                }
+                                                              }
+                                                            }
+                                                          },
+                                                          "next": {
+                                                            "block": {
+                                                              "type": "codelia_display_text",
+                                                              "id": "t12",
+                                                              "inputs": {
+                                                                "TEXT": {
+                                                                  "shadow": {
+                                                                    "type": "text",
+                                                                    "id": "t12-text",
+                                                                    "fields": {
+                                                                      "TEXT": "`tick`"
+                                                                    }
+                                                                  }
+                                                                }
+                                                              },
+                                                              "next": {
+                                                                "block": {
+                                                                  "type": "codelia_display_text",
+                                                                  "id": "t13",
+                                                                  "inputs": {
+                                                                    "TEXT": {
+                                                                      "shadow": {
+                                                                        "type": "text",
+                                                                        "id": "t13-text",
+                                                                        "fields": {
+                                                                          "TEXT": "{{x}}"
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  "next": {
+                                                                    "block": {
+                                                                      "type": "codelia_display_text",
+                                                                      "id": "t14",
+                                                                      "inputs": {
+                                                                        "TEXT": {
+                                                                          "shadow": {
+                                                                            "type": "text",
+                                                                            "id": "t14-text",
+                                                                            "fields": {
+                                                                              "TEXT": "%s %d"
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "next": {
+                                                                        "block": {
+                                                                          "type": "codelia_display_text",
+                                                                          "id": "t15",
+                                                                          "inputs": {
+                                                                            "TEXT": {
+                                                                              "shadow": {
+                                                                                "type": "text",
+                                                                                "id": "t15-text",
+                                                                                "fields": {
+                                                                                  "TEXT": "</script><img src=x onerror=alert(1)>"
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          },
+                                                                          "next": {
+                                                                            "block": {
+                                                                              "type": "codelia_display_text",
+                                                                              "id": "t16",
+                                                                              "inputs": {
+                                                                                "TEXT": {
+                                                                                  "shadow": {
+                                                                                    "type": "text",
+                                                                                    "id": "t16-text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "  "
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

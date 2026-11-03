@@ -1,0 +1,38 @@
+{
+  "id": "fixture-ohne-kennungen",
+  "name": "Ohne Kennungen",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "fields": {
+                      "TEXT": "Hallo"
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_clear"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

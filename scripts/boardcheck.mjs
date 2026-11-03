@@ -1,0 +1,999 @@
+// Prüft die USB-Übertragung (src/device/calliope.ts) gegen ein gespieltes Calliope
+// (src/device/fakeBoard.ts) — ohne Hardware. Der schnelle Weg über die rohe REPL, der
+// Rückfall aufs Flashen und die Reaktion auf Fehler laufen hier durch denselben Code
+// wie am echten Gerät; nur dapjs' DAPLink ist ausgetauscht. Anleitung: scripts/fakeboard.md.
+//
+// Aufruf:  npm run check:board
+//   NUR="Fremde|Abziehen" npm run check:board   nur Prüfungen, deren Name passt (Suchmuster, wie bei check:regressions)
+//   npm run check:board -- --streng             bekannte Fehler zählen als Fehlschlag (auch BOARDCHECK_STRENG=1)
+//   BOARDCHECK_PARALLEL=1 npm run check:board   nacheinander statt vier zugleich (Vorgabe 4)
+//
+// Bekannte Fehler (BEKANNT unten) sind Prüfungen, die das gewünschte Verhalten verlangen,
+// aber heute scheitern, weil calliope.ts es nicht tut. Sie zählen als Warnung, nicht als
+// Fehlschlag, damit CI nicht an Dingen hängt, die noch niemand behoben hat. Ist einer
+// behoben, sagt die Prüfung es, und die Markierung kann weg.
+//
+// Gebündelt wird als CJS, weil Node die UMD-Datei von dapjs nur so mit benannten Importen lädt.
+import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as Blockly from 'blockly';
+import * as fieldColourNS from '@blockly/field-colour';
+import { build as esbuild } from 'esbuild';
+import { DAPLink } from 'dapjs';
+import { MicropythonFsHex } from '@microbit/microbit-fs';
+import firmwareHex from '../firmware/calliope-v3.hex';
+import { blockDefinitions } from '../src/blocks/definitions.ts';
+import { generatePython } from '../src/blocks/generator.ts';
+import { lernreihe } from '../src/project/lernreihe.ts';
+import { buildHex, benoetigteDateien } from '../src/hex/buildHex.ts';
+import { TREIBER_MODULE } from '../src/hex/treiber.ts';
+import { findeBoardFehler } from '../src/device/boardFehler.ts';
+import { CalliopeVerbindung, uebersetzeFehler } from '../src/device/calliope.ts';
+import { dateiSchreibProgramm } from '../src/device/repl.ts';
+import {
+  EVENT_PROGRESS,
+  EVENT_SERIAL_DATA,
+  FakerCalliope,
+  STANDARD_PLATZ,
+  chunksFuerDatei,
+  fakeboardAusAdresse,
+} from '../src/device/fakeBoard.ts';
+
+if (!existsSync(join(process.cwd(), 'src/device/calliope.ts'))) {
+  console.error('boardcheck muss im Projektordner laufen (npm run check:board).');
+  process.exit(1);
+}
+
+(fieldColourNS.default ?? fieldColourNS).registerFieldColour?.();
+// Blockly meldet beim Registrieren, dass der Wiederholen-Block überschrieben wird; das ist hier
+// ohne Belang und würde die erste Zeile der Ausgabe belegen. Alles andere bleibt sichtbar.
+const warnung = console.warn;
+console.warn = (...teile) => {
+  if (!/overwrites previous definition/.test(String(teile[0]))) warnung(...teile);
+};
+Blockly.defineBlocksWithJsonArray(blockDefinitions);
+console.warn = warnung;
+
+const streng = process.argv.includes('--streng') || process.env.BOARDCHECK_STRENG === '1';
+const nurMuster = process.env.NUR ? new RegExp(process.env.NUR, 'i') : null;
+const parallel = Math.max(1, Number(process.env.BOARDCHECK_PARALLEL ?? 4));
+/** Eine Prüfung, die länger als das braucht, hängt; sie wird als fehlgeschlagen gezählt. */
+const FRIST_MS = Number(process.env.BOARDCHECK_FRIST ?? 60000);
+
+// Jede Prüfung bekommt ihr eigenes Protokoll: Die App schreibt es mit console.info, und weil
+// mehrere Prüfungen zugleich laufen, ordnet AsyncLocalStorage jede Zeile der richtigen zu.
+const kontext = new AsyncLocalStorage();
+console.info = (...teile) => kontext.getStore()?.infos.push(teile.map(String).join(' '));
+const infos = { get liste() { return kontext.getStore().infos; } };
+
+// ---------------------------------------------------------------------------
+// Bekannte Fehler: gewünschtes Verhalten, das heute nicht stimmt
+// ---------------------------------------------------------------------------
+const BEKANNT = {
+  emojiGrenze: {
+    id: 'emoji-grenze',
+    wo: 'src/device/repl.ts dateiSchreibProgramm — schneidet den Text nach UTF-16-Einheiten; ein Emoji über der 128er-Grenze wird zu zwei U+FFFD',
+  },
+  abziehenFlash: {
+    id: 'abziehen-flash',
+    wo: 'src/device/calliope.ts vollFlashen — setzt nach einem Fehlschlag unbedingt „verbunden“, auch wenn beiAbziehen schon „getrennt“ gemeldet hat; trennen() meldet ohne Verbindung nichts mehr',
+  },
+  gleichzeitig: {
+    id: 'gleichzeitig',
+    wo: 'src/device/calliope.ts uebertragen — keine Sperre gegen eine zweite Übertragung während der ersten',
+  },
+  zeichenverlust: {
+    id: 'zeichenverlust',
+    wo: 'src/device/calliope.ts ueberRepl — nach dem Schreiben wird nichts zurückgelesen oder geprüft',
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Läufer
+// ---------------------------------------------------------------------------
+const aufgaben = [];
+/** Meldet eine Prüfung an; ausgeführt wird erst, wenn alle angemeldet sind. */
+function pruefung(name, fn, optionen = {}) {
+  if (nurMuster && !nurMuster.test(name)) return;
+  aufgaben.push({ name, fn, ...optionen });
+}
+
+let bestanden = 0;
+let warnungen = 0;
+const fehlgeschlagen = [];
+const unbehandelt = [];
+// Eine Ausnahme, die niemand abfängt, würde sonst den ganzen Lauf beenden und keiner Prüfung zugeordnet.
+process.on('unhandledRejection', (grund) => unbehandelt.push(grund));
+
+function melde({ name, bekannt, fehler, dauer, ctx }) {
+  const zeit = dauer > 1500 ? ` (${(dauer / 1000).toFixed(1)} s)` : '';
+  if (!fehler) {
+    bestanden++;
+    console.log(bekannt
+      ? `✓ ${name}${zeit}\n    bekannter Fehler „${bekannt.id}“ scheint behoben: Markierung in boardcheck.mjs entfernen`
+      : `✓ ${name}${zeit}`);
+    return;
+  }
+  if (bekannt && !streng) {
+    warnungen++;
+    const grund = String(fehler?.message ?? fehler).split('\n')[0];
+    console.log(`⚠ ${name}${zeit}\n    bekannter Fehler „${bekannt.id}“: ${grund}\n    ${bekannt.wo}`);
+    return;
+  }
+  fehlgeschlagen.push(name);
+  console.log(`✗ ${name}${zeit}`);
+  console.log(String(fehler?.stack ?? fehler).split('\n').slice(0, 14).map((zeile) => `    ${zeile}`).join('\n'));
+  ctx.boards.forEach((b, i) => console.log(`    Protokoll des Boards ${i + 1}: ${b.protokoll.slice(-25).join(' | ')}`));
+  if (ctx.infos.length) console.log(`    Protokoll der App: ${ctx.infos.slice(-8).join(' | ')}`);
+}
+
+async function fuehreAus(aufgabe) {
+  const ctx = { infos: [], boards: [] };
+  const start = Date.now();
+  let fehler = null;
+  let uhr;
+  const frist = new Promise((_, ablehnen) => {
+    uhr = setTimeout(() => ablehnen(new Error(`Die Prüfung hängt: nach ${FRIST_MS / 1000} s nicht fertig`)), FRIST_MS);
+  });
+  await kontext.run(ctx, async () => {
+    try {
+      await Promise.race([aufgabe.fn(), frist]);
+    } catch (f) {
+      fehler = f ?? new Error('Prüfung ohne Fehlerwert abgebrochen');
+    }
+  });
+  clearTimeout(uhr);
+  return { ...aufgabe, ctx, fehler, dauer: Date.now() - start };
+}
+
+async function alleAusfuehren() {
+  // Lange Prüfungen zuerst, damit sie nicht am Ende allein laufen; ausgegeben wird in der Reihenfolge der Anmeldung.
+  const reihenfolge = aufgaben.map((_, i) => i).sort((a, b) => Number(!!aufgaben[b].lang) - Number(!!aufgaben[a].lang));
+  const ergebnisse = new Array(aufgaben.length);
+  let naechster = 0;
+  let ausgegeben = 0;
+  async function arbeiter() {
+    for (;;) {
+      const i = reihenfolge[naechster++];
+      if (i === undefined) return;
+      ergebnisse[i] = await fuehreAus(aufgaben[i]);
+      while (ergebnisse[ausgegeben]) melde(ergebnisse[ausgegeben++]);
+    }
+  }
+  await Promise.all(Array.from({ length: parallel }, arbeiter));
+}
+
+// ---------------------------------------------------------------------------
+// Werkzeug
+// ---------------------------------------------------------------------------
+const warte = (ms) => new Promise((fertig) => setTimeout(fertig, ms));
+
+async function warteBis(bedingung, ms = 5000, was = 'Bedingung') {
+  const ende = Date.now() + ms;
+  while (!bedingung()) {
+    if (Date.now() > ende) throw new Error(`Zeitüberschreitung beim Warten auf: ${was}`);
+    await warte(5);
+  }
+}
+
+/** Ein Board mit einer CalliopeVerbindung, die alles aufschreibt, was sie meldet. */
+function aufbau(optionen = {}) {
+  const board = new FakerCalliope(optionen);
+  kontext.getStore().boards.push(board);
+  const log = { status: [], fortschritt: [], seriell: '', stuecke: [], fehler: [], seriellNichtVerfuegbar: 0, boardFehler: [] };
+  // Dieselbe Verdrahtung wie in useCalliope.ts: alles, was seit dem Start kam, geht durch findeBoardFehler.
+  let seitStart = '';
+  const v = new CalliopeVerbindung({
+    onStatus: (s) => log.status.push(s),
+    onFortschritt: (p) => log.fortschritt.push(p),
+    onSeriell: (text) => {
+      log.seriell += text;
+      log.stuecke.push(text);
+      seitStart += text;
+      const gefunden = findeBoardFehler(seitStart);
+      if (gefunden && log.boardFehler.at(-1)?.roh !== gefunden.roh) log.boardFehler.push(gefunden);
+    },
+    onSeriellNichtVerfuegbar: () => log.seriellNichtVerfuegbar++,
+    onFehler: (m) => log.fehler.push(m),
+  }, board.verbindungsEinstellungen());
+  return { board, v, log };
+}
+
+/** Verbunden und bereit: die serielle Konsole startet nach dem Statuswechsel im Hintergrund. */
+async function verbunden(optionen = {}) {
+  const k = aufbau(optionen);
+  assert.equal(await k.v.verbinden(), true, 'verbinden() liefert true');
+  await warteBis(() => k.board.liest || k.log.seriellNichtVerfuegbar > 0, 3000, 'serielle Konsole');
+  return k;
+}
+
+async function ende(k) {
+  await k.v.trennen();
+  await warte(10);
+}
+
+const kodiere = (text) => new TextEncoder().encode(text);
+const hexVon = (bytes) => Buffer.from(bytes).toString('hex');
+
+function gleicheBytes(ist, soll, was) {
+  assert.ok(ist, `${was}: Datei fehlt`);
+  if (Buffer.from(ist).equals(Buffer.from(soll))) return;
+  const i = [...ist].findIndex((b, n) => b !== soll[n]);
+  const von = Math.max(0, (i < 0 ? Math.min(ist.length, soll.length) : i) - 4);
+  assert.fail(`${was}: ${ist.length} statt ${soll.length} Bytes; erster Unterschied bei ${i}: ` +
+    `ist …${hexVon(ist.slice(von, von + 10))} soll …${hexVon(soll.slice(von, von + 10))}`);
+}
+
+/** Die Dateien eines Boards als { name: hex }, damit deepEqual lesbar scheitert. */
+function dateienAlsHex(board) {
+  return Object.fromEntries(board.dateiNamen().map((name) => [name, hexVon(board.bytes(name))]));
+}
+
+/** Was ein Flashen der .hex hinterlässt, ohne Umweg über ein Board: die Dateien aus buildHex. */
+function hexDerDateien(dateien) {
+  return Object.fromEntries(Object.keys(dateien).sort().map((n) => [n, hexVon(kodiere(dateien[n]))]));
+}
+
+const PROGRAMME = {
+  schlicht: 'from calliopemini import *\ndisplay.scroll("Hallo")\n',
+  servoboard: 'from calliopemini import *\nimport servoboard\nservoboard.angle(15, 90)\n',
+  scd40: 'from calliopemini import *\nimport scd40\nx = scd40.get_co2()\n',
+  ultraschall: 'from calliopemini import *\nimport ultraschallsensor\nx = ultraschallsensor.measure_in_cm(pin_A1_RX)\n',
+  alle: 'from calliopemini import *\nimport servoboard\nimport scd40\nimport ultraschallsensor\ndisplay.scroll("Alles")\n',
+};
+const gebaut = new Map();
+/** buildHex kostet rund 300 ms; jedes Programm wird einmal gebaut (synchron, also ohne Doppelarbeit). */
+function hexFuer(name) {
+  if (!gebaut.has(name)) gebaut.set(name, buildHex(PROGRAMME[name]));
+  return gebaut.get(name);
+}
+
+/** Schickt ein Skript so an die rohe REPL, wie calliope.ts es täte, aber ohne Wartezeiten. */
+async function rohAusfuehren(board, skript) {
+  if (!board.verbunden) {
+    await board.connect();
+    await board.setSerialBaudrate(115200);
+  }
+  await board.serialWrite('\x01');
+  for (let i = 0; i < skript.length; i += 32) await board.serialWrite(skript.slice(i, i + 32));
+  const vorher = board.gesendet.length;
+  await board.serialWrite('\x04');
+  const antwort = board.gesendet.slice(vorher);
+  await board.serialWrite('\x02');
+  return { antwort, lauf: board.skripte.at(-1) };
+}
+
+/** Ein Emoji, das über die 128-Zeichen-Grenze der Skriptstücke ragt, trifft einen bekannten Fehler (eigene Prüfung unten). */
+function ohneGrenzfall(text) {
+  let aus = '';
+  for (const zeichen of text) {
+    if (zeichen.length === 2 && aus.length % 128 === 127) aus += ' ';
+    aus += zeichen;
+  }
+  return aus;
+}
+const KNIFFLIG = [
+  '# Umlaute: ÄÖÜ äöü ß — Ü\n',
+  "print('Größe: 5')\nname = \"Zoë\"\n",
+  "x = 'It\\'s \"quoted\"'\n",
+  '# Backslashes: \\ \\\\ \\x41 \\n \\u00e4 \\\n',
+  '# Emoji: 😀 👍🏽 🧑‍💻\n',
+  '\ttab\r\nCRLF\rCR\n',
+  '# NUL \u0000 und DEL \u007f und ESC \u001b\n',
+  '日本語 κόσμε\n',
+].join('');
+
+// ---------------------------------------------------------------------------
+// Prüfungen
+// ---------------------------------------------------------------------------
+
+// ---------- Die Nachbildung selbst ----------
+pruefung('Nachbildung: Ereignisnamen, Methoden und Dateisystemgröße stimmen mit dapjs und der Firmware überein', () => {
+  assert.equal(EVENT_PROGRESS, DAPLink.EVENT_PROGRESS);
+  assert.equal(EVENT_SERIAL_DATA, DAPLink.EVENT_SERIAL_DATA);
+  assert.equal(FakerCalliope.EVENT_PROGRESS, DAPLink.EVENT_PROGRESS);
+  assert.equal(FakerCalliope.EVENT_SERIAL_DATA, DAPLink.EVENT_SERIAL_DATA);
+  // Genau die Methoden von DapLinkTeil (siehe fakeBoard.ts): beide Seiten müssen sie haben.
+  for (const methode of ['on', 'connect', 'disconnect', 'setSerialBaudrate', 'startSerialRead', 'stopSerialRead', 'serialWrite', 'flash']) {
+    assert.equal(typeof DAPLink.prototype[methode], 'function', `dapjs hat kein ${methode} mehr`);
+    assert.equal(typeof FakerCalliope.prototype[methode], 'function', `die Nachbildung hat kein ${methode}`);
+  }
+  const fs = new MicropythonFsHex([{ hex: firmwareHex, boardId: 0x9903 }]);
+  assert.equal(fs.getStorageSize(), STANDARD_PLATZ, 'Dateisystem der Firmware');
+});
+
+pruefung('Nachbildung: Platzrechnung stimmt mit microbit-fs überein', () => {
+  const fs = new MicropythonFsHex([{ hex: firmwareHex, boardId: 0x9903 }]);
+  for (const name of ['a', 'main.py', 'ultraschallsensor.py']) {
+    for (const laenge of [1, 60, 119, 120, 121, 122, 123, 124, 125, 126, 127, 250, 251, 252, 253, 1000, 5000]) {
+      fs.write(name, 'x'.repeat(laenge));
+      assert.equal(chunksFuerDatei(name, laenge) * 128, fs.size(name), `${name} mit ${laenge} Bytes`);
+    }
+  }
+});
+
+pruefung('Nachbildung: die rohe REPL spricht wie MicroPython (Kopfzeile, OK, zwei Ende-Zeichen, Eingabezeichen)', async () => {
+  const board = new FakerCalliope();
+  kontext.getStore().boards.push(board);
+  await board.connect();
+  await board.setSerialBaudrate(115200);
+  assert.equal(board.zustand, 'repl');
+  await board.serialWrite('\x01');
+  assert.match(board.gesendet, /raw REPL; CTRL-B to exit\r\n>$/);
+  assert.equal(board.zustand, 'roh');
+  const { antwort } = await rohAusfuehren(board, "f=open(b'a.py','wb')\r\nf.write(b'x')\r\nf.close()");
+  assert.equal(antwort, 'OK\x04\x04>', 'Erfolg: OK, kein Fehlertext');
+  assert.equal(board.text('a.py'), 'x');
+  assert.equal(board.zustand, 'repl', 'Strg-B führt zurück in die normale REPL');
+  await board.serialWrite('\x04');
+  assert.match(board.gesendet, /MPY: soft reboot\r\n/);
+});
+
+pruefung('Nachbildung: Skripte in unbekannter Form werden laut abgelehnt, nicht still geschluckt', async () => {
+  const faelle = [
+    ["print('hallo')", 'SyntaxError', 1],
+    ['x = 1', 'SyntaxError', 1],
+    ['import sys', 'SyntaxError', 1],
+    ["f=open(b'a','rb')", 'SyntaxError', 1],
+    ["f=open(b'a','wb')\r\nf.write('text')", 'SyntaxError', 2],
+    ["f=open(b'a','wb')\r\nf.write(b'\\x4')", 'SyntaxError', 2],
+    ["f=open(b'a','wb')\r\nf.write(b'é')", 'SyntaxError', 2],
+    ["f=open(b'a','wb')\r\nf.write(b'abc)", 'SyntaxError', 2],
+    ["f=open(b'a','wb')\r\n  f.close()", 'IndentationError', 2],
+    ["try:\r\n os.remove('x')\r\nexcept ValueError:\r\n pass", 'SyntaxError', 3],
+    ["try:\r\nos.remove('x')\r\nexcept OSError:\r\n pass", 'IndentationError', 2],
+  ];
+  for (const [skript, fehlerart, zeile] of faelle) {
+    const board = new FakerCalliope({ dateien: { 'unberuehrt.py': 'u' } });
+    kontext.getStore().boards.push(board);
+    const { antwort, lauf } = await rohAusfuehren(board, skript);
+    assert.equal(lauf.ergebnis, 'fehler', `${JSON.stringify(skript)} muss scheitern`);
+    assert.match(antwort, new RegExp(fehlerart), `${JSON.stringify(skript)}: ${antwort}`);
+    assert.match(antwort, new RegExp(`File "<stdin>", line ${zeile}`), `${JSON.stringify(skript)}: Zeile`);
+    // Wie in Python wird vor dem Ausführen alles gelesen: ein Fehler verhindert auch die Zeilen davor.
+    assert.deepEqual(board.dateiNamen(), ['unberuehrt.py'], `${JSON.stringify(skript)} darf nichts schreiben`);
+  }
+  // Laufzeitfehler: sie treten erst beim Ausführen auf.
+  const laufzeit = [
+    ["f=open(b'a','wb')\r\nf.close()\r\nf.write(b'x')", 'ValueError: I/O operation on closed file'],
+    ["g.write(b'x')", "NameError: name 'g' isn't defined"],
+    ["try:\r\n os.remove('x')\r\nexcept OSError:\r\n pass", "NameError: name 'os' isn't defined"],
+  ];
+  for (const [skript, erwartet] of laufzeit) {
+    const board = new FakerCalliope();
+    kontext.getStore().boards.push(board);
+    const { antwort } = await rohAusfuehren(board, skript);
+    assert.ok(antwort.includes(erwartet), `${JSON.stringify(skript)}: ${antwort}`);
+  }
+});
+
+pruefung('Nachbildung: liest die Skripte aus repl.ts und calliope.ts wie CPython (Gegenprobe mit python3)', async () => {
+  // Zufällige Dateiinhalte mit allem, was Ärger machen kann, plus von Hand gebaute Randfälle.
+  let zufall = 123456789;
+  const naechster = () => (zufall = (Math.imul(zufall, 1103515245) + 12345) >>> 0) / 2 ** 32;
+  const bausteine = ['a', 'Z', ' ', '\n', '\r', '\t', '\\', "'", '"', '\x00', '\x1b', '\x7f', 'ä', 'ß', '€', '😀', '👍🏽', '日', '\ud83d', '\ude00', '#', '\\x41', '\\n', "b'", "')", '\\\\'];
+  const faelle = [];
+  for (let n = 0; n < 60; n++) {
+    let inhalt = '';
+    for (let i = Math.floor(naechster() * 400); i > 0; i--) inhalt += bausteine[Math.floor(naechster() * bausteine.length)];
+    faelle.push({ skript: dateiSchreibProgramm(n % 3 === 0 ? 'servoboard.py' : 'main.py', inhalt, n % 4 === 0 ? 7 : 128) });
+  }
+  const roh = String.raw;
+  faelle.push(
+    { skript: roh`f=open(b'a.py','wb')` + '\r\n' + roh`f.write(b'\101\x42\q\'\"\a\b\f\n\r\t\v\0\x7f\xff')` + '\r\nf.close()' },
+    { skript: roh`f=open('a.py','wb')` + '\r\n' + roh`f.write(b'text')` },
+    { skript: roh`f=open(b'a.py', 'wb')` + '\r\n' + roh`f.write( b'mit Leerzeichen' )` + '\r\nf.close( )' },
+    { skript: roh`f=open(b'a','wb')` + '\r\n' + roh`f.write(b'\x4')` },
+    { skript: roh`f=open(b'a','wb')` + '\r\n' + roh`f.write(b'é')` },
+    { skript: roh`f=open(b'a','wb')` + '\r\n' + roh`f.write(b'abc)` },
+    { skript: roh`f=open(b'a','wb')` + '\r\nf.close()\r\n' + roh`f.write(b'x')` },
+    { skript: roh`g.write(b'x')` },
+    { skript: "f=open(b'a','wb')\r\n  f.close()" },
+    { skript: "try:\r\n os.remove('x')\r\nexcept OSError:\r\n pass" },
+    { skript: "import os\r\ntry:\r\n os.remove('x.py')\r\nexcept OSError:\r\n pass", vorher: { 'x.py': '61' } },
+    { skript: "import os\r\ntry:\r\n os.remove('scd40.py')\r\nexcept OSError:\r\n pass\r\ntry:\r\n os.remove('ultraschallsensor.py')\r\nexcept OSError:\r\n pass\r\ntry:\r\n os.remove('servoboard.py')\r\nexcept OSError:\r\n pass", vorher: { 'scd40.py': '61', 'servoboard.py': '62', 'main.py': '63' } },
+  );
+
+  const harness = `
+import sys, json, types
+faelle = json.load(sys.stdin)
+ergebnisse = []
+for fall in faelle:
+    dateien = {k: bytes.fromhex(v) for k, v in fall.get('vorher', {}).items()}
+    class Datei:
+        def __init__(self, name):
+            self.name = name; dateien[name] = b''; self.zu = False
+        def write(self, daten):
+            if self.zu: raise ValueError('I/O operation on closed file')
+            dateien[self.name] += daten
+        def close(self): self.zu = True
+    def oeffne(name, modus):
+        assert modus == 'wb'
+        return Datei(name.decode() if isinstance(name, bytes) else name)
+    attrappe = types.ModuleType('os')
+    def entferne(name):
+        if name not in dateien: raise OSError(2, 'ENOENT')
+        del dateien[name]
+    attrappe.remove = entferne
+    altes_os = sys.modules.get('os')
+    sys.modules['os'] = attrappe
+    try:
+        exec(compile(fall['skript'], '<stdin>', 'exec'), {'open': oeffne})
+        art = 'ok'
+    except Exception as e:
+        art = type(e).__name__
+    finally:
+        if altes_os is not None: sys.modules['os'] = altes_os
+        else: del sys.modules['os']
+    ergebnisse.append({'art': art, 'dateien': {k: v.hex() for k, v in dateien.items()}})
+print(json.dumps(ergebnisse))
+`;
+  // In einem leeren Verzeichnis und mit -I, damit nichts Fremdes geladen wird; os ist ohnehin eine Attrappe.
+  const leer = mkdtempSync(join(tmpdir(), 'boardcheck-'));
+  let erwartet;
+  try {
+    erwartet = JSON.parse(execFileSync('python3', ['-I', '-W', 'ignore', '-c', harness], {
+      input: JSON.stringify(faelle), encoding: 'utf8', cwd: leer, timeout: 20000,
+    }));
+  } finally {
+    rmSync(leer, { recursive: true, force: true });
+  }
+  assert.equal(erwartet.length, faelle.length);
+  let ok = 0;
+  for (const [i, fall] of faelle.entries()) {
+    const vorher = Object.fromEntries(Object.entries(fall.vorher ?? {}).map(([n, h]) => [n, Buffer.from(h, 'hex')]));
+    const board = new FakerCalliope({ dateien: vorher, laeuft: false });
+    kontext.getStore().boards.push(board);
+    const { lauf } = await rohAusfuehren(board, fall.skript);
+    const art = lauf.ergebnis === 'ok' ? 'ok' : /\r\n(\w+):[^\r\n]*\r\n$/.exec(lauf.fehlerausgabe)?.[1];
+    assert.equal(art, erwartet[i].art, `Fall ${i}: ${JSON.stringify(fall.skript).slice(0, 120)}`);
+    assert.deepEqual(dateienAlsHex(board), erwartet[i].dateien, `Fall ${i}: Dateien nach dem Skript`);
+    if (art === 'ok') ok++;
+  }
+  assert.ok(ok > 40, `genug gelungene Fälle für eine aussagekräftige Gegenprobe (${ok})`);
+});
+
+// ---------- Der Standardweg und die Naht ----------
+pruefung('Ohne Einstellungen spricht CalliopeVerbindung unverändert über navigator.usb und dapjs', async () => {
+  const angefragt = [];
+  const abonniert = [];
+  let geschlossen = 0;
+  const geraet = {
+    productName: 'Attrappe', configurations: [],
+    open: async () => { throw new Error('open-aufgerufen'); }, // dapjs' WebUSB öffnet das Gerät als Erstes
+    close: async () => { geschlossen++; },
+  };
+  const usb = {
+    requestDevice: async (optionen) => { angefragt.push(optionen); return geraet; },
+    addEventListener: (art, beobachter) => abonniert.push(['+', art, beobachter]),
+    removeEventListener: (art, beobachter) => abonniert.push(['-', art, beobachter]),
+  };
+  // Alles andere am echten navigator (userAgent …) bleibt erreichbar, falls eine andere Prüfung zugleich darauf schaut.
+  const vorher = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const attrappe = Object.create(globalThis.navigator ?? null, { usb: { value: usb } });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: attrappe });
+  try {
+    const status = [];
+    const fehler = [];
+    const v = new CalliopeVerbindung({
+      onStatus: (s) => status.push(s), onFortschritt: () => {}, onSeriell: () => {},
+      onSeriellNichtVerfuegbar: () => {}, onFehler: (m) => fehler.push(m),
+    });
+    assert.deepEqual(abonniert.map(([w, art]) => w + art), ['+disconnect']);
+    assert.equal(await v.verbinden(), false);
+    assert.deepEqual(angefragt, [{ filters: [{ vendorId: 0x0d28, productId: 0x0204 }] }]);
+    assert.deepEqual(status, ['verbindet', 'getrennt']);
+    assert.deepEqual(fehler, ['Es gab ein Problem mit dem Calliope mini: open-aufgerufen'], 'dapjs hat versucht, das Gerät zu öffnen');
+    assert.equal(geschlossen, 1);
+    v.aufraeumen();
+    assert.deepEqual(abonniert.map(([w, art]) => w + art), ['+disconnect', '-disconnect']);
+    assert.equal(abonniert[0][2], abonniert[1][2], 'dasselbe Abonnement wird wieder abgemeldet');
+  } finally {
+    if (vorher) Object.defineProperty(globalThis, 'navigator', vorher);
+    else delete globalThis.navigator;
+  }
+});
+
+pruefung('Produktionscode zieht die Nachbildung nicht mit: weder calliope.ts noch useCalliope.ts im Produktionsbau', async () => {
+  const bauen = async (eintrag, define) => (await esbuild({
+    entryPoints: [join(process.cwd(), eintrag)], bundle: true, write: false, format: 'esm', platform: 'browser',
+    splitting: true, outdir: 'ausgabe', minifySyntax: true, logLevel: 'silent', define,
+    loader: { '.hex': 'text' }, external: ['react', 'dapjs', '@microbit/microbit-fs'],
+  })).outputFiles.map((d) => d.text).join('\n');
+  const MARKE = 'MPY: soft reboot'; // steht nur in der Nachbildung
+  const produktion = { 'import.meta.env.DEV': 'false', 'import.meta.env.MODE': '"production"' };
+  const testbau = { 'import.meta.env.DEV': 'false', 'import.meta.env.MODE': '"test"' }; // vite build --mode test
+  const entwicklung = { 'import.meta.env.DEV': 'true', 'import.meta.env.MODE': '"development"' };
+  assert.ok(!(await bauen('src/device/calliope.ts', produktion)).includes(MARKE), 'calliope.ts');
+  assert.ok(!(await bauen('src/device/useCalliope.ts', produktion)).includes(MARKE), 'useCalliope.ts im Produktionsbau');
+  assert.ok((await bauen('src/device/useCalliope.ts', testbau)).includes(MARKE), 'im Testbau ist sie nachladbar');
+  assert.ok((await bauen('src/device/useCalliope.ts', entwicklung)).includes(MARKE), 'in der Entwicklung ist sie nachladbar');
+});
+
+pruefung('Ohne Verbindung tut uebertragen() nichts: Ergebnis false, keine Statusmeldung, keine Fehlermeldung', async () => {
+  const k = aufbau();
+  assert.equal(await k.v.uebertragen('', { 'main.py': 'x = 1\n' }), false);
+  assert.deepEqual(k.log.status, []);
+  assert.deepEqual(k.log.fehler, []);
+  assert.deepEqual(k.board.schreibAufrufe, []);
+});
+
+// ---------- Der schnelle Weg ----------
+pruefung('Schneller Weg: schreibt main.py und genau die Treiber des Programms — und ergibt dasselbe Dateisystem wie das Flashen der .hex', async () => {
+  for (const name of Object.keys(PROGRAMME)) {
+    const { hex, dateien } = hexFuer(name);
+    // Ausgangslage mit Altlasten, wie nach einem früheren Programm.
+    const alt = Object.fromEntries(['main.py', ...TREIBER_MODULE.map((m) => `${m}.py`)].map((n) => [n, `# alt: ${n}\n`]));
+    const k = await verbunden({ dateien: alt });
+    assert.equal(await k.v.uebertragen('', dateien), 'schnell', `${name}: Weg`); // die .hex bleibt unbenutzt, wenn der schnelle Weg klappt
+    assert.deepEqual(k.board.dateiNamen(), Object.keys(benoetigteDateien(PROGRAMME[name])).sort(), `${name}: Dateien`);
+    for (const [datei, inhalt] of Object.entries(dateien)) assert.equal(k.board.text(datei), inhalt, `${name}: ${datei}`);
+    assert.equal(k.board.flashAufrufe, 0, `${name}: nicht geflasht`);
+    assert.deepEqual(k.log.fehler, []);
+
+    const flash = aufbau();
+    await flash.board.connect();
+    await flash.board.flash(kodiere(hex));
+    assert.deepEqual(dateienAlsHex(k.board), dateienAlsHex(flash.board), `${name}: schneller Weg gegen Flashen`);
+    assert.deepEqual(dateienAlsHex(flash.board), hexDerDateien(dateien), `${name}: Flashen gegen buildHex`);
+    await ende(k);
+  }
+}, { lang: true });
+
+pruefung('Schneller Weg: räumt Treiber ab, die das Programm nicht mehr braucht', async () => {
+  const alt = Object.fromEntries(['main.py', ...TREIBER_MODULE.map((m) => `${m}.py`)].map((n) => [n, `# alt: ${n}\n`]));
+  // Nur scd40 bleibt nötig.
+  const k = await verbunden({ dateien: alt });
+  const { dateien } = hexFuer('scd40');
+  assert.equal(await k.v.uebertragen('', dateien), 'schnell');
+  assert.deepEqual(k.board.dateiNamen(), ['main.py', 'scd40.py']);
+  assert.equal(k.board.text('scd40.py'), dateien['scd40.py'], 'der Treiber wird auch aufgefrischt');
+  assert.deepEqual(k.board.skripte[0].entfernt, ['ultraschallsensor.py', 'servoboard.py'], 'Aufräumen in der Reihenfolge von TREIBER_MODULE');
+  assert.deepEqual(k.board.skripte[0].geoeffnet, [], 'das Aufräumskript schreibt nichts');
+  await ende(k);
+  // Braucht das Programm alle Treiber, gibt es nichts aufzuräumen — und kein Aufräumskript.
+  const k2 = await verbunden({ dateien: alt });
+  assert.equal(await k2.v.uebertragen('', hexFuer('alle').dateien), 'schnell');
+  assert.ok(k2.board.skripte.every((s) => !s.quelltext.startsWith('import os')), 'kein Aufräumskript');
+  // Treiber vor main.py, damit ein Abbruch das alte Programm nicht halb ersetzt.
+  assert.deepEqual(k2.board.skripte.flatMap((s) => s.geoeffnet), ['scd40.py', 'ultraschallsensor.py', 'servoboard.py', 'main.py']);
+  await ende(k2);
+});
+
+pruefung('Status und Fortschritt: der schnelle Weg meldet uebertraegt, 0, 1, verbunden — ohne Fehler', async () => {
+  const k = await verbunden();
+  assert.deepEqual(k.log.status, ['verbindet', 'verbunden']);
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  assert.deepEqual(k.log.status, ['verbindet', 'verbunden', 'uebertraegt', 'verbunden']);
+  assert.deepEqual(k.log.fortschritt, [0, 1]);
+  assert.deepEqual(k.log.fehler, []);
+  // Nach dem Neustart meldet sich das Board — und das gehört in die Konsole, nicht in den Mitschnitt der REPL.
+  await warteBis(() => k.log.seriell.includes('MPY: soft reboot'), 3000, 'Neustartmeldung in der Konsole');
+  assert.ok(!k.log.seriell.includes('raw REPL'), 'die Protokolltexte der REPL bleiben aus der Konsole');
+  assert.ok(!k.log.seriell.includes('OK'), 'auch die Bestätigungen');
+  await ende(k);
+});
+
+pruefung('Nach dem Verbinden gilt 115200 Baud und der Auswahldialog fragt nach dem Calliope-Filter', async () => {
+  const k = await verbunden();
+  assert.equal(k.board.baud, 115200);
+  assert.deepEqual(k.board.angefragteFilter, [{ vendorId: 0x0d28, productId: 0x0204 }]);
+  await ende(k);
+});
+
+pruefung('Gerätewahl abgebrochen oder Board nicht da: kein Fehler, Status zurück auf „getrennt“', async () => {
+  const k = aufbau();
+  k.board.abziehen(); // der Auswahldialog findet nichts
+  assert.equal(await k.v.verbinden(), false);
+  assert.deepEqual(k.log.status, ['verbindet', 'getrennt']);
+  assert.deepEqual(k.log.fehler, []);
+  assert.equal(k.v.istVerbunden, false);
+});
+
+pruefung('Verbinden scheitert: übersetzte Meldung, das Gerät wird freigegeben', async () => {
+  const k = aufbau({ verbindenSchlaegtFehl: true });
+  assert.equal(await k.v.verbinden(), false);
+  assert.deepEqual(k.log.status, ['verbindet', 'getrennt']);
+  assert.equal(k.log.fehler.length, 1);
+  assert.match(k.log.fehler[0], /Ein anderes Programm benutzt den Calliope mini/);
+  assert.equal(k.board.geraetGeschlossen, true, 'das halb geöffnete Gerät wird geschlossen');
+  assert.equal(k.v.istVerbunden, false);
+});
+
+// ---------- Daten kommen unverändert an ----------
+pruefung('Mehrere Dateien mit Umlauten, Anführungszeichen, Backslashes und Emoji kommen byte-genau an', async () => {
+  const dateien = {
+    'main.py': ohneGrenzfall(KNIFFLIG.repeat(3)),
+    'scd40.py': ohneGrenzfall('# Treiber\n' + KNIFFLIG),
+    'servoboard.py': "'''" + 'q'.repeat(300) + "'''\n",
+  };
+  const k = await verbunden();
+  // Die Dateien sind hier frei erfunden; die .hex bleibt leer, ein Rückfall würde in der Nachbildung scheitern und auffallen.
+  assert.equal(await k.v.uebertragen('', dateien), 'schnell');
+  for (const [name, inhalt] of Object.entries(dateien)) gleicheBytes(k.board.bytes(name), kodiere(inhalt), name);
+  await ende(k);
+});
+
+pruefung('Dateien um die Grenzen der Skriptstücke (0 bis 1000 Zeichen) kommen unverändert an', async () => {
+  const muster = ['a', 'b', 'c', 'ä', 'ö', '\n', '\\', "'"];
+  const dateien = {};
+  for (const laenge of [0, 1, 32, 33, 127, 128, 129, 256, 1000]) {
+    dateien[`l${laenge}.py`] = Array.from({ length: laenge }, (_, i) => muster[i % muster.length]).join('');
+  }
+  dateien['main.py'] = '# Hauptprogramm\n';
+  const k = await verbunden();
+  assert.equal(await k.v.uebertragen('', dateien), 'schnell');
+  for (const [name, inhalt] of Object.entries(dateien)) gleicheBytes(k.board.bytes(name), kodiere(inhalt), name);
+  await ende(k);
+});
+
+pruefung('Jeder Schreibzugriff ist höchstens 32 Zeichen lang (das Paket von DAPLink fasst 62)', async () => {
+  const k = await verbunden();
+  await k.v.uebertragen('', hexFuer('alle').dateien);
+  assert.deepEqual(k.board.schreibAufrufe.filter((s) => s.length > 32), []);
+  assert.deepEqual(k.board.schreibAufrufe.slice(0, 2), ['\x03\x03', '\x01'], 'erst unterbrechen, dann in die rohe REPL');
+  assert.equal(k.board.schreibAufrufe.at(-1), '\x04', 'zuletzt der Neustart');
+  await assert.rejects(k.board.serialWrite('x'.repeat(63)), RangeError, 'wie dapjs: mehr als 62 Zeichen passen nicht in ein Paket');
+  await ende(k);
+});
+
+pruefung('Ein Emoji über der 128-Zeichen-Grenze eines Skriptstücks bleibt heil', async () => {
+  const k = await verbunden();
+  const inhalt = '#' + 'a'.repeat(126) + '😀' + 'b'.repeat(10) + '\n';
+  assert.equal(await k.v.uebertragen('', { 'main.py': inhalt }), 'schnell');
+  gleicheBytes(k.board.bytes('main.py'), kodiere(inhalt), 'main.py');
+  await ende(k);
+}, { bekannt: BEKANNT.emojiGrenze });
+
+// ---------- Rückfall und Fehler ----------
+pruefung('Fremde Firmware: die REPL schweigt, es wird vollständig geflasht, danach geht es schnell', async () => {
+  const k = await verbunden({ fremdeFirmware: true, dateien: { 'main.py': '# fremd\n' } });
+  const eins = hexFuer('servoboard');
+  const t0 = Date.now();
+  assert.equal(await k.v.uebertragen(eins.hex, eins.dateien), 'vollstaendig');
+  assert.ok(Date.now() - t0 >= 2400, 'der schnelle Weg wartet erst auf die REPL');
+  assert.deepEqual(k.board.schreibAufrufe.slice(0, 2), ['\x03\x03', '\x01'], 'die REPL wurde versucht');
+  assert.equal(k.board.flashAufrufe, 1);
+  assert.deepEqual(dateienAlsHex(k.board), hexDerDateien(eins.dateien));
+  assert.deepEqual(k.log.status, ['verbindet', 'verbunden', 'uebertraegt', 'verbunden']);
+  assert.equal(k.log.fortschritt[0], 0);
+  assert.equal(k.log.fortschritt.at(-1), 1);
+  assert.ok(k.log.fortschritt.every((p, i, alle) => i === 0 || p >= alle[i - 1]), 'Fortschritt wächst nur');
+  assert.ok(new Set(k.log.fortschritt).size >= 5, 'mehrere Zwischenstände');
+  assert.deepEqual(k.log.fehler, []);
+  assert.ok(infos.liste.some((i) => /REPL-Weg nicht möglich.*nicht geantwortet/.test(i)), 'der Grund steht im Protokoll');
+
+  // Zweite Übertragung auf derselben Verbindung: die REPL wird nicht erneut versucht, obwohl das Board jetzt antworten würde.
+  const schreibzugriffe = k.board.schreibAufrufe.length;
+  const zwei = hexFuer('scd40');
+  assert.equal(await k.v.uebertragen(zwei.hex, zwei.dateien), 'vollstaendig');
+  assert.equal(k.board.schreibAufrufe.length, schreibzugriffe, 'keine REPL-Zeichen mehr');
+  assert.equal(k.board.flashAufrufe, 2);
+
+  // Neu verbinden vergisst das — und jetzt klappt der schnelle Weg.
+  await k.v.trennen();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  assert.equal(k.board.flashAufrufe, 2, 'kein weiteres Flashen');
+  assert.deepEqual(k.board.dateiNamen(), ['main.py']);
+  await ende(k);
+}, { lang: true });
+
+pruefung('Nach dem Flashen läuft die serielle Konsole weiter: ein Absturz des neuen Programms wird gemeldet', async () => {
+  const traceback = "Traceback (most recent call last):\r\n  File \"main.py\", line 4, in <module>\r\nZeroDivisionError: divide by zero\r\n";
+  const k = await verbunden({ fremdeFirmware: true, fuehreProgrammAus: () => traceback });
+  const { hex, dateien } = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(hex, dateien), 'vollstaendig');
+  await warteBis(() => k.log.boardFehler.length > 0, 3000, 'Absturzmeldung nach dem Flashen');
+  assert.match(k.log.boardFehler[0].text, /Durch 0 kannst du nicht teilen/);
+  assert.ok(k.log.seriell.includes('MPY: soft reboot'), 'die Neustartmeldung steht in der Konsole');
+  await ende(k);
+}, { lang: true });
+
+pruefung('Keine serielle Konsole: die App meldet es einmal und flasht ohne REPL-Versuch', async () => {
+  const k = await verbunden({ seriellFehlt: true });
+  assert.equal(k.log.seriellNichtVerfuegbar, 1);
+  const { hex, dateien } = hexFuer('ultraschall');
+  assert.equal(await k.v.uebertragen(hex, dateien), 'vollstaendig');
+  assert.deepEqual(k.board.schreibAufrufe, [], 'nichts an die serielle Schnittstelle geschickt');
+  assert.deepEqual(k.board.dateiNamen(), ['main.py', 'ultraschallsensor.py']);
+  await ende(k);
+});
+
+pruefung('Flashen scheitert: eine verständliche Meldung, Status zurück auf „verbunden“, Ergebnis false', async () => {
+  const k = await verbunden({ seriellFehlt: true, flashSchlaegtFehl: true });
+  const { hex, dateien } = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  assert.deepEqual(k.log.fehler, ['Es gab ein Problem mit dem Calliope mini: Flash error']);
+  assert.equal(k.log.status.at(-1), 'verbunden');
+  await ende(k);
+});
+
+pruefung('Dateisystem voll: die REPL meldet ENOSPC, die App flasht vollständig und das Ergebnis stimmt', async () => {
+  const { hex, dateien } = hexFuer('servoboard');
+  // 20 Chunks; das alte main.py belegt 13, der Treiber braucht 9 — die REPL stößt an, das Flashen (10 Chunks) passt.
+  const alt = '# alt\n' + 'x = 1\n'.repeat(250);
+  assert.equal(chunksFuerDatei('main.py', alt.length), 13);
+  assert.equal(chunksFuerDatei('servoboard.py', dateien['servoboard.py'].length), 9);
+  const k = await verbunden({ platz: 20 * 128, dateien: { 'main.py': alt }, laeuft: false });
+  assert.equal(await k.v.uebertragen(hex, dateien), 'vollstaendig');
+  assert.ok(k.board.skripte.some((s) => /OSError: \[Errno 28\] ENOSPC/.test(s.fehlerausgabe)), 'die REPL hat ENOSPC gemeldet');
+  assert.ok(infos.liste.some((i) => /Board meldet: OSError: \[Errno 28\] ENOSPC/.test(i)), 'die App kennt den Grund des Rückfalls');
+  assert.equal(k.board.flashAufrufe, 1);
+  assert.deepEqual(dateienAlsHex(k.board), hexDerDateien(dateien));
+  assert.deepEqual(k.log.fehler, [], 'ein gelungener Rückfall ist kein Fehler');
+  await ende(k);
+});
+
+pruefung('Scheitert die REPL auf halbem Weg und das Flashen auch, bleibt das Board nicht in der rohen REPL stecken', async () => {
+  const { hex, dateien } = hexFuer('servoboard');
+  const alt = '# alt\n' + 'x = 1\n'.repeat(250);
+  const k = await verbunden({ platz: 20 * 128, dateien: { 'main.py': alt }, laeuft: false, flashSchlaegtFehl: true });
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  assert.ok(k.board.skripte.some((s) => /ENOSPC/.test(s.fehlerausgabe)), 'die REPL ist auf halbem Weg gescheitert');
+  assert.equal(k.board.zustand, 'repl', 'zurück in der normalen REPL, damit das nächste Programm wieder ankommt');
+  assert.deepEqual(k.log.fehler, ['Es gab ein Problem mit dem Calliope mini: Flash error']);
+  assert.equal(k.log.status.at(-1), 'verbunden');
+  await ende(k);
+});
+
+pruefung('Dateisystem zu klein auch fürs Flashen: Ergebnis false und eine Meldung', async () => {
+  const { hex, dateien } = hexFuer('servoboard');
+  const k = await verbunden({ platz: 5 * 128 });
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  assert.deepEqual(k.log.fehler, ['Es gab ein Problem mit dem Calliope mini: Flash error']);
+  assert.equal(k.log.status.at(-1), 'verbunden');
+  await ende(k);
+});
+
+pruefung('Absturz des Programms: aus dem Traceback wird die deutsche Meldung (Verdrahtung Board → Konsole → findeBoardFehler)', async () => {
+  const traceback = "Traceback (most recent call last):\r\n  File \"main.py\", line 7, in <module>\r\nNameError: name 'punkte' isn't defined\r\n";
+  const k = await verbunden({ fuehreProgrammAus: () => traceback });
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  await warteBis(() => k.log.seriell.includes("isn't defined\r\n"), 3000, 'die ganze Absturzmeldung');
+  await warte(25); // die Verdrahtung hat Zeit, auch das Ende zu verarbeiten
+  assert.equal(k.log.boardFehler.length, 1, 'genau eine Meldung, keine Vorstufen');
+  assert.match(k.log.boardFehler[0].text, /Der Name „punkte“ ist dem Calliope unbekannt/);
+  assert.equal(k.log.boardFehler[0].zeile, 7);
+  assert.match(k.log.boardFehler[0].roh, /isn't defined$/, 'die Originalmeldung für Lehrkräfte ist vollständig');
+  assert.deepEqual(k.log.fehler, [], 'ein Absturz des Programms ist kein Übertragungsfehler');
+  await ende(k);
+});
+
+pruefung('Absturzmeldung in kleinen Häppchen: nie eine halbe Zeile als Fehler, am Ende die richtige Meldung', async () => {
+  const traceback = "Traceback (most recent call last):\r\n  File \"main.py\", line 3, in <module>\r\nZeroDivisionError: divide by zero\r\n";
+  const k = await verbunden({ rahmenGroesse: 7, fuehreProgrammAus: () => traceback });
+  await k.v.uebertragen('', hexFuer('schlicht').dateien);
+  await warteBis(() => k.log.seriell.includes('divide by zero\r\n'), 3000, 'die ganze Absturzmeldung');
+  await warte(25); // die Verdrahtung hat Zeit, auch das Ende zu verarbeiten
+  assert.ok(k.log.stuecke.length > 5, `die Ausgabe kam in ${k.log.stuecke.length} Stücken`);
+  assert.equal(k.log.boardFehler.length, 1, 'genau eine Meldung, keine Vorstufen');
+  assert.match(k.log.boardFehler[0].text, /Durch 0 kannst du nicht teilen/);
+  assert.match(k.log.boardFehler[0].roh, /divide by zero$/, 'die Originalmeldung ist vollständig, nicht in der Mitte abgeschnitten');
+  await ende(k);
+});
+
+pruefung('Das eigene Strg-C ist kein Absturz: Übertragen über ein laufendes Programm meldet nichts', async () => {
+  const k = await verbunden({ dateien: { 'main.py': 'while True:\n    pass\n' } });
+  assert.equal(k.board.zustand, 'programm', 'beim Einschalten läuft das alte Programm');
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  assert.ok(k.board.protokoll.includes('Strg-C: KeyboardInterrupt'), 'das Board hat den Abbruch wirklich gemeldet');
+  assert.match(k.board.letzteUnterbrechung, /Traceback[\s\S]*KeyboardInterrupt/);
+  await warteBis(() => k.log.seriell.includes('MPY: soft reboot'), 3000, 'Neustartmeldung');
+  assert.ok(!k.log.seriell.includes('KeyboardInterrupt'), 'der Abbruch landet im Mitschnitt der REPL, nicht in der Konsole');
+  assert.deepEqual(k.log.boardFehler, []);
+  assert.deepEqual(k.log.fehler, []);
+  // Und selbst wenn er in die Konsole geriete, ist er keine Absturzmeldung.
+  assert.equal(findeBoardFehler(k.board.letzteUnterbrechung), null);
+  await ende(k);
+});
+
+pruefung('Fehlermeldungen: Unterbrechungen der USB-Verbindung werden übersetzt', () => {
+  const chrome = new DOMException("Failed to execute 'transferOut' on 'USBDevice': The device was disconnected.", 'NetworkError');
+  assert.match(uebersetzeFehler(chrome), /Verbindung zum Calliope mini ist abgerissen/);
+  assert.match(uebersetzeFehler(new Error('Zeitüberschreitung bei: Verbinden mit dem Board')), /nicht geantwortet/);
+});
+
+// ---------- Abziehen und Trennen ----------
+pruefung('Abziehen während des schnellen Wegs: false, „getrennt“, höchstens zwei Meldungen — in beiden Reihenfolgen der Browser-Ereignisse', async () => {
+  for (const reihenfolge of ['ereignis-zuerst', 'ereignis-danach']) {
+    const k = await verbunden({ trenntNachSchreiben: 8, abziehReihenfolge: reihenfolge });
+    const { hex, dateien } = hexFuer('alle');
+    assert.equal(await k.v.uebertragen(hex, dateien), false, reihenfolge);
+    await warte(30); // das späte Ereignis abwarten
+    assert.equal(k.log.status.at(-1), 'getrennt', `${reihenfolge}: Endstatus`);
+    assert.equal(k.v.istVerbunden, false, `${reihenfolge}: keine Verbindung mehr`);
+    assert.ok(k.log.fehler.some((m) => /wurde abgezogen/.test(m)), `${reihenfolge}: ${k.log.fehler}`);
+    assert.ok(k.log.fehler.length <= 2 && k.log.fehler.every((m) => /abgezogen|abgerissen/.test(m)), `${reihenfolge}: ${k.log.fehler}`);
+    assert.equal(k.board.schreibAufrufe.length, 8, `${reihenfolge}: nach dem Abziehen nimmt das Board nichts mehr an`);
+    await ende(k);
+  }
+});
+
+pruefung('Abziehen während des Flashens, Ereignis nach dem Fehlschlag: Endstatus „getrennt“', async () => {
+  const k = await verbunden({ seriellFehlt: true, flashDauerMs: 100, trenntWaehrendFlash: 0.5, abziehReihenfolge: 'ereignis-danach' });
+  const { hex, dateien } = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  await warte(30);
+  assert.equal(k.log.status.at(-1), 'getrennt');
+  assert.equal(k.v.istVerbunden, false);
+  await ende(k);
+});
+
+pruefung('Abziehen während des Flashens, Ereignis vor dem Fehlschlag: Endstatus „getrennt“ statt „verbunden“', async () => {
+  const k = await verbunden({ seriellFehlt: true, flashDauerMs: 100, trenntWaehrendFlash: 0.5, abziehReihenfolge: 'ereignis-zuerst' });
+  const { hex, dateien } = hexFuer('schlicht');
+  assert.equal(await k.v.uebertragen(hex, dateien), false);
+  await warte(30);
+  assert.equal(k.v.istVerbunden, false, 'keine Verbindung mehr');
+  const endstatus = k.log.status.at(-1);
+  if (endstatus !== 'getrennt') {
+    // „Übertragen“ und „Trennen“ sind alles, was die Oberfläche bei „verbunden“ anbietet.
+    assert.equal(await k.v.uebertragen(hex, dateien), false);
+    await k.v.trennen();
+    assert.fail(`Statusfolge: ${k.log.status.join(', ')}. Ohne Verbindung steht die Oberfläche auf „${endstatus}“, ` +
+      `und weder Übertragen noch Trennen ändern etwas (danach: „${k.log.status.at(-1)}“) — nur Neuladen hilft`);
+  }
+  await ende(k);
+}, { bekannt: BEKANNT.abziehenFlash });
+
+pruefung('Wieder anstecken: neu verbinden und übertragen klappt, der Rückfall-Merker ist zurückgesetzt', async () => {
+  const k = await verbunden({ trenntNachSchreiben: 4, abziehReihenfolge: 'ereignis-zuerst' });
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), false);
+  assert.equal(k.log.status.at(-1), 'getrennt');
+  k.board.anstecken();
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
+  k.log.fehler.length = 0;
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  assert.equal(k.board.text('main.py'), PROGRAMME.schlicht);
+  assert.deepEqual(k.log.fehler, []);
+  await ende(k);
+});
+
+pruefung('Trennen mitten in der Übertragung: Ergebnis false, Endstatus „getrennt“, kein weiterer Versuch zu flashen', async () => {
+  const k = await verbunden();
+  const { hex, dateien } = hexFuer('alle');
+  const lauf = k.v.uebertragen(hex, dateien);
+  await warteBis(() => k.board.schreibAufrufe.length >= 10, 3000, 'die Übertragung läuft');
+  await k.v.trennen();
+  assert.equal(await lauf, false);
+  await warte(30);
+  assert.equal(k.log.status.at(-1), 'getrennt');
+  assert.equal(k.v.istVerbunden, false);
+  assert.equal(k.board.flashAufrufe, 0, 'ohne Verbindung wird nicht geflasht');
+  assert.deepEqual(k.log.fehler, [], 'wer selbst trennt, bekommt keine Fehlermeldung');
+  // Danach geht alles wieder.
+  assert.equal(await k.v.verbinden(), true);
+  await warteBis(() => k.board.liest, 2000, 'serielle Konsole');
+  assert.equal(await k.v.uebertragen('', hexFuer('schlicht').dateien), 'schnell');
+  assert.deepEqual(k.board.dateiNamen(), ['main.py']);
+  await ende(k);
+});
+
+// ---------- Zeitverhalten ----------
+pruefung('Langsame Abfrage wie am echten Gerät (50 ms je Antwort): der schnelle Weg klappt trotzdem', async () => {
+  const k = await verbunden({ abfrageMs: 50, dateien: { 'main.py': 'while True: pass\n' } });
+  const { dateien } = hexFuer('servoboard');
+  assert.equal(await k.v.uebertragen('', dateien), 'schnell');
+  for (const [name, inhalt] of Object.entries(dateien)) assert.equal(k.board.text(name), inhalt, name);
+  assert.deepEqual(k.log.boardFehler, []);
+  assert.deepEqual(k.log.fehler, []);
+  await ende(k);
+});
+
+// ---------- Bekannte Fehler ----------
+pruefung('Zwei Übertragungen kurz hintereinander (Doppelklick) verfälschen nichts: kein Rückfall aufs Flashen, am Ende liegt ein vollständiges Programm auf dem Board', async () => {
+  const k = await verbunden({ dateien: { 'main.py': '# alt\n' } });
+  const erstes = hexFuer('alle');
+  const zweites = hexFuer('schlicht');
+  const lauf1 = k.v.uebertragen(erstes.hex, erstes.dateien);
+  // Der zweite Klick fällt mitten in das Skript des ersten Treibers; sein Strg-C in der rohen REPL verwirft das Halbgesendete.
+  await warteBis(() => k.board.schreibAufrufe.length >= 15, 3000, 'erste Übertragung mitten im Skript');
+  const lauf2 = k.v.uebertragen(zweites.hex, zweites.dateien);
+  const ergebnisse = await Promise.allSettled([lauf1, lauf2]);
+  await warte(50);
+  assert.ok(ergebnisse.every((e) => e.status === 'fulfilled'), 'keine Ausnahme');
+  assert.equal(k.board.flashAufrufe, 0, `${k.board.flashAufrufe}× vollständig geflasht, obwohl beide Programme gut waren (Ergebnisse: ${ergebnisse.map((e) => e.value)})`);
+  const ist = dateienAlsHex(k.board);
+  assert.ok(JSON.stringify(ist) === JSON.stringify(hexDerDateien(erstes.dateien)) || JSON.stringify(ist) === JSON.stringify(hexDerDateien(zweites.dateien)),
+    'auf dem Board liegt eines der beiden Programme vollständig');
+  await ende(k);
+}, { bekannt: BEKANNT.gleichzeitig, lang: true });
+
+pruefung('Ein verlorenes Zeichen auf dem Weg zum Board bleibt nicht unbemerkt', async () => {
+  // Das einzige „Q“ steckt mitten im Text von main.py; es geht auf der UART verloren.
+  const k = await verbunden({ verliertZeichen: (_, byte) => byte === 0x51 });
+  const dateien = { 'main.py': 'from calliopemini import *\ndisplay.scroll("QRZ")\n' };
+  const weg = await k.v.uebertragen(hexFuer('schlicht').hex, dateien);
+  const inhalt = k.board.text('main.py');
+  assert.ok(inhalt === dateien['main.py'] || weg !== 'schnell',
+    `übertragen als „${weg}“, auf dem Board steht aber: ${JSON.stringify(inhalt)}`);
+  await ende(k);
+}, { bekannt: BEKANNT.zeichenverlust });
+
+// ---------- Kette von den Blöcken bis aufs Board ----------
+pruefung('Kette für alle Programme der Lernreihe: Blöcke → Python → .hex → schneller Weg → main.py gleich dem Python', async () => {
+  assert.ok(lernreihe.length >= 10, 'die Lernreihe ist da');
+  const k = await verbunden();
+  const flash = aufbau();
+  await flash.board.connect();
+  for (const beispiel of lernreihe) {
+    const ws = new Blockly.Workspace();
+    try {
+      Blockly.serialization.workspaces.load(beispiel.workspace, ws);
+      const python = generatePython(ws);
+      const { hex, dateien } = buildHex(python);
+      assert.equal(await k.v.uebertragen(hex, dateien), 'schnell', `${beispiel.id}: Weg`);
+      gleicheBytes(k.board.bytes('main.py'), kodiere(python), `${beispiel.id}: main.py auf dem Board`);
+      // Dasselbe Programm per Flashen: gleiches Dateisystem.
+      await flash.board.flash(kodiere(hex));
+      assert.deepEqual(dateienAlsHex(k.board), dateienAlsHex(flash.board), `${beispiel.id}: schneller Weg gegen Flashen`);
+      await warteBis(() => k.board.zustand === 'programm', 3000, `${beispiel.id}: Programm läuft an`);
+    } finally {
+      ws.dispose();
+    }
+  }
+  assert.deepEqual(k.log.fehler, []);
+  assert.deepEqual(k.log.boardFehler, []);
+  assert.equal(k.board.flashAufrufe, 0);
+  await ende(k);
+}, { lang: true });
+
+// ---------- Für den Browser ----------
+pruefung('?fakeboard: Szenarien aus der Adresse, dasselbe Board bei gleicher Adresse, kein Board ohne den Schalter', () => {
+  assert.equal(fakeboardAusAdresse('?projekt=1'), null);
+  assert.equal(fakeboardAusAdresse(''), null);
+  const gewarnt = [];
+  const alt = console.warn;
+  console.warn = (...t) => gewarnt.push(t.join(' '));
+  try {
+    const board = fakeboardAusAdresse('?fakeboard=stumm,platz=2048,abziehen=3,unsinn');
+    assert.ok(board instanceof FakerCalliope);
+    assert.equal(board.zustand, 'stumm');
+    assert.equal(fakeboardAusAdresse('?fakeboard=stumm,platz=2048,abziehen=3,unsinn'), board);
+    assert.equal(globalThis.fakeboard, board, 'steht als window.fakeboard bereit');
+    assert.equal(gewarnt.length, 1);
+    assert.match(gewarnt[0], /unbekanntes Szenario „unsinn“/);
+    assert.equal(typeof fakeboardAusAdresse('?fakeboard').verbindungsEinstellungen().erzeugeLink, 'function');
+  } finally {
+    console.warn = alt;
+    delete globalThis.fakeboard;
+  }
+});
+
+// ---------------------------------------------------------------------------
+let abgeschlossen = false;
+process.on('exit', (code) => {
+  // Ein stilles Ende mitten im Lauf (etwa ein hängender Zeitgeber) darf nicht wie Erfolg aussehen.
+  if (!abgeschlossen && code === 0) {
+    console.error('✗ boardcheck wurde vorzeitig beendet');
+    process.exitCode = 1;
+  }
+});
+
+alleAusfuehren().then(
+  () => {
+    abgeschlossen = true;
+    if (!aufgaben.length) {
+      console.error(`Keine Prüfung passt zu NUR=${process.env.NUR}`);
+      process.exit(1);
+    }
+    if (unbehandelt.length) {
+      console.log(`\n✗ ${unbehandelt.length} Ausnahme(n), die niemand abgefangen hat:`);
+      for (const grund of unbehandelt) console.log(String(grund?.stack ?? grund).split('\n').slice(0, 6).map((z) => `    ${z}`).join('\n'));
+    }
+    console.log(`\n${bestanden} Prüfungen bestanden${warnungen ? `, ${warnungen} bekannte Fehler (Warnung)` : ''}${fehlgeschlagen.length ? `, ${fehlgeschlagen.length} fehlgeschlagen` : ''}.`);
+    if (fehlgeschlagen.length) console.log(`Fehlgeschlagen:\n${fehlgeschlagen.map((n) => `  - ${n}`).join('\n')}`);
+    process.exit(fehlgeschlagen.length || unbehandelt.length ? 1 : 0);
+  },
+  (fehler) => {
+    console.error(fehler);
+    process.exit(1);
+  },
+);

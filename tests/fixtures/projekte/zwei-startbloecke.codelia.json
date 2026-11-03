@@ -1,0 +1,23 @@
+{
+  "id": "fixture-zwei-starts",
+  "name": "Zwei Starts",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start1"
+        },
+        {
+          "type": "codelia_on_start",
+          "id": "start2"
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

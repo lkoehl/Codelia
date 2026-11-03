@@ -1,0 +1,345 @@
+{
+  "id": "fixture-alle-variablentypen",
+  "name": "Alle Variablentypen",
+  "formatVersion": 4,
+  "workspace": {
+    "variables": [
+      {
+        "id": "v-zahl",
+        "name": "Punkte",
+        "type": "Zahl"
+      },
+      {
+        "id": "v-text",
+        "name": "Gruss",
+        "type": "Text"
+      },
+      {
+        "id": "v-wahr",
+        "name": "Fertig",
+        "type": "Wahrheitswert"
+      },
+      {
+        "id": "v-farbe",
+        "name": "Lichtfarbe",
+        "type": "Farbe"
+      },
+      {
+        "id": "v-liste",
+        "name": "Messwerte",
+        "type": "Liste"
+      }
+    ],
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "inputs": {
+            "DECLARATIONS": {
+              "block": {
+                "type": "codelia_var_number_declare",
+                "id": "d-zahl",
+                "fields": {
+                  "VAR": {
+                    "id": "v-zahl"
+                  }
+                },
+                "inputs": {
+                  "VALUE": {
+                    "shadow": {
+                      "type": "math_number",
+                      "id": "d-zahl-wert",
+                      "fields": {
+                        "NUM": 3
+                      }
+                    }
+                  }
+                },
+                "next": {
+                  "block": {
+                    "type": "codelia_var_text_declare",
+                    "id": "d-text",
+                    "fields": {
+                      "VAR": {
+                        "id": "v-text"
+                      }
+                    },
+                    "inputs": {
+                      "VALUE": {
+                        "shadow": {
+                          "type": "text",
+                          "id": "d-text-wert",
+                          "fields": {
+                            "TEXT": "Moin"
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "block": {
+                        "type": "codelia_var_bool_declare",
+                        "id": "d-wahr",
+                        "fields": {
+                          "VAR": {
+                            "id": "v-wahr"
+                          }
+                        },
+                        "inputs": {
+                          "VALUE": {
+                            "shadow": {
+                              "type": "logic_boolean",
+                              "id": "d-wahr-wert",
+                              "fields": {
+                                "BOOL": "TRUE"
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_var_colour_declare",
+                            "id": "d-farbe",
+                            "fields": {
+                              "VAR": {
+                                "id": "v-farbe"
+                              }
+                            },
+                            "inputs": {
+                              "VALUE": {
+                                "shadow": {
+                                  "type": "colour_picker",
+                                  "id": "d-farbe-wert",
+                                  "fields": {
+                                    "COLOUR": "#00ff00"
+                                  }
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "codelia_list_declare",
+                                "id": "d-liste",
+                                "fields": {
+                                  "VAR": {
+                                    "id": "v-liste"
+                                  }
+                                },
+                                "inputs": {
+                                  "VALUE": {
+                                    "block": {
+                                      "type": "lists_create_with",
+                                      "id": "d-liste-wert",
+                                      "extraState": {
+                                        "itemCount": 2
+                                      },
+                                      "inputs": {
+                                        "ADD0": {
+                                          "shadow": {
+                                            "type": "text",
+                                            "id": "d-liste-wert-0",
+                                            "fields": {
+                                              "TEXT": "a"
+                                            }
+                                          }
+                                        },
+                                        "ADD1": {
+                                          "shadow": {
+                                            "type": "text",
+                                            "id": "d-liste-wert-1",
+                                            "fields": {
+                                              "TEXT": "b"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "block": {
+              "type": "codelia_var_number_set",
+              "id": "s-zahl",
+              "fields": {
+                "VAR": {
+                  "id": "v-zahl"
+                }
+              },
+              "inputs": {
+                "VALUE": {
+                  "block": {
+                    "type": "math_arithmetic",
+                    "id": "s-rechne",
+                    "fields": {
+                      "OP": "ADD"
+                    },
+                    "inputs": {
+                      "A": {
+                        "block": {
+                          "type": "codelia_var_number_get",
+                          "id": "s-lies",
+                          "fields": {
+                            "VAR": {
+                              "id": "v-zahl"
+                            }
+                          }
+                        }
+                      },
+                      "B": {
+                        "block": {
+                          "type": "math_number",
+                          "id": "s-eins",
+                          "fields": {
+                            "NUM": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_number",
+                  "id": "a-zahl",
+                  "inputs": {
+                    "NUM": {
+                      "block": {
+                        "type": "codelia_var_number_get",
+                        "id": "a-zahl-lies",
+                        "fields": {
+                          "VAR": {
+                            "id": "v-zahl"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "codelia_display_text",
+                      "id": "a-text",
+                      "inputs": {
+                        "TEXT": {
+                          "block": {
+                            "type": "codelia_var_text_get",
+                            "id": "a-text-lies",
+                            "fields": {
+                              "VAR": {
+                                "id": "v-text"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "controls_if",
+                          "id": "a-wenn",
+                          "inputs": {
+                            "IF0": {
+                              "block": {
+                                "type": "codelia_var_bool_get",
+                                "id": "a-wahr-lies",
+                                "fields": {
+                                  "VAR": {
+                                    "id": "v-wahr"
+                                  }
+                                }
+                              }
+                            },
+                            "DO0": {
+                              "block": {
+                                "type": "codelia_display_image",
+                                "id": "a-bild",
+                                "fields": {
+                                  "IMAGE": "HEART"
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "codelia_rgb_all",
+                              "id": "a-farbe",
+                              "inputs": {
+                                "FARBE": {
+                                  "block": {
+                                    "type": "codelia_var_colour_get",
+                                    "id": "a-farbe-lies",
+                                    "fields": {
+                                      "VAR": {
+                                        "id": "v-farbe"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "codelia_display_text",
+                                  "id": "a-liste",
+                                  "inputs": {
+                                    "TEXT": {
+                                      "block": {
+                                        "type": "codelia_list_get",
+                                        "id": "a-liste-element",
+                                        "inputs": {
+                                          "LISTE": {
+                                            "block": {
+                                              "type": "codelia_var_list_get",
+                                              "id": "a-liste-lies",
+                                              "fields": {
+                                                "VAR": {
+                                                  "id": "v-liste"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "INDEX": {
+                                            "block": {
+                                              "type": "math_number",
+                                              "id": "a-liste-index",
+                                              "fields": {
+                                                "NUM": 0
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": [
+    "listen"
+  ]
+}

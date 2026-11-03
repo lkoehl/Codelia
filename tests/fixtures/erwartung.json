@@ -1,0 +1,1522 @@
+[
+  {
+    "datei": "aufgaben/absurde-laengen-bloecke.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„bloecke“ keine brauchbare Liste",
+    "bemerkung": "50000 Blocknamen."
+  },
+  {
+    "datei": "aufgaben/absurde-laengen-schritte.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "mehr als 20",
+    "bemerkung": "50000 Schritte."
+  },
+  {
+    "datei": "aufgaben/absurde-laengen-titel.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Titel“ zu lang",
+    "bemerkung": "Ein Titel mit 200000 Zeichen."
+  },
+  {
+    "datei": "aufgaben/bloecke-leer.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "keinen einzigen Block",
+    "bemerkung": "„bloecke“ ist eine leere Liste und „kategorien“ fehlt: Es bliebe kein Block erlaubt."
+  },
+  {
+    "datei": "aufgaben/bloecke-nur-ungueltige-namen.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Blöcke, die Codelia nicht kennt",
+    "bemerkung": "Alle Blocknamen sind der Schreibweise nach unmöglich (Sonderzeichen, Leerzeichen, zu lang): Es bliebe nichts übrig, also lehnt der Import ab."
+  },
+  {
+    "datei": "aufgaben/bloecke-unbekannter-typ.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Ein Blockname, den es nicht gibt, aber der Schreibweise nach möglich wäre.",
+    "erwartet": {
+      "aufgabe": {
+        "bloecke": [
+          "gibt_es_nicht"
+        ]
+      }
+    },
+    "befund": "Blocknamen werden nur auf ihre Schreibweise geprüft, nicht gegen die vorhandenen Blöcke. Steht in „bloecke“ nur ein Tippfehler oder ein Block, den es nicht mehr gibt, bleibt der Werkzeugkasten leer (baueWerkzeugkasten liefert []). Für „kategorien“ lehnt liesAufgabeDatei das inzwischen ab, für „bloecke“ noch nicht."
+  },
+  {
+    "datei": "aufgaben/bloecke-ungueltige-namen.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Blocknamen mit Sonderzeichen, zu lang oder keine Texte fallen weg; „controls_if“ bleibt.",
+    "erwartet": {
+      "aufgabe": {
+        "bloecke": [
+          "controls_if"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/bloecke-zu-viele.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„bloecke“ keine brauchbare Liste",
+    "bemerkung": "301 Blöcke."
+  },
+  {
+    "datei": "aufgaben/erweiterungen-unbekannt.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Unbekannte Erweiterungen und Zusatzbereiche fallen weg.",
+    "erwartet": {
+      "erweiterungen": [
+        "co2"
+      ],
+      "zusatzbereiche": [
+        "listen"
+      ],
+      "aufgabe": {
+        "erweiterungen": [
+          "co2"
+        ],
+        "zusatzbereiche": [
+          "listen"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/format-2.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Format 2",
+    "bemerkung": "Aufgabenfassung 2 gibt es nicht."
+  },
+  {
+    "datei": "aufgaben/format-als-text.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Format 1",
+    "bemerkung": "formatVersion ist der Text \"1\".",
+    "befund": "Wie bei Projekten: Der Text \"1\" gilt nicht als die Zahl 1, die Meldung nennt aber „Format 1“ (aufgabe.ts liesAufgabeDatei)."
+  },
+  {
+    "datei": "aufgaben/format-fehlt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Format unbekannt",
+    "bemerkung": "Die formatVersion fehlt."
+  },
+  {
+    "datei": "aufgaben/gleiche-kennung-a.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Erste von zwei verschiedenen Aufgaben mit derselben Kennung (etwa eine kopierte und von Hand geänderte Datei).",
+    "erwartet": {
+      "name": "Würfel (Fassung 1)",
+      "aufgabe": {
+        "id": "fixture-gleiche-kennung",
+        "titel": "Würfel (Fassung 1)"
+      }
+    },
+    "befund": "Zwei verschiedene Aufgaben mit derselben Kennung gelten als dieselbe: Wer die erste geöffnet hat, bekommt beim Öffnen der zweiten sein Projekt der ersten zurück („Du arbeitest schon an dieser Aufgabe“), die zweite entsteht nie (App.tsx oeffneAufgabe, storage.ts findeAufgabenProjekt). Die Datei aus dem Editor bekommt bei jedem Speichern eine neue Kennung; es trifft nur kopierte und von Hand geänderte Dateien. In docs/TESTEN.md als offen bekannt."
+  },
+  {
+    "datei": "aufgaben/gleiche-kennung-b.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Zweite von zwei verschiedenen Aufgaben mit derselben Kennung wie gleiche-kennung-a.",
+    "erwartet": {
+      "name": "Würfel (Fassung 2)",
+      "aufgabe": {
+        "id": "fixture-gleiche-kennung",
+        "titel": "Würfel (Fassung 2)"
+      }
+    },
+    "befund": "Siehe aufgaben/gleiche-kennung-a: Wer die erste Aufgabe schon geöffnet hat, sieht die zweite nie."
+  },
+  {
+    "datei": "aufgaben/gueltig-eingeschraenkt-einzelne-bloecke.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Kein Bereich, nur drei einzelne Blöcke erlaubt.",
+    "erwartet": {
+      "aufgabe": {
+        "id": "fixture-einzelne-bloecke",
+        "kategorien": [],
+        "bloecke": [
+          "controls_if",
+          "codelia_wait",
+          "codelia_display_text"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-eingeschraenkt-kategorien.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Werkzeugkasten auf drei Bereiche und einen Einzelblock beschränkt.",
+    "erwartet": {
+      "aufgabe": {
+        "id": "fixture-eingeschraenkt",
+        "kategorien": [
+          "Anzeige",
+          "Kontrolle",
+          "Variablen"
+        ],
+        "bloecke": [
+          "logic_compare"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-grenzwerte.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Alle Werte genau an der Grenze: Titel 100, Ziel 600, Schritte 20 mal 600, Kennung 80, 300 Bereiche und 300 Blöcke.",
+    "erwartet": {
+      "aufgabe": true
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-lernreihe-4.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Das Lernreihe-Programm 4 als Aufgabendatei.",
+    "erwartet": {
+      "name": "Zähler",
+      "stufe": "einsteiger",
+      "aufgabe": {
+        "id": "fixture-lernreihe-4"
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-minimal.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Das Wenigste, was eine Aufgabe braucht: Titel, null Schritte, Arbeitsraum.",
+    "erwartet": {
+      "ausAufgabendatei": true,
+      "name": "Minimal",
+      "id": "frisch",
+      "aufgabe": {
+        "id": "fixture-minimal",
+        "titel": "Minimal",
+        "schritte": []
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-mit-erweiterungen.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Aufgabe mit Erweiterung (CO₂) und Zusatzbereichen (Funk, Listen); das Projekt bekommt zusätzlich, was die Blöcke brauchen.",
+    "erwartet": {
+      "erweiterungen": [
+        "co2",
+        "servoboard"
+      ],
+      "zusatzbereiche": [
+        "listen",
+        "funk",
+        "ton"
+      ],
+      "aufgabe": {
+        "id": "fixture-erweiterungen",
+        "erweiterungen": [
+          "co2"
+        ],
+        "zusatzbereiche": [
+          "funk",
+          "listen"
+        ],
+        "kategorien": [
+          "Anzeige",
+          "Sensoren",
+          "Erweiterungen",
+          "Funk"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-ohne-kennung.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Eine handgeschriebene Aufgabe ohne Kennung.",
+    "erwartet": {
+      "aufgabe": {
+        "id": "frisch"
+      }
+    },
+    "befund": "Ohne Kennung bekommt jede Öffnung der Datei eine neue zufällige Kennung: Dieselbe Aufgabe wird mehrfach angelegt statt wiedergefunden (aufgabe.ts liesAufgabeDatei, neueId). Die Aufgabendatei aus dem Editor schreibt immer eine Kennung."
+  },
+  {
+    "datei": "aufgaben/gueltig-text-wird-gekuerzt.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Leerzeichen am Rand fallen weg, leere Schritte und null werden entfernt.",
+    "erwartet": {
+      "name": "Würfel & Co.",
+      "aufgabe": {
+        "titel": "Würfel & Co.",
+        "ziel": "Ziel mit Rand",
+        "zusatz": "Mehr",
+        "schritte": [
+          "Eins",
+          "Zwei"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-vollstaendig.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Titel, Ziel, drei Schritte, Zusatzaufgabe, Stufe „Einsteiger“, ohne Einschränkung (von der App geschrieben).",
+    "erwartet": {
+      "stufe": "einsteiger",
+      "aufgabe": {
+        "id": "fixture-vollstaendig",
+        "titel": "Tasten",
+        "ziel": "Du reagierst mit „wenn“ auf eine Taste.",
+        "zusatz": "Drücke A und B zusammen.",
+        "schritte": [
+          "Probiere A.",
+          "Ergänze B.",
+          "Tausche die Bilder."
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/gueltig-workspace-leer.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Das Startprogramm ist ein leeres Objekt.",
+    "erwartet": {
+      "aufgabe": true
+    }
+  },
+  {
+    "datei": "aufgaben/kategorien-kein-array.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„kategorien“ keine brauchbare Liste",
+    "bemerkung": "Die Bereiche sind ein Text."
+  },
+  {
+    "datei": "aufgaben/kategorien-keine-texte.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Bereiche, die diese Fassung",
+    "bemerkung": "„kategorien“ enthält nur Zahlen, null und Wahrheitswerte: Nichts davon ist ein Bereich."
+  },
+  {
+    "datei": "aufgaben/kategorien-leer.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "keinen einzigen Block",
+    "bemerkung": "„kategorien“ ist eine leere Liste und „bloecke“ fehlt. Der Editor schreibt das nie (er verlangt mindestens einen Bereich); es kommt nur aus Dateien von Hand."
+  },
+  {
+    "datei": "aufgaben/kategorien-teilweise-unbekannt.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Ein bekannter und ein unbekannter Bereich: Der unbekannte fällt weg, die Aufgabe bleibt eingeschränkt.",
+    "erwartet": {
+      "aufgabe": {
+        "id": "fixture-kategorien-teilweise",
+        "kategorien": [
+          "Anzeige"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/kategorien-unbekannt-mit-bloecken.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "Kein Bereich ist bekannt, aber ein Einzelblock bleibt erlaubt: Die Aufgabe wird angenommen (Einzelblöcke ohne Bereiche sind erlaubt).",
+    "erwartet": {
+      "aufgabe": {
+        "id": "fixture-kategorien-unbekannt-bloecke",
+        "kategorien": [],
+        "bloecke": [
+          "controls_if"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/kategorien-unbekannt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "Bereiche, die diese Fassung",
+    "bemerkung": "Nur unbekannte Bereichsnamen („Anzeigen“): Früher blieb eine leere Einschränkung zurück (leerer Werkzeugkasten), jetzt wird die Datei abgelehnt."
+  },
+  {
+    "datei": "aufgaben/kategorien-und-bloecke-leer.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "keinen einzigen Block",
+    "bemerkung": "Weder Bereiche noch Blöcke sind erlaubt."
+  },
+  {
+    "datei": "aufgaben/kategorien-zu-viele.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„kategorien“ keine brauchbare Liste",
+    "bemerkung": "301 Bereiche."
+  },
+  {
+    "datei": "aufgaben/kein-json.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Abgebrochene Aufgabendatei."
+  },
+  {
+    "datei": "aufgaben/kennung-kein-text.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Kennung“ kein Text",
+    "bemerkung": "Die Kennung ist eine Zahl."
+  },
+  {
+    "datei": "aufgaben/kennung-zu-lang.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Kennung“ zu lang",
+    "bemerkung": "Eine Kennung mit 81 Zeichen."
+  },
+  {
+    "datei": "aufgaben/proto-schluessel.codelia-aufgabe.json",
+    "importierbar": true,
+    "bemerkung": "„__proto__“ und „constructor“ als Bereichs- und Blocknamen: Sie verändern nichts und fallen (bei Bereichen) weg.",
+    "erwartet": {
+      "aufgabe": {
+        "kategorien": [
+          "Anzeige"
+        ],
+        "bloecke": [
+          "__proto__",
+          "controls_if"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/schritt-kein-text.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Schritt“ kein Text",
+    "bemerkung": "Ein Schritt ist eine Zahl."
+  },
+  {
+    "datei": "aufgaben/schritt-zu-lang.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Schritt“ zu lang",
+    "bemerkung": "Ein Schritt mit 601 Zeichen."
+  },
+  {
+    "datei": "aufgaben/schritte-fehlen.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "fehlen die Schritte",
+    "bemerkung": "Das Feld „schritte“ fehlt."
+  },
+  {
+    "datei": "aufgaben/schritte-kein-array.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "fehlen die Schritte",
+    "bemerkung": "Die Schritte sind ein Objekt."
+  },
+  {
+    "datei": "aufgaben/stufe-unbekannt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "unbekannte Stufe",
+    "bemerkung": "Die Stufe „profi“ gibt es nicht."
+  },
+  {
+    "datei": "aufgaben/titel-fehlt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "keinen Titel",
+    "bemerkung": "Der Titel fehlt."
+  },
+  {
+    "datei": "aufgaben/titel-kein-text.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Titel“ kein Text",
+    "bemerkung": "Der Titel ist eine Zahl."
+  },
+  {
+    "datei": "aufgaben/titel-nur-leerzeichen.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "keinen Titel",
+    "bemerkung": "Der Titel besteht nur aus Leerzeichen."
+  },
+  {
+    "datei": "aufgaben/titel-zu-lang.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Titel“ zu lang",
+    "bemerkung": "Ein Titel mit 101 Zeichen."
+  },
+  {
+    "datei": "aufgaben/typ-falsch.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Der Typ lautet „codelia-aufgabe-v2“: Die Datei gilt als Projektdatei und scheitert dort."
+  },
+  {
+    "datei": "aufgaben/typ-fehlt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Der Typ fehlt: Die Datei gilt als Projektdatei und scheitert dort."
+  },
+  {
+    "datei": "aufgaben/unbekannter-block.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "2 Blöcke, die diese Version nicht kennt",
+    "bemerkung": "Das Startprogramm enthält zwei unbekannte Blöcke; mit „weglassen“ lässt sich die Aufgabe öffnen.",
+    "weglassen": {
+      "importierbar": true,
+      "erwartet": {
+        "ausAufgabendatei": true,
+        "keineBlockTypen": [
+          "zukunftsblock_a",
+          "zukunftsblock_b"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "aufgaben/workspace-block-id-ungueltig.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Das Startprogramm der Aufgabe hat eine Block-ID mit Leerzeichen."
+  },
+  {
+    "datei": "aufgaben/workspace-fehlt.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "fehlt ein gültiger Arbeitsraum",
+    "bemerkung": "Das Startprogramm fehlt."
+  },
+  {
+    "datei": "aufgaben/workspace-zwei-startbloecke.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "nur einen „Beim Start“-Block",
+    "bemerkung": "Das Startprogramm hat zwei Startblöcke."
+  },
+  {
+    "datei": "aufgaben/ziel-zu-lang.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Ziel“ zu lang",
+    "bemerkung": "Ein Ziel mit 601 Zeichen."
+  },
+  {
+    "datei": "aufgaben/zu-viele-schritte.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "mehr als 20",
+    "bemerkung": "21 Schritte."
+  },
+  {
+    "datei": "aufgaben/zusatz-kein-text.codelia-aufgabe.json",
+    "importierbar": false,
+    "meldungMuster": "„Zusatzaufgabe“ kein Text",
+    "bemerkung": "Die Zusatzaufgabe ist eine Zahl."
+  },
+  {
+    "datei": "projekte/abgeschnitten.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Gültiger Anfang, dann bricht die Datei mitten im Text ab."
+  },
+  {
+    "datei": "projekte/aufgabe-ist-liste.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Das Aufgabenfeld ist eine Liste: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-ist-text.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Das Aufgabenfeld ist ein Text: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-nur-unbekannte-bereiche.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Die gespeicherte Aufgabe kennt nur Bereiche, die diese Fassung nicht hat: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    },
+    "befund": "Wie bei aufgabe-start-unbekannter-block: Die Aufgabe geht still verloren, wenn die Fassung keinen der gespeicherten Bereiche kennt (etwa nach einer Umbenennung in einer neueren Fassung). Das Kind sieht ein Projekt ohne Aufgabenkarte und ohne Einschränkung, ohne zu erfahren, warum (file.ts aufgabeAusProjekt)."
+  },
+  {
+    "datei": "projekte/aufgabe-ohne-titel.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Der Aufgabe fehlt der Titel: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-schritte-kein-array.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Die Schritte sind ein Text: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-start-block-id-ungueltig.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Das Startprogramm der gespeicherten Aufgabe hat eine ungültige Block-ID: Das Projekt öffnet, die Aufgabe fällt weg.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-start-fehlt.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Der Aufgabe fehlt das Startprogramm: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabe-start-unbekannter-block.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Das Startprogramm der Aufgabe enthält einen unbekannten Block: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    },
+    "befund": "Eine beschädigte oder zu neue Aufgabe wird still verworfen: Das Kind verliert Aufgabenkarte, „Zurücksetzen“ und die Einschränkung des Werkzeugkastens ohne Hinweis (file.ts aufgabeAusProjekt). Zumindest ein Hinweis beim Öffnen wäre ehrlicher."
+  },
+  {
+    "datei": "projekte/aufgabe-zu-viele-schritte.codelia.json",
+    "importierbar": true,
+    "bemerkung": "21 Schritte: Das Projekt öffnet ohne Aufgabe.",
+    "erwartet": {
+      "aufgabe": false
+    }
+  },
+  {
+    "datei": "projekte/aufgabendatei-mit-falscher-endung.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Eine Aufgabendatei der Lehrkraft heißt „.codelia.json“. Der Import erkennt sie am Inhalt („typ“) und legt ein neues Projekt mit Aufgabenkarte an.",
+    "erwartet": {
+      "ausAufgabendatei": true,
+      "id": "frisch",
+      "aufgabe": {
+        "id": "fixture-falsche-endung"
+      }
+    }
+  },
+  {
+    "datei": "projekte/binaer.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Binärdaten mit PNG-Kopf."
+  },
+  {
+    "datei": "projekte/block-id-100-zeichen-ok.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Eine Kennung mit genau 100 Zeichen ist erlaubt.",
+    "erwartet": {
+      "anzahlBloecke": 2
+    }
+  },
+  {
+    "datei": "projekte/block-id-alle-erlaubten-zeichen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Kennungen aus jedem Zeichen, das Blockly würfelt, auch „${…}“, Backticks und Kommentarzeichen: erlaubt, und im erzeugten Code löst keine etwas aus (die Prüfung hängt eine Falle an globalThis.gepollt).",
+    "erwartet": {
+      "anzahlBloecke": 8,
+      "blockTypen": [
+        "codelia_display_clear"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/block-id-fehlt.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Blöcke ohne Kennung (Dateien aus anderen Werkzeugen): Der Import vergibt Kennungen.",
+    "erwartet": {
+      "anzahlBloecke": 4,
+      "blockTypen": [
+        "codelia_display_text",
+        "codelia_display_clear"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/block-id-leer.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Die Kennung eines Blocks ist leer."
+  },
+  {
+    "datei": "projekte/block-id-mit-anfuehrungszeichen.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit einem Anführungszeichen."
+  },
+  {
+    "datei": "projekte/block-id-mit-backslash.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit einem Backslash."
+  },
+  {
+    "datei": "projekte/block-id-mit-code.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Die Kennung enthält Anführungszeichen und JavaScript. Blockly erzeugt nur Kennungen aus einem festen Zeichensatz; alles andere kommt aus einer veränderten Datei."
+  },
+  {
+    "datei": "projekte/block-id-mit-leerzeichen.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit einem Leerzeichen."
+  },
+  {
+    "datei": "projekte/block-id-mit-umlaut.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit einem Umlaut (kein Zeichen des Blockly-Alphabets)."
+  },
+  {
+    "datei": "projekte/block-id-mit-zeilenumbruch.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit einem Zeilenumbruch."
+  },
+  {
+    "datei": "projekte/block-id-zahl.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Die Kennung eines Blocks ist eine Zahl."
+  },
+  {
+    "datei": "projekte/block-id-zu-lang.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Eine Kennung mit 101 Zeichen (erlaubt sind bis 100)."
+  },
+  {
+    "datei": "projekte/block-ohne-typ.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "unbekannten oder beschädigten Block",
+    "bemerkung": "Ein Block ohne „type“."
+  },
+  {
+    "datei": "projekte/blockliste-kein-array.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Blockliste ist beschädigt",
+    "bemerkung": "Die Blockliste ist ein Objekt."
+  },
+  {
+    "datei": "projekte/bloecke-5000-grenze-ok.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Genau 5000 Blöcke (Startblock und 4999 lose): die Obergrenze.",
+    "erwartet": {
+      "anzahlBloecke": 5000
+    }
+  },
+  {
+    "datei": "projekte/bloecke-5001-zu-viele.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "5001 Blöcke: einer zu viel."
+  },
+  {
+    "datei": "projekte/bom-utf8.codelia.json",
+    "importierbar": true,
+    "bemerkung": "UTF-8 mit Byte-Order-Mark (Notepad): Das Zeichen wird beim Lesen entfernt.",
+    "erwartet": {
+      "name": "Hallo",
+      "id": "fixture-kodierung"
+    }
+  },
+  {
+    "datei": "projekte/doppelte-block-id-schatten.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Ein Platzhalter (Schatten) trägt dieselbe Kennung wie ein anderer Block: Auch Schatten zählen für die Eindeutigkeit."
+  },
+  {
+    "datei": "projekte/doppelte-block-ids.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Zwei Blöcke mit derselben Kennung."
+  },
+  {
+    "datei": "projekte/eingabe-unbekannt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht öffnen",
+    "bemerkung": "Eine Eingabe, die der Block nicht hat.",
+    "befund": "Die Meldung enthält englischen Blockly-Text (Dieses Projekt lässt sich nicht öffnen. The block … missing …); die deutsche Prüfung in workspace.ts kommt nicht zum Zug, weil Blockly vorher wirft."
+  },
+  {
+    "datei": "projekte/eingaben-kein-objekt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Eingaben eines Blocks sind beschädigt",
+    "bemerkung": "„inputs“ ist eine Liste statt eines Objekts."
+  },
+  {
+    "datei": "projekte/falsche-verbindung.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht öffnen",
+    "bemerkung": "Ein Textblock in einer Zahleneingabe.",
+    "befund": "Die Meldung enthält englischen Blockly-Text (Dieses Projekt lässt sich nicht öffnen. The block … missing …); die deutsche Prüfung in workspace.ts kommt nicht zum Zug, weil Blockly vorher wirft."
+  },
+  {
+    "datei": "projekte/feld-unbekannt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "hat kein Feld",
+    "bemerkung": "Ein Feld, das der Block nicht hat."
+  },
+  {
+    "datei": "projekte/feld-wert-ungueltig.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Wert im Feld „IMAGE“ ist ungültig",
+    "bemerkung": "Ein Bildname, den es nicht gibt, steht in einer Auswahl."
+  },
+  {
+    "datei": "projekte/felder-kein-objekt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Felder eines Blocks sind beschädigt",
+    "bemerkung": "„fields“ ist ein Text statt eines Objekts."
+  },
+  {
+    "datei": "projekte/folgeblock-ohne-block.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Blockverbindung ist beschädigt",
+    "bemerkung": "„next“ ist ein leeres Objekt ohne Block."
+  },
+  {
+    "datei": "projekte/format-als-text.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "anderen Fassung von Codelia",
+    "bemerkung": "formatVersion ist der Text \"4\" statt der Zahl 4.",
+    "befund": "Die Meldung lautet „Format 4, erwartet 4“ und widerspricht sich, weil der Text \"4\" nicht als Zahl gilt (file.ts projektAusWert)."
+  },
+  {
+    "datei": "projekte/format-fehlt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Format unbekannt",
+    "bemerkung": "Die formatVersion fehlt."
+  },
+  {
+    "datei": "projekte/format1-uralt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Format 1",
+    "bemerkung": "Fassung 1 lässt sich nicht mehr migrieren."
+  },
+  {
+    "datei": "projekte/format2-einzelprojekt.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Fassung 2 (ein einziges Projekt, noch keine Kennung): Der Import vergibt eine frische.",
+    "erwartet": {
+      "name": "Erstes Programm",
+      "id": "frisch"
+    }
+  },
+  {
+    "datei": "projekte/format3-einfach.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Fassung 3 (mehrere Projekte, aber noch ohne Werkzeugauswahl). Behält ihre Kennung.",
+    "erwartet": {
+      "id": "fixture-format3",
+      "name": "Herz alt",
+      "erweiterungen": [],
+      "zusatzbereiche": []
+    }
+  },
+  {
+    "datei": "projekte/format3-funk-ohne-bereiche.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Fassung 3 mit Funkblöcken: Der Zusatzbereich „Funk“ wird aus den Blöcken abgeleitet.",
+    "erwartet": {
+      "zusatzbereiche": [
+        "funk"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format3-motor-ohne-bereiche.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Fassung 3 mit Motorblöcken: Die Erweiterung „ServoBoard“ wird aus den Blöcken abgeleitet.",
+    "erwartet": {
+      "erweiterungen": [
+        "servoboard"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-alle-variablentypen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Variablen aller fünf Typen (Zahl, Text, Wahrheitswert, Farbe, Liste) mit Deklaration und Verwendung.",
+    "erwartet": {
+      "zusatzbereiche": [
+        "listen"
+      ],
+      "blockTypen": [
+        "codelia_var_number_declare",
+        "codelia_var_text_declare",
+        "codelia_var_bool_declare",
+        "codelia_var_colour_declare",
+        "codelia_list_declare",
+        "codelia_var_list_get"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-bereiche-ohne-bloecke.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Erweiterung und Zusatzbereich sind gewählt, aber noch kein passender Block benutzt: Die Auswahl bleibt erhalten.",
+    "erwartet": {
+      "erweiterungen": [
+        "co2"
+      ],
+      "zusatzbereiche": [
+        "funk"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-bereiche-unbekannt.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Unbekannte Erweiterungen und Zusatzbereiche (auch „__proto__“) fallen weg, die bekannten bleiben.",
+    "erwartet": {
+      "erweiterungen": [
+        "co2"
+      ],
+      "zusatzbereiche": [
+        "listen"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-crlf.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Windows-Zeilenenden zwischen den Zeichen (ein Editor hat die Datei neu gespeichert).",
+    "erwartet": {
+      "name": "Windows-Zeilenenden",
+      "id": "fixture-crlf"
+    }
+  },
+  {
+    "datei": "projekte/format4-funktionen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Eigene Funktion mit drei Aufrufen (Lernreihe 11).",
+    "erwartet": {
+      "blockTypen": [
+        "procedures_defnoreturn",
+        "procedures_callnoreturn"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-liste.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Liste mit Zufallszugriff (Lernreihe 9); der Zusatzbereich „Listen“ steht in der Datei.",
+    "erwartet": {
+      "zusatzbereiche": [
+        "listen"
+      ],
+      "blockTypen": [
+        "codelia_list_declare",
+        "codelia_list_get"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format4-minimal.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Das kleinste gültige Projekt: Startblock und ein Text. Maßstab für alles Weitere.",
+    "erwartet": {
+      "name": "Minimal",
+      "id": "fixture-minimal",
+      "aufgabe": false,
+      "stufe": null,
+      "erweiterungen": [],
+      "zusatzbereiche": []
+    }
+  },
+  {
+    "datei": "projekte/format4-mit-aufgabe.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Schülerprojekt mit angehängter Aufgabe samt eingeschränktem Werkzeugkasten (Bereiche und Einzelblock).",
+    "erwartet": {
+      "stufe": "einsteiger",
+      "aufgabe": {
+        "id": "reihe-04-zaehler",
+        "titel": "4. Zähler",
+        "kategorien": [
+          "Anzeige",
+          "Kontrolle",
+          "Variablen",
+          "Mathematik"
+        ],
+        "bloecke": [
+          "logic_compare"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "projekte/format4-mit-erweiterungen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Erweiterungen (CO₂, ServoBoard) und Zusatzbereiche (Funk, Ton) mit passenden Blöcken, Stufe „Alles“.",
+    "erwartet": {
+      "erweiterungen": [
+        "co2",
+        "servoboard"
+      ],
+      "zusatzbereiche": [
+        "funk",
+        "ton"
+      ],
+      "stufe": "alles"
+    }
+  },
+  {
+    "datei": "projekte/format4-schuelerexport.codelia.json",
+    "importierbar": true,
+    "bemerkung": "So sieht eine echte Datei aus dem Editor aus: von Blockly gespeichert, mit Aufgabe, ohne Schreibnummer (erzeugt vom Klassengenerator).",
+    "erwartet": {
+      "aufgabe": true
+    }
+  },
+  {
+    "datei": "projekte/format4-stufe-unbekannt.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Eine unbekannte Stufe fällt weg; das Projekt hat dann keine eigene Stufe.",
+    "erwartet": {
+      "stufe": null
+    }
+  },
+  {
+    "datei": "projekte/format4-zaehlschleife.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Zählschleife mit Variable (Lernreihe 7).",
+    "erwartet": {
+      "blockTypen": [
+        "codelia_for"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/format5-naechste-version.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Format 5",
+    "bemerkung": "Die Fassung direkt nach der heutigen: Auch sie lässt sich nicht öffnen."
+  },
+  {
+    "datei": "projekte/format99-zukunft.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Format 99",
+    "bemerkung": "Fassung 99 gibt es noch nicht."
+  },
+  {
+    "datei": "projekte/funktion-ohne-definition.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Aufruf einer Funktion, die es nicht gibt. Importierbar; beim Ausprobieren scheitert der Simulator mit einem JavaScript-Fehler.",
+    "erwartet": {
+      "lauf": "ReferenceError"
+    },
+    "befund": "Der Aufruf einer nicht definierten Funktion wird importiert. Im Simulator erscheint „Das Programm ist stehen geblieben: gibtsnicht is not defined“ (JavaScript-Text), auf dem Board ein NameError. In der Oberfläche entsteht das nicht: Blockly löscht die Aufrufe mit der Definition."
+  },
+  {
+    "datei": "projekte/gross-ueber-5mb.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "höchstens 5 MB",
+    "bemerkung": "Die Datei ist ein Byte größer als 5 MiB (aufgefüllt mit Leerzeichen)."
+  },
+  {
+    "datei": "projekte/html-statt-json.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Statt der Datei wurde die Webseite gespeichert („Seite speichern unter“)."
+  },
+  {
+    "datei": "projekte/json-array.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Das JSON ist eine Liste."
+  },
+  {
+    "datei": "projekte/json-fremdes-objekt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Ein fremdes JSON (wie eine package.json)."
+  },
+  {
+    "datei": "projekte/json-leeres-objekt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Das JSON ist ein leeres Objekt."
+  },
+  {
+    "datei": "projekte/json-null.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Das JSON ist null."
+  },
+  {
+    "datei": "projekte/json-text.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Das JSON ist ein Text."
+  },
+  {
+    "datei": "projekte/json-zahl.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Das JSON ist eine Zahl."
+  },
+  {
+    "datei": "projekte/kein-json.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Ein Brief statt einer Projektdatei."
+  },
+  {
+    "datei": "projekte/kein-startblock.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Nur ein loser Block, kein „Beim Start“. Gültig; erzeugt keinen Code.",
+    "erwartet": {
+      "blockTypen": [
+        "codelia_display_text"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/kette-5000-stapelueberlauf.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "Maximum call stack size exceeded",
+    "bemerkung": "5000 Blöcke in einer Reihe (300 KB): weit unter der Größengrenze, weit über der Tiefengrenze von 200.",
+    "befund": "Schon ab etwa 1000 Blöcken in einer Reihe meldet der Import auf Englisch „Maximum call stack size exceeded“ statt „zu groß oder zu tief verschachtelt“: Die Kopie mit structuredClone und die Rekursion in entferneUnbekannteBloecke (workspace.ts Zeile 30) laufen vor der Tiefenprüfung (Zeile 78) und sprengen den Stapel. Im Editor erscheint der englische Text als Hinweis. Fix: die Tiefe zuerst ohne Rekursion zählen oder den RangeError abfangen und die deutsche Meldung geben."
+  },
+  {
+    "datei": "projekte/kette-tiefe-200-ok.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Startblock und 200 Blöcke hintereinander (der letzte hat Tiefe 200): die Obergrenze für eine flache Reihe.",
+    "erwartet": {
+      "anzahlBloecke": 201
+    }
+  },
+  {
+    "datei": "projekte/kette-tiefe-201-abgelehnt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "Startblock und 201 Blöcke hintereinander. Obwohl nichts verschachtelt ist, zählt jeder Folgeblock als eine Ebene tiefer.",
+    "befund": "Eine flache Reihe von mehr als 201 Blöcken gilt als „zu tief verschachtelt“ (workspace.ts blockPruefen zählt auch next als Tiefe). Der Editor speichert so ein Programm, öffnet es aber beim nächsten Start nicht mehr (pruefeArbeitsraum in App.tsx) und lässt es auch nicht aus einer Sicherung wiederherstellen. Fix: Tiefe nur für Eingaben und Statement-Eingänge zählen, next nur gegen die Gesamtzahl."
+  },
+  {
+    "datei": "projekte/kodierung-latin1.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Als Latin-1 („ANSI“) gespeichert statt als UTF-8: Die Umlaute im Namen werden zu Ersatzzeichen.",
+    "erwartet": {
+      "name": "Gr��e ����"
+    },
+    "befund": "Eine Datei in Latin-1/ANSI (ältere Editoren speichern so) wird als UTF-8 gelesen: Umlaute im Namen und in Texten werden still zu U+FFFD. Fix: beim Lesen auf U+FFFD prüfen und melden („Bitte als UTF-8 speichern“)."
+  },
+  {
+    "datei": "projekte/koordinaten-extrem.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Koordinaten 1e999 (Unendlich) und 1e300. Beim Speichern als JSON wird aus Unendlich null und beim Öffnen 0; danach ist die Datei stabil.",
+    "erwartet": {
+      "rundwegStabil": false
+    },
+    "befund": "Die Datei öffnet sich, aber im Browser meldet Blockly in der Konsole dreimal „<g> attribute transform: Expected number“ (Koordinaten Infinity und 1e+300). Der Import prüft x und y nicht (workspace.ts pruefeArbeitsraum). Fix: Koordinaten beim Import auf einen sinnvollen Bereich begrenzen."
+  },
+  {
+    "datei": "projekte/leer-0-bytes.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Eine Datei mit 0 Byte (zum Beispiel ein abgebrochener Download)."
+  },
+  {
+    "datei": "projekte/leer-arbeitsraum.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Der Arbeitsraum ist ein leeres Objekt. Die App legt beim Öffnen einen Startblock an; die Datei selbst enthält keinen."
+  },
+  {
+    "datei": "projekte/leer-blockliste.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Blockliste ohne Einträge."
+  },
+  {
+    "datei": "projekte/lose-bloecke-weit-weg.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Lose Blöcke bei x=±100000: Kinder können Blöcke weit wegschieben und finden sie nicht wieder. Die Datei wird angenommen.",
+    "erwartet": {
+      "blockTypen": [
+        "codelia_display_clear"
+      ]
+    }
+  },
+  {
+    "datei": "projekte/name-emoji-steuerzeichen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Zeilenumbruch, Emoji, Rechts-nach-links-Zeichen und unsichtbares Zeichen im Namen.",
+    "erwartet": {
+      "name": "Mein\nProgramm 😀 ‮gnp.exe​"
+    },
+    "befund": "Steuerzeichen im Namen (Zeilenumbruch, U+202E) werden übernommen und erscheinen so in Liste und Titelzeile."
+  },
+  {
+    "datei": "projekte/name-html-skript.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Name mit HTML und Skript. React setzt ihn als Text ein; die Datei wird unverändert angenommen.",
+    "erwartet": {
+      "name": "<img src=x onerror=\"alert('xss')\"><script>alert(1)</script>"
+    }
+  },
+  {
+    "datei": "projekte/name-keine-zeichenkette.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Der Name ist eine Zahl."
+  },
+  {
+    "datei": "projekte/name-leer.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Der Name ist die leere Zeichenkette.",
+    "erwartet": {
+      "name": ""
+    }
+  },
+  {
+    "datei": "projekte/name-nur-leerzeichen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Der Name besteht nur aus Leerzeichen.",
+    "erwartet": {
+      "name": "   "
+    },
+    "befund": "Ein Name aus Leerzeichen (oder leer) wird unverändert übernommen: In der Projektliste erscheint ein Eintrag, der leer aussieht. Fix: beim Import trimmen und bei leerem Ergebnis „Mein Programm“ einsetzen (file.ts projektAusWert)."
+  },
+  {
+    "datei": "projekte/name-pfad-trick.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Name mit Pfadanteilen und verbotenen Dateizeichen. Der Dateiname beim Export wird bereinigt.",
+    "erwartet": {
+      "name": "../../etc/passwd: CON? *.exe"
+    }
+  },
+  {
+    "datei": "projekte/name-sehr-lang.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Projektname mit rund 2400 Zeichen. Der Import kennt kein Längenlimit.",
+    "erwartet": {
+      "dateinameZuLang": true
+    },
+    "befund": "Der Projektname hat keine Längengrenze: Der Dateiname beim Export (und im Ordner „Projekte“) wird über 255 Byte lang, was Dateisysteme ablehnen. Fix: Namen beim Import und bei der Eingabe kürzen oder den Dateinamen kürzen (file.ts dateinameFuer)."
+  },
+  {
+    "datei": "projekte/name-umlaute.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Umlaute, ß, Gedankenstrich und „&“ im Namen bleiben erhalten.",
+    "erwartet": {
+      "name": "Größe-Übung äöüß – Tür & Tor"
+    }
+  },
+  {
+    "datei": "projekte/proto-aufgabe.codelia.json",
+    "importierbar": true,
+    "bemerkung": "„__proto__“ im Aufgabenfeld und Bereichsnamen wie „constructor“: Unbekanntes fällt weg, die Aufgabe bleibt.",
+    "erwartet": {
+      "aufgabe": {
+        "id": "fixture-proto-aufgabe-id",
+        "kategorien": [
+          "Anzeige"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "projekte/proto-blocktyp.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "4 Blöcke, die diese Version nicht kennt",
+    "bemerkung": "Blocktypen „__proto__“, „constructor“, „toString“ und „hasOwnProperty“ gelten als unbekannt, nicht als vorhanden.",
+    "weglassen": {
+      "importierbar": true,
+      "erwartet": {
+        "blockTypen": [
+          "codelia_on_start"
+        ],
+        "keineBlockTypen": [
+          "__proto__",
+          "constructor"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "projekte/proto-eingabe.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht öffnen",
+    "bemerkung": "Die Eingabe „__proto__“ wird abgelehnt und verändert keine Objekte."
+  },
+  {
+    "datei": "projekte/proto-felder.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "hat kein Feld",
+    "bemerkung": "Das Feld „__proto__“ wird als fehlendes Feld abgelehnt und verändert keine Objekte."
+  },
+  {
+    "datei": "projekte/proto-oberste-ebene.codelia.json",
+    "importierbar": true,
+    "bemerkung": "„__proto__“ und „constructor“ auf oberster Ebene: Sie werden ignoriert und verändern kein Objekt.",
+    "erwartet": {
+      "name": "Proto oben"
+    }
+  },
+  {
+    "datei": "projekte/proto-variablenname.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Variablen namens „__proto__“, „constructor“ und „toString“: Sie dürfen weder Objekte verändern noch den Code brechen."
+  },
+  {
+    "datei": "projekte/reservierte-namen-async-await.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Variable „async“ und Funktion „await“: Das sind Schlüsselwörter in MicroPython. Früher entstand daraus ein Syntaxfehler auf dem Board, inzwischen werden sie umbenannt."
+  },
+  {
+    "datei": "projekte/sammlung-als-einzelprojekt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Eine Sicherung wurde als einzelne Datei geöffnet.",
+    "befund": "Wer eine Sicherung statt eines Projekts öffnet, bekommt nur „kein Codelia-Projekt“. Ein Hinweis auf „Sicherung wiederherstellen“ wäre hilfreicher (file.ts importiereDatei)."
+  },
+  {
+    "datei": "projekte/text-nullzeichen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Ein Textblock mit dem Nullzeichen: angenommen, Python kann den Code nicht lesen.",
+    "erwartet": {
+      "code": "ungueltig"
+    },
+    "befund": "Das Nullzeichen in einem Text führt zu Python-Code, den auch CPython ablehnt („source code string cannot contain null bytes“). Wie beim Wagenrücklauf: nur aus Dateien von Hand."
+  },
+  {
+    "datei": "projekte/text-sonderzeichen.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Anführungszeichen, Backslash, Umlaute, Emoji, Skript- und Formatzeichen in Textblöcken: Python und Simulatorcode müssen gültig bleiben."
+  },
+  {
+    "datei": "projekte/text-wagenruecklauf.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Ein Textblock mit Wagenrücklauf (\\r\\n). Das Projekt wird angenommen, der erzeugte Code ist aber ungültig.",
+    "erwartet": {
+      "code": "ungueltig"
+    },
+    "befund": "Ein Wagenrücklauf (\\r) in einem Text wird weder beim Import abgelehnt noch beim Erzeugen maskiert: Python meldet „unterminated string literal“, der Simulator „Invalid or unexpected token“. Kommt nur aus von Hand veränderten Dateien. Fix: \\r und \\u0000 im Textfeld beim Import ablehnen oder im Generator maskieren."
+  },
+  {
+    "datei": "projekte/unbekannte-bloecke.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "2 Blöcke, die diese Version nicht kennt",
+    "bemerkung": "Zwei Blöcke aus einer neueren Version, einer in einer Reihe, einer in einer Eingabe (dort liegt ein Schattenblock darunter).",
+    "weglassen": {
+      "importierbar": true,
+      "erwartet": {
+        "blockTypen": [
+          "codelia_on_start",
+          "codelia_display_number"
+        ],
+        "keineBlockTypen": [
+          "zukunftsblock_a",
+          "zukunftsblock_b"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "projekte/utf16le.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "UTF-16 mit Byte-Order-Mark, wie manche Windows-Programme es schreiben.",
+    "chrome": {
+      "importierbar": true,
+      "erwartet": {
+        "name": "Hallo"
+      }
+    },
+    "befund": "Die Erwartung gilt für Node: File.text() liest dort immer UTF-8. Chrome erkennt UTF-16 an der Kennung am Dateianfang und öffnet dieselbe Datei (im Browsertest mit Chrome 156 geprüft; Safari und Firefox nicht). Ein Windows-Editor speichert so, wenn man „Unicode“ wählt: dieselbe Datei ginge dann auf dem Chromebook und vielleicht nicht auf dem iPad (file.ts liesJson)."
+  },
+  {
+    "datei": "projekte/variable-unbekannter-typ.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Eine Variable mit dem Typ „Quatsch“. Blockly lädt sie; die App behandelt sie wie eine alte Variable ohne Typ."
+  },
+  {
+    "datei": "projekte/variablen-gleicher-name.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Zwei Variablen mit dem Namen „Wert“, eine Zahl und ein Text. Die Datei wird angenommen.",
+    "befund": "Zwei Variablen gleichen Namens (verschiedener Typen) teilen sich im erzeugten Python dieselbe Variable („Wert = 3“, dann „Wert = 'x'“). Die Oberfläche verhindert das beim Anlegen und Umbenennen, die Importprüfung nicht. Fix: workspace.ts beim Import auf doppelte Variablennamen (ohne Beachtung der Schreibung) prüfen."
+  },
+  {
+    "datei": "projekte/verschachtelt-tiefe-200-ok.codelia.json",
+    "importierbar": true,
+    "bemerkung": "Ein Block in 200 anderen verschachtelt: die Obergrenze der echten Verschachtelung."
+  },
+  {
+    "datei": "projekte/verschachtelt-tiefe-201-abgelehnt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "Verschachtelung der Tiefe 201."
+  },
+  {
+    "datei": "projekte/workspace-fehlt.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Kein Arbeitsraum in der Datei."
+  },
+  {
+    "datei": "projekte/workspace-ist-liste.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "fehlt ein gültiger Arbeitsraum",
+    "bemerkung": "Der Arbeitsraum ist eine Liste."
+  },
+  {
+    "datei": "projekte/workspace-ist-text.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "fehlt ein gültiger Arbeitsraum",
+    "bemerkung": "Der Arbeitsraum ist ein Text."
+  },
+  {
+    "datei": "projekte/zwei-startbloecke.codelia.json",
+    "importierbar": false,
+    "meldungMuster": "nur einen „Beim Start“-Block",
+    "bemerkung": "Zwei „Beim Start“-Blöcke."
+  },
+  {
+    "datei": "sammlungen/doppelte-block-ids-in-einem-projekt.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "ungültige Block-IDs",
+    "bemerkung": "Ein Projekt der Sicherung hat doppelte Block-IDs: Die ganze Sicherung wird abgelehnt (die Meldung nennt das Projekt nicht, wie bei ein-kaputtes-projekt)."
+  },
+  {
+    "datei": "sammlungen/ein-kaputtes-projekt.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "Blockliste ist beschädigt",
+    "bemerkung": "Das mittlere von drei Projekten ist beschädigt: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt.",
+    "befund": "Die Meldung nennt nicht, welches der Projekte beschädigt ist, und die ganze Sicherung scheitert. Bei 25 Projekten ist die Fehlersuche mühsam (file.ts importiereProjektsammlung: map ohne Index)."
+  },
+  {
+    "datei": "sammlungen/ein-projekt-ohne-arbeitsraum.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Ein Projekt der Sicherung hat keinen Arbeitsraum."
+  },
+  {
+    "datei": "sammlungen/einzelprojekt-statt-sicherung.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Codelia-Projektsicherung",
+    "bemerkung": "Eine Projektdatei wurde als Sicherung geöffnet."
+  },
+  {
+    "datei": "sammlungen/falscher-typ.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Codelia-Projektsicherung",
+    "bemerkung": "Der Typ ist „codelia-projekt“."
+  },
+  {
+    "datei": "sammlungen/format-2.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Codelia-Projektsicherung",
+    "bemerkung": "Sicherungen gibt es erst ab Fassung 3.",
+    "befund": "Eine Sicherung mit zu alter oder zu neuer Fassung (2, 99) meldet „keine Codelia-Projektsicherung“ statt „aus einer anderen Fassung“ (file.ts importiereProjektsammlung); die Lehrkraft sucht den Fehler an der falschen Stelle."
+  },
+  {
+    "datei": "sammlungen/format-99.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Codelia-Projektsicherung",
+    "bemerkung": "Eine Sicherung aus einer Fassung, die es nicht gibt."
+  },
+  {
+    "datei": "sammlungen/gueltig-doppelte-namen.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Drei Projekte mit dem Namen „Mein Programm“: Nach der Wiederherstellung sind die Namen eindeutig.",
+    "erwartet": {
+      "anzahl": 3,
+      "name": "Mein Programm"
+    }
+  },
+  {
+    "datei": "sammlungen/gueltig-format-3.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Eine Sicherung der vorigen Fassung (Format 3): Sie lässt sich wiederherstellen.",
+    "erwartet": {
+      "anzahl": 2,
+      "name": "Alt A"
+    }
+  },
+  {
+    "datei": "sammlungen/gueltig-gemischte-formate.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Drei Projekte in den Fassungen 4 (mit Aufgabe), 3 und 2. Das erste ist ein Zähler mit Einschränkung.",
+    "erwartet": {
+      "anzahl": 3,
+      "name": "Zähler",
+      "id": "frisch",
+      "aufgabe": {
+        "id": "reihe-04-zaehler",
+        "kategorien": [
+          "Anzeige",
+          "Kontrolle",
+          "Variablen",
+          "Mathematik"
+        ]
+      }
+    }
+  },
+  {
+    "datei": "sammlungen/gueltig-gleiche-kennungen.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Zwei Projekte mit derselben Kennung: Sicherungen vergeben frische, nichts wird überschrieben.",
+    "erwartet": {
+      "anzahl": 2,
+      "id": "frisch"
+    }
+  },
+  {
+    "datei": "sammlungen/gueltig-mit-unbekannten-schluesseln.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Zusätzliche Schlüssel am Kopf der Sicherung (wie „_klasse“ aus dem Klassengenerator) werden ignoriert.",
+    "erwartet": {
+      "anzahl": 1
+    }
+  },
+  {
+    "datei": "sammlungen/kein-json.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "lässt sich nicht lesen",
+    "bemerkung": "Abgebrochene Sicherung."
+  },
+  {
+    "datei": "sammlungen/klasse-25.codelia-sammlung.json",
+    "importierbar": true,
+    "bemerkung": "Eine Klasse mit 25 Kindern, wie scripts/klasse/erzeugen.mjs sie mit Startwert 7 baut (ohne die Aufgaben aus tests/fixtures).",
+    "erwartet": {
+      "anzahl": 59
+    }
+  },
+  {
+    "datei": "sammlungen/leer.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Projekte enthalten",
+    "bemerkung": "Eine Sicherung ohne Projekte."
+  },
+  {
+    "datei": "sammlungen/null-eintrag.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "kein Codelia-Projekt",
+    "bemerkung": "Ein Eintrag der Sicherung ist null."
+  },
+  {
+    "datei": "sammlungen/projekt-mit-langer-reihe.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "zu groß oder zu tief",
+    "bemerkung": "Ein einziges Projekt mit 202 Blöcken in einer Reihe macht die ganze Sicherung unlesbar.",
+    "befund": "Siehe projekte/kette-tiefe-201-abgelehnt: Ein langes Programm lässt die ganze Sicherung scheitern, obwohl alle anderen Projekte in Ordnung sind."
+  },
+  {
+    "datei": "sammlungen/projekte-kein-array.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "keine Codelia-Projektsicherung",
+    "bemerkung": "Die Projekte sind ein Objekt."
+  },
+  {
+    "datei": "sammlungen/unbekannter-block-in-einem-projekt.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "2 Blöcke, die diese Version nicht kennt",
+    "bemerkung": "Ein Projekt der Sicherung enthält Blöcke aus einer neueren Version.",
+    "befund": "Bei Sicherungen gibt es keine Möglichkeit, unbekannte Blöcke wegzulassen (anders als bei Einzeldateien): Eine Sicherung aus einer neueren Fassung lässt sich ganz oder gar nicht wiederherstellen."
+  },
+  {
+    "datei": "sammlungen/zukunftsformat-in-einem-projekt.codelia-sammlung.json",
+    "importierbar": false,
+    "meldungMuster": "Format 99",
+    "bemerkung": "Ein Projekt der Sicherung stammt aus einer Fassung, die es nicht gibt."
+  }
+]

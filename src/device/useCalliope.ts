@@ -4,12 +4,34 @@ import { findeBoardFehler, type BoardFehler } from "./boardFehler";
 import {
   CalliopeVerbindung,
   webUsbUnterstuetzt,
+  type CalliopeEinstellungen,
   type Uebertragungsweg,
   type Verbindungsstatus,
 } from "./calliope";
 
 /** Obergrenze für die serielle Ausgabe, damit lange Läufe den Speicher nicht volllaufen lassen. */
 const MAX_ZEICHEN = 20000;
+
+// Probelauf ohne Gerät: ?fakeboard in der Adresse ersetzt das USB-Gerät durch die
+// Nachbildung aus fakeBoard.ts (Szenarien dort). Nur in der Entwicklung und im Testmodus
+// — Vite setzt import.meta.env.DEV beim Bauen auf false, der Zweig samt dynamischem Import
+// fällt weg, und die Nachbildung gelangt nie in die ausgelieferte Seite.
+function fakeboardAngefordert(): boolean {
+  if (!(import.meta.env.DEV || import.meta.env.MODE === "test")) return false;
+  try {
+    return new URLSearchParams(window.location.search).has("fakeboard");
+  } catch {
+    return false;
+  }
+}
+
+async function ladeFakeboard(): Promise<CalliopeEinstellungen | undefined> {
+  if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+    const { fakeboardAusAdresse } = await import("./fakeBoard");
+    return fakeboardAusAdresse(window.location.search)?.verbindungsEinstellungen();
+  }
+  return undefined;
+}
 
 function kuerzeAusgabe(text: string): string {
   if (text.length <= MAX_ZEICHEN) return text;
@@ -39,7 +61,8 @@ export interface CalliopeSteuerung {
 }
 
 export function useCalliope(): CalliopeSteuerung {
-  const unterstuetzt = webUsbUnterstuetzt();
+  const fakeboard = fakeboardAngefordert();
+  const unterstuetzt = fakeboard || webUsbUnterstuetzt();
   const [status, setStatus] = useState<Verbindungsstatus>(
     unterstuetzt ? "getrennt" : "nicht-unterstuetzt",
   );
@@ -54,24 +77,31 @@ export function useCalliope(): CalliopeSteuerung {
 
   useEffect(() => {
     if (!unterstuetzt) return;
-    const verbindung = new CalliopeVerbindung({
-      onStatus: setStatus,
-      onFortschritt: setFortschritt,
-      onSeriell: (text) => {
-        setAusgabe((vorher) => kuerzeAusgabe(vorher + text));
-        seitStartRef.current = kuerzeAusgabe(seitStartRef.current + text);
-        const gefunden = findeBoardFehler(seitStartRef.current);
-        setBoardFehler((vorher) => gefunden && vorher?.roh !== gefunden.roh ? gefunden : vorher);
-      },
-      onSeriellNichtVerfuegbar: () => setSeriellNichtVerfuegbar(true),
-      onFehler: setFehler,
-    });
-    verbindungRef.current = verbindung;
+    let beendet = false;
+    const starte = (einstellungen?: CalliopeEinstellungen) => {
+      if (beendet) return;
+      verbindungRef.current = new CalliopeVerbindung({
+        onStatus: setStatus,
+        onFortschritt: setFortschritt,
+        onSeriell: (text) => {
+          setAusgabe((vorher) => kuerzeAusgabe(vorher + text));
+          seitStartRef.current = kuerzeAusgabe(seitStartRef.current + text);
+          const gefunden = findeBoardFehler(seitStartRef.current);
+          setBoardFehler((vorher) => gefunden && vorher?.roh !== gefunden.roh ? gefunden : vorher);
+        },
+        onSeriellNichtVerfuegbar: () => setSeriellNichtVerfuegbar(true),
+        onFehler: setFehler,
+      }, einstellungen);
+    };
+    // Das Fakeboard wird nachgeladen; ohne ?fakeboard entsteht die Verbindung sofort wie bisher.
+    if (fakeboard) void ladeFakeboard().then(starte);
+    else starte();
     return () => {
-      verbindung.aufraeumen();
+      beendet = true;
+      verbindungRef.current?.aufraeumen();
       verbindungRef.current = null;
     };
-  }, [unterstuetzt]);
+  }, [unterstuetzt, fakeboard]);
 
   const verbinden = useCallback(async () => {
     setFehler(null);

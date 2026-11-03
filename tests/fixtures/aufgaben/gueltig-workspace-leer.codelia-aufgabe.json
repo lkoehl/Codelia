@@ -1,0 +1,10 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-workspace-leer",
+  "titel": "Eine Aufgabe",
+  "schritte": [
+    "Probiere es aus."
+  ],
+  "workspace": {}
+}

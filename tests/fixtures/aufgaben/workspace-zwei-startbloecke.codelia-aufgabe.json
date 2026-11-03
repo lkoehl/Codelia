@@ -1,0 +1,24 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-aufgabe",
+  "titel": "Eine Aufgabe",
+  "schritte": [
+    "Probiere es aus."
+  ],
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "a"
+        },
+        {
+          "type": "codelia_on_start",
+          "id": "b"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "fixture-ohne-start",
+  "name": "Ohne Start",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_display_text",
+          "id": "lose",
+          "inputs": {
+            "TEXT": {
+              "shadow": {
+                "type": "text",
+                "id": "lose-text",
+                "fields": {
+                  "TEXT": "Ich hänge nirgends"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

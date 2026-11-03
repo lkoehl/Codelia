@@ -1,0 +1,284 @@
+{
+  "id": "fixture-orakel",
+  "name": "Orakel",
+  "formatVersion": 4,
+  "workspace": {
+    "variables": [
+      {
+        "id": "orakel-antworten",
+        "name": "Antworten",
+        "type": "Liste"
+      },
+      {
+        "id": "orakel-nummer",
+        "name": "Nummer",
+        "type": "Zahl"
+      }
+    ],
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "orakel-start",
+          "inputs": {
+            "DECLARATIONS": {
+              "block": {
+                "type": "codelia_list_declare",
+                "id": "orakel-decl-liste",
+                "fields": {
+                  "VAR": {
+                    "id": "orakel-antworten"
+                  }
+                },
+                "inputs": {
+                  "VALUE": {
+                    "block": {
+                      "type": "lists_create_with",
+                      "id": "orakel-liste",
+                      "extraState": {
+                        "itemCount": 4
+                      },
+                      "inputs": {
+                        "ADD0": {
+                          "shadow": {
+                            "type": "text",
+                            "id": "orakel-liste-0",
+                            "fields": {
+                              "TEXT": "Ja"
+                            }
+                          }
+                        },
+                        "ADD1": {
+                          "shadow": {
+                            "type": "text",
+                            "id": "orakel-liste-1",
+                            "fields": {
+                              "TEXT": "Nein"
+                            }
+                          }
+                        },
+                        "ADD2": {
+                          "shadow": {
+                            "type": "text",
+                            "id": "orakel-liste-2",
+                            "fields": {
+                              "TEXT": "Vielleicht"
+                            }
+                          }
+                        },
+                        "ADD3": {
+                          "shadow": {
+                            "type": "text",
+                            "id": "orakel-liste-3",
+                            "fields": {
+                              "TEXT": "Frag spaeter"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "next": {
+                  "block": {
+                    "type": "codelia_var_number_declare",
+                    "id": "orakel-decl-nummer",
+                    "fields": {
+                      "VAR": {
+                        "id": "orakel-nummer"
+                      }
+                    },
+                    "inputs": {
+                      "VALUE": {
+                        "shadow": {
+                          "type": "math_number",
+                          "id": "orakel-decl-nummer-wert",
+                          "fields": {
+                            "NUM": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "orakel-hinweis",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "orakel-hinweis-text",
+                    "fields": {
+                      "TEXT": "Frag mich"
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_forever",
+                  "id": "orakel-immer",
+                  "inputs": {
+                    "DO": {
+                      "block": {
+                        "type": "controls_if",
+                        "id": "orakel-wenn",
+                        "inputs": {
+                          "IF0": {
+                            "block": {
+                              "type": "codelia_button_pressed",
+                              "id": "orakel-a",
+                              "fields": {
+                                "BUTTON": "a",
+                                "MODE": "was_pressed"
+                              }
+                            }
+                          },
+                          "DO0": {
+                            "block": {
+                              "type": "codelia_var_number_set",
+                              "id": "orakel-setze",
+                              "fields": {
+                                "VAR": {
+                                  "id": "orakel-nummer"
+                                }
+                              },
+                              "inputs": {
+                                "VALUE": {
+                                  "block": {
+                                    "type": "math_random_int",
+                                    "id": "orakel-zufall",
+                                    "inputs": {
+                                      "FROM": {
+                                        "block": {
+                                          "type": "math_number",
+                                          "id": "orakel-von",
+                                          "fields": {
+                                            "NUM": 0
+                                          }
+                                        }
+                                      },
+                                      "TO": {
+                                        "block": {
+                                          "type": "math_arithmetic",
+                                          "id": "orakel-minus",
+                                          "fields": {
+                                            "OP": "MINUS"
+                                          },
+                                          "inputs": {
+                                            "A": {
+                                              "block": {
+                                                "type": "codelia_list_length",
+                                                "id": "orakel-laenge",
+                                                "inputs": {
+                                                  "LISTE": {
+                                                    "block": {
+                                                      "type": "codelia_var_list_get",
+                                                      "id": "orakel-liste-lies",
+                                                      "fields": {
+                                                        "VAR": {
+                                                          "id": "orakel-antworten"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "B": {
+                                              "block": {
+                                                "type": "math_number",
+                                                "id": "orakel-eins",
+                                                "fields": {
+                                                  "NUM": 1
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "codelia_display_text",
+                                  "id": "orakel-zeige",
+                                  "inputs": {
+                                    "TEXT": {
+                                      "block": {
+                                        "type": "codelia_list_get",
+                                        "id": "orakel-element",
+                                        "inputs": {
+                                          "LISTE": {
+                                            "block": {
+                                              "type": "codelia_var_list_get",
+                                              "id": "orakel-liste-lies2",
+                                              "fields": {
+                                                "VAR": {
+                                                  "id": "orakel-antworten"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "INDEX": {
+                                            "block": {
+                                              "type": "codelia_var_number_get",
+                                              "id": "orakel-nummer-lies",
+                                              "fields": {
+                                                "VAR": {
+                                                  "id": "orakel-nummer"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_wait",
+                            "id": "orakel-pause",
+                            "inputs": {
+                              "TIME": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "id": "orakel-pause-zeit",
+                                  "fields": {
+                                    "NUM": 30
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": [
+    "listen"
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "fixture-format3",
+  "name": "Herz alt",
+  "formatVersion": 3,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "blink-start",
+          "next": {
+            "block": {
+              "type": "codelia_forever",
+              "id": "blink-immer",
+              "inputs": {
+                "DO": {
+                  "block": {
+                    "type": "codelia_display_image",
+                    "id": "blink-an",
+                    "fields": {
+                      "IMAGE": "HEART"
+                    },
+                    "next": {
+                      "block": {
+                        "type": "codelia_wait",
+                        "id": "blink-warte-an",
+                        "inputs": {
+                          "TIME": {
+                            "shadow": {
+                              "type": "math_number",
+                              "id": "blink-warte-an-zeit",
+                              "fields": {
+                                "NUM": 500
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_display_clear",
+                            "id": "blink-aus",
+                            "next": {
+                              "block": {
+                                "type": "codelia_wait",
+                                "id": "blink-warte-aus",
+                                "inputs": {
+                                  "TIME": {
+                                    "shadow": {
+                                      "type": "math_number",
+                                      "id": "blink-warte-aus-zeit",
+                                      "fields": {
+                                        "NUM": 500
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-09-20T10:00:00.000Z"
+}

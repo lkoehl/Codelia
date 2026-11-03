@@ -1,0 +1,42 @@
+{
+  "id": "fixture-kennung-doppelt-im-schatten",
+  "name": "Kennung doppelt im Schatten",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "anzeige",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "gleich",
+                    "fields": {
+                      "TEXT": "x"
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_clear",
+                  "id": "gleich"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

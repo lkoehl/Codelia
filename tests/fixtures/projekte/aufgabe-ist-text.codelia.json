@@ -1,0 +1,37 @@
+{
+  "id": "fixture-aufgabenfeld-ist-text",
+  "name": "Aufgabenfeld ist-text",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "hallo",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "hallo-text",
+                    "fields": {
+                      "TEXT": "Hallo!"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": [],
+  "aufgabe": "kaputt"
+}

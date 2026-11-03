@@ -1,0 +1,120 @@
+{
+  "id": "fixture-format3-funk",
+  "name": "Funk alt",
+  "formatVersion": 3,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start-funk-sender",
+          "next": {
+            "block": {
+              "type": "codelia_radio_group",
+              "id": "funk-sender-gruppe",
+              "inputs": {
+                "GRUPPE": {
+                  "shadow": {
+                    "type": "math_number",
+                    "id": "funk-sender-gruppe-gruppe",
+                    "fields": {
+                      "NUM": 1
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_text",
+                  "id": "funk-sender-hinweis",
+                  "inputs": {
+                    "TEXT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "funk-sender-hinweis-text",
+                        "fields": {
+                          "TEXT": "A sendet"
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "codelia_forever",
+                      "id": "funk-sender-immer",
+                      "inputs": {
+                        "DO": {
+                          "block": {
+                            "type": "controls_if",
+                            "id": "funk-sender-wenn-a",
+                            "inputs": {
+                              "IF0": {
+                                "block": {
+                                  "type": "codelia_button_pressed",
+                                  "id": "funk-sender-taste-a",
+                                  "fields": {
+                                    "BUTTON": "a",
+                                    "MODE": "was_pressed"
+                                  }
+                                }
+                              },
+                              "DO0": {
+                                "block": {
+                                  "type": "codelia_radio_send",
+                                  "id": "funk-sender-senden",
+                                  "inputs": {
+                                    "NACHRICHT": {
+                                      "shadow": {
+                                        "type": "text",
+                                        "id": "funk-sender-senden-nachricht",
+                                        "fields": {
+                                          "TEXT": "Hallo!"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "codelia_display_image",
+                                      "id": "funk-sender-ja",
+                                      "fields": {
+                                        "IMAGE": "YES"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "codelia_wait",
+                                "id": "funk-sender-pause",
+                                "inputs": {
+                                  "TIME": {
+                                    "shadow": {
+                                      "type": "math_number",
+                                      "id": "funk-sender-pause-zeit",
+                                      "fields": {
+                                        "NUM": 30
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-09-20T10:00:00.000Z"
+}

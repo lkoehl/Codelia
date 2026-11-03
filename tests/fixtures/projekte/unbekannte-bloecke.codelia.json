@@ -1,0 +1,46 @@
+{
+  "id": "fixture-aus-der-zukunft",
+  "name": "Aus der Zukunft",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "zukunftsblock_a",
+              "id": "fremd1",
+              "next": {
+                "block": {
+                  "type": "codelia_display_number",
+                  "id": "anzeige",
+                  "inputs": {
+                    "NUM": {
+                      "block": {
+                        "type": "zukunftsblock_b",
+                        "id": "fremd2"
+                      },
+                      "shadow": {
+                        "type": "math_number",
+                        "id": "anzeige-ersatz",
+                        "fields": {
+                          "NUM": 5
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

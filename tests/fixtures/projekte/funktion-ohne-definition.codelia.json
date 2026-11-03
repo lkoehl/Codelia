@@ -1,0 +1,28 @@
+{
+  "id": "fixture-ohne-definition",
+  "name": "Ohne Definition",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "procedures_callnoreturn",
+              "id": "ruf",
+              "extraState": {
+                "name": "gibtsnicht"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

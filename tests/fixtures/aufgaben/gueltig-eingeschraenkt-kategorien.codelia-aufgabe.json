@@ -1,0 +1,161 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-eingeschraenkt",
+  "titel": "Nur Anzeige und Variablen",
+  "schritte": [
+    "Zeige etwas an."
+  ],
+  "kategorien": [
+    "Anzeige",
+    "Kontrolle",
+    "Variablen"
+  ],
+  "bloecke": [
+    "logic_compare"
+  ],
+  "workspace": {
+    "variables": [
+      {
+        "id": "zaehler-punkte",
+        "name": "Punkte",
+        "type": "Zahl"
+      }
+    ],
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "zaehler-start",
+          "inputs": {
+            "DECLARATIONS": {
+              "block": {
+                "type": "codelia_var_number_declare",
+                "id": "zaehler-decl",
+                "fields": {
+                  "VAR": {
+                    "id": "zaehler-punkte"
+                  }
+                },
+                "inputs": {
+                  "VALUE": {
+                    "shadow": {
+                      "type": "math_number",
+                      "id": "zaehler-decl-wert",
+                      "fields": {
+                        "NUM": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "block": {
+              "type": "codelia_forever",
+              "id": "zaehler-immer",
+              "inputs": {
+                "DO": {
+                  "block": {
+                    "type": "controls_if",
+                    "id": "zaehler-wenn-a",
+                    "inputs": {
+                      "IF0": {
+                        "block": {
+                          "type": "codelia_button_pressed",
+                          "id": "zaehler-a",
+                          "fields": {
+                            "BUTTON": "a",
+                            "MODE": "was_pressed"
+                          }
+                        }
+                      },
+                      "DO0": {
+                        "block": {
+                          "type": "codelia_var_number_change",
+                          "id": "zaehler-plus",
+                          "fields": {
+                            "VAR": {
+                              "id": "zaehler-punkte"
+                            }
+                          },
+                          "inputs": {
+                            "DELTA": {
+                              "shadow": {
+                                "type": "math_number",
+                                "id": "zaehler-plus-delta",
+                                "fields": {
+                                  "NUM": 1
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "codelia_display_number",
+                              "id": "zaehler-zeige",
+                              "inputs": {
+                                "NUM": {
+                                  "block": {
+                                    "type": "codelia_var_number_get",
+                                    "id": "zaehler-lies",
+                                    "fields": {
+                                      "VAR": {
+                                        "id": "zaehler-punkte"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "block": {
+                        "type": "controls_if",
+                        "id": "zaehler-wenn-b",
+                        "inputs": {
+                          "IF0": {
+                            "block": {
+                              "type": "codelia_button_pressed",
+                              "id": "zaehler-b",
+                              "fields": {
+                                "BUTTON": "b",
+                                "MODE": "was_pressed"
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_wait",
+                            "id": "zaehler-pause",
+                            "inputs": {
+                              "TIME": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "id": "zaehler-pause-zeit",
+                                  "fields": {
+                                    "NUM": 30
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

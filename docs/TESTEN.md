@@ -9,6 +9,8 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 | Blöcke und Beispiele | `npm run check:blocks` | Jeder Block und jedes Beispiel erzeugt gültiges Python und gültigen Simulatorcode |
 | Firmware und .hex | `npm run check:hex` | Aufbau der .hex, schneller USB-Weg, Größenfehler |
 | Regressionen (111) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck |
+| Texte der Lernreihe | `npm run check:texte` | Jeder Name in „…“ in den Aufgabenkarten und Lehrkraft-Hinweisen steht wirklich so auf dem Bildschirm; Karten bleiben unter 600 Zeichen |
+| Alle schnellen Prüfungen | `npm run check` | Block-, Hex-, Regressions- und Textprüfung nacheinander |
 | Browser-Tests | `cd tests/e2e && npm ci && npx playwright test` | Bedienung im echten Chrome: Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline, Barrierefreiheit, Bilder |
 
 `check:regressions` läuft auch teilweise: `NUR="Neustart|Variable löschen" npm run check:regressions`. Eine rote Prüfung bricht die anderen nicht ab; am Ende steht die Liste, der Exit-Code ist 1.
@@ -37,7 +39,7 @@ Im Fenster „Über Codelia“ → „Gerät prüfen“: HTTPS, USB, Offline-Bet
 
 ## Stand und Lücken
 
-- Von Hilfsagenten angelegt, **noch nicht geprüft und nicht committet**: Zufallsprüfer (`scripts/fuzz`), Attrappe des Boards (`src/device/fakeBoard.ts`, `scripts/boardcheck.mjs`), Testklasse mit Beispieldateien (`scripts/klasse`, `scripts/klassencheck.mjs`, `tests/fixtures`), Textprüfung der Lernreihe (`scripts/textcheck.mjs`). Bis zur Durchsicht liegen sie nur im Arbeitsverzeichnis und sind in keinem npm-Skript und nicht in der CI.
+- In Arbeit, **noch nicht geprüft und nicht committet**: Zufallsprüfer (`scripts/fuzz`), Attrappe des Boards (`src/device/fakeBoard.ts`, `scripts/boardcheck.mjs`, Naht in `calliope.ts`), Testklasse mit Beispieldateien (`scripts/klasse`, `scripts/klassencheck.mjs`, `tests/fixtures`). Bis zur Durchsicht liegen sie nur im Arbeitsverzeichnis und sind in keinem npm-Skript und nicht in der CI.
 - Offen aus der Prüfung von Phase 5: Die Zählschleife nimmt beim Hineinziehen die erste vorhandene Zahlvariable; eine Aufgabe mit gleicher Kennung ersetzt eine bereits geöffnete nicht; bei eingeschränkter Aufgabe tun einzelne Schalter unter „Erweiterungen“ nichts.
 - Aus der Galerie: Auf dem Handy belegt der Werkzeugkasten zwei Drittel der Breite. Langsam und Schritt für Schritt sind auf schmalen Bildschirmen mühsam, weil „Weiter“ nur im Simulator-Reiter steht.
-- Die Tests laufen noch nicht in der CI (`.github/workflows`).
+- CI: `.github/workflows/tests.yml` führt die Prüfungen und die Browser-Tests (mit Chromium statt Chrome) bei jedem Push und jeder Pull Request aus und hebt Bericht, Fehlerbilder und Galerie als Artefakt auf. Der Workflow ist geschrieben, aber noch nicht auf GitHub gelaufen. Der Deploy (`deploy-synology.yml`) führt nur die schnellen Prüfungen aus.

@@ -1,0 +1,95 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-vollstaendig",
+  "titel": "Tasten",
+  "ziel": "Du reagierst mit „wenn“ auf eine Taste.",
+  "schritte": [
+    "Probiere A.",
+    "Ergänze B.",
+    "Tausche die Bilder."
+  ],
+  "zusatz": "Drücke A und B zusammen.",
+  "stufe": "einsteiger",
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "tasten-start",
+          "next": {
+            "block": {
+              "type": "codelia_forever",
+              "id": "tasten-immer",
+              "inputs": {
+                "DO": {
+                  "block": {
+                    "type": "controls_if",
+                    "id": "tasten-wenn-a",
+                    "inputs": {
+                      "IF0": {
+                        "block": {
+                          "type": "codelia_button_pressed",
+                          "id": "tasten-a",
+                          "fields": {
+                            "BUTTON": "a",
+                            "MODE": "was_pressed"
+                          }
+                        }
+                      },
+                      "DO0": {
+                        "block": {
+                          "type": "codelia_display_image",
+                          "id": "tasten-ja",
+                          "fields": {
+                            "IMAGE": "YES"
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "block": {
+                        "type": "controls_if",
+                        "id": "tasten-wenn-b",
+                        "inputs": {
+                          "IF0": {
+                            "block": {
+                              "type": "codelia_button_pressed",
+                              "id": "tasten-b",
+                              "fields": {
+                                "BUTTON": "b",
+                                "MODE": "was_pressed"
+                              }
+                            }
+                          }
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_wait",
+                            "id": "tasten-pause",
+                            "inputs": {
+                              "TIME": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "id": "tasten-pause-zeit",
+                                  "fields": {
+                                    "NUM": 30
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"id":"fixture-koordinaten","name":"Koordinaten extrem","formatVersion":4,"geaendertAm":"2026-11-02T09:30:00.000Z","workspace":{"blocks":{"languageVersion":0,"blocks":[{"type":"codelia_on_start","id":"start","x":1e999,"y":-1e999},{"type":"codelia_display_clear","id":"weit","x":1e300,"y":-1e300}]}}}

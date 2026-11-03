@@ -1,0 +1,119 @@
+{
+  "typ": "codelia-projektsammlung",
+  "formatVersion": 4,
+  "erstelltAm": "2026-11-02T09:30:00.000Z",
+  "projekte": [
+    {
+      "id": "gleich",
+      "name": "Eins",
+      "formatVersion": 4,
+      "workspace": {
+        "blocks": {
+          "languageVersion": 0,
+          "blocks": [
+            {
+              "type": "codelia_on_start",
+              "id": "start",
+              "next": {
+                "block": {
+                  "type": "codelia_display_text",
+                  "id": "hallo",
+                  "inputs": {
+                    "TEXT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "hallo-text",
+                        "fields": {
+                          "TEXT": "Hallo!"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "geaendertAm": "2026-11-02T09:30:00.000Z",
+      "erweiterungen": [],
+      "zusatzbereiche": []
+    },
+    {
+      "id": "gleich",
+      "name": "Zwei",
+      "formatVersion": 4,
+      "workspace": {
+        "blocks": {
+          "languageVersion": 0,
+          "blocks": [
+            {
+              "type": "codelia_on_start",
+              "id": "blink-start",
+              "next": {
+                "block": {
+                  "type": "codelia_forever",
+                  "id": "blink-immer",
+                  "inputs": {
+                    "DO": {
+                      "block": {
+                        "type": "codelia_display_image",
+                        "id": "blink-an",
+                        "fields": {
+                          "IMAGE": "HEART"
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_wait",
+                            "id": "blink-warte-an",
+                            "inputs": {
+                              "TIME": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "id": "blink-warte-an-zeit",
+                                  "fields": {
+                                    "NUM": 500
+                                  }
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "codelia_display_clear",
+                                "id": "blink-aus",
+                                "next": {
+                                  "block": {
+                                    "type": "codelia_wait",
+                                    "id": "blink-warte-aus",
+                                    "inputs": {
+                                      "TIME": {
+                                        "shadow": {
+                                          "type": "math_number",
+                                          "id": "blink-warte-aus-zeit",
+                                          "fields": {
+                                            "NUM": 500
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "geaendertAm": "2026-11-02T09:30:00.000Z",
+      "erweiterungen": [],
+      "zusatzbereiche": []
+    }
+  ]
+}

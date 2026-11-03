@@ -1,0 +1,124 @@
+{
+  "typ": "codelia-projektsammlung",
+  "formatVersion": 3,
+  "erstelltAm": "2026-11-02T09:30:00.000Z",
+  "projekte": [
+    {
+      "id": "fixture-f3a",
+      "name": "Alt A",
+      "formatVersion": 3,
+      "workspace": {
+        "blocks": {
+          "languageVersion": 0,
+          "blocks": [
+            {
+              "type": "codelia_on_start",
+              "id": "hallo-start",
+              "next": {
+                "block": {
+                  "type": "codelia_display_text",
+                  "id": "hallo-text",
+                  "inputs": {
+                    "TEXT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "hallo-text-text",
+                        "fields": {
+                          "TEXT": "Hallo!"
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "codelia_display_image",
+                      "id": "hallo-bild",
+                      "fields": {
+                        "IMAGE": "HEART"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "geaendertAm": "2026-09-20T10:00:00.000Z"
+    },
+    {
+      "id": "fixture-f3b",
+      "name": "Alt B",
+      "formatVersion": 3,
+      "workspace": {
+        "blocks": {
+          "languageVersion": 0,
+          "blocks": [
+            {
+              "type": "codelia_on_start",
+              "id": "blink-start",
+              "next": {
+                "block": {
+                  "type": "codelia_forever",
+                  "id": "blink-immer",
+                  "inputs": {
+                    "DO": {
+                      "block": {
+                        "type": "codelia_display_image",
+                        "id": "blink-an",
+                        "fields": {
+                          "IMAGE": "HEART"
+                        },
+                        "next": {
+                          "block": {
+                            "type": "codelia_wait",
+                            "id": "blink-warte-an",
+                            "inputs": {
+                              "TIME": {
+                                "shadow": {
+                                  "type": "math_number",
+                                  "id": "blink-warte-an-zeit",
+                                  "fields": {
+                                    "NUM": 500
+                                  }
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "codelia_display_clear",
+                                "id": "blink-aus",
+                                "next": {
+                                  "block": {
+                                    "type": "codelia_wait",
+                                    "id": "blink-warte-aus",
+                                    "inputs": {
+                                      "TIME": {
+                                        "shadow": {
+                                          "type": "math_number",
+                                          "id": "blink-warte-aus-zeit",
+                                          "fields": {
+                                            "NUM": 500
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "geaendertAm": "2026-09-21T10:00:00.000Z"
+    }
+  ]
+}

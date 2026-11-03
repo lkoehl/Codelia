@@ -1,0 +1,43 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-einzelne-bloecke",
+  "titel": "Nur drei Blöcke",
+  "schritte": [
+    "Baue mit drei Blöcken."
+  ],
+  "kategorien": [],
+  "bloecke": [
+    "controls_if",
+    "codelia_wait",
+    "codelia_display_text"
+  ],
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_display_text",
+              "id": "hallo",
+              "inputs": {
+                "TEXT": {
+                  "shadow": {
+                    "type": "text",
+                    "id": "hallo-text",
+                    "fields": {
+                      "TEXT": "Hallo!"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -10,6 +10,8 @@
 // Dort bleibt der Download-Weg, siehe docs/PLAN.md.
 import { DAPLink, WebUSB } from "dapjs";
 import { TREIBER_MODULE } from "../hex/treiber";
+// Nur der Typ: zur Laufzeit zieht calliope.ts die Nachbildung nicht mit.
+import type { DapLinkTeil } from "./fakeBoard";
 import {
   AUSFUEHREN,
   dateiSchreibProgramm,
@@ -120,9 +122,26 @@ export interface CalliopeCallbacks {
   onFehler(meldung: string): void;
 }
 
+/**
+ * Austauschbare Teile, damit sich die Übertragung ohne Gerät prüfen lässt
+ * (scripts/boardcheck.mjs, ?fakeboard in der Adresse — beides über src/device/fakeBoard.ts).
+ * Ohne Angabe spricht CalliopeVerbindung wie bisher über navigator.usb und dapjs mit dem Board.
+ */
+export interface CalliopeEinstellungen {
+  /** Ersetzt navigator.usb.requestDevice(): fragt nach dem Gerät. */
+  fordereGeraet?: (optionen: USBDeviceRequestOptions) => Promise<USBDevice>;
+  /** Ersetzt new DAPLink(new WebUSB(geraet)): baut die Verbindung zum gewählten Gerät. */
+  erzeugeLink?: (geraet: USBDevice) => DapLinkTeil;
+  /**
+   * Ersetzt das „disconnect“-Ereignis von navigator.usb: meldet den Beobachter an und
+   * gibt eine Funktion zurück, die ihn wieder abmeldet.
+   */
+  beobachteAbziehen?: (beobachter: (geraet: USBDevice) => void) => () => void;
+}
+
 export class CalliopeVerbindung {
   private geraet: USBDevice | null = null;
-  private link: DAPLink | null = null;
+  private link: DapLinkTeil | null = null;
   private seriellLaeuft = false;
   /**
    * Während einer REPL-Sitzung wandert die serielle Ausgabe hierher statt ins
@@ -136,23 +155,37 @@ export class CalliopeVerbindung {
    */
   private replUnbrauchbar = false;
   private callbacks: CalliopeCallbacks;
+  private einstellungen: CalliopeEinstellungen;
+  /** Meldet den Beobachter für „abgezogen“ ab — nur gesetzt, wenn er eingesetzt wurde. */
+  private abmelden: (() => void) | null = null;
 
-  constructor(callbacks: CalliopeCallbacks) {
+  constructor(callbacks: CalliopeCallbacks, einstellungen: CalliopeEinstellungen = {}) {
     this.callbacks = callbacks;
-    if (webUsbUnterstuetzt()) {
+    this.einstellungen = einstellungen;
+    if (einstellungen.beobachteAbziehen) {
+      this.abmelden = einstellungen.beobachteAbziehen((geraet) => this.beiAbziehen({ device: geraet }));
+    } else if (webUsbUnterstuetzt()) {
       navigator.usb.addEventListener("disconnect", this.beiAbziehen);
     }
   }
 
+  /** WebUSB gilt auch als vorhanden, wenn jemand den Auswahldialog ersetzt hat. */
+  private usbVorhanden(): boolean {
+    return this.einstellungen.fordereGeraet !== undefined || webUsbUnterstuetzt();
+  }
+
   /** Räumt Ereignis-Abonnements ab — beim Verlassen der Seite aufrufen. */
   aufraeumen(): void {
-    if (webUsbUnterstuetzt()) {
+    if (this.abmelden) {
+      this.abmelden();
+      this.abmelden = null;
+    } else if (webUsbUnterstuetzt()) {
       navigator.usb.removeEventListener("disconnect", this.beiAbziehen);
     }
     void this.trennen();
   }
 
-  private beiAbziehen = (event: USBConnectionEvent): void => {
+  private beiAbziehen = (event: { device: USBDevice }): void => {
     if (event.device !== this.geraet) return;
     this.link = null;
     this.geraet = null;
@@ -169,13 +202,16 @@ export class CalliopeVerbindung {
    * das ist kein Fehler, sondern eine Entscheidung.
    */
   async verbinden(): Promise<boolean> {
-    if (!webUsbUnterstuetzt()) {
+    if (!this.usbVorhanden()) {
       this.callbacks.onStatus("nicht-unterstuetzt");
       return false;
     }
     this.callbacks.onStatus("verbindet");
     try {
-      this.geraet = await navigator.usb.requestDevice({ filters: [USB_FILTER] });
+      const anfrage = { filters: [USB_FILTER] };
+      this.geraet = this.einstellungen.fordereGeraet
+        ? await this.einstellungen.fordereGeraet(anfrage)
+        : await navigator.usb.requestDevice(anfrage);
     } catch {
       // Abbruch im Auswahldialog oder kein passendes Gerät angeschlossen.
       this.callbacks.onStatus("getrennt");
@@ -185,7 +221,9 @@ export class CalliopeVerbindung {
     protokoll("Gerät gewählt:", this.geraet.productName ?? "(ohne Namen)");
     beschreibeSchnittstellen(this.geraet);
 
-    const link = new DAPLink(new WebUSB(this.geraet));
+    const link: DapLinkTeil = this.einstellungen.erzeugeLink
+      ? this.einstellungen.erzeugeLink(this.geraet)
+      : new DAPLink(new WebUSB(this.geraet));
     link.on(DAPLink.EVENT_PROGRESS, (anteil: number) => {
       this.callbacks.onFortschritt(anteil);
     });
@@ -258,7 +296,7 @@ export class CalliopeVerbindung {
    * nachdem er ein Zeitlimit bekam, galt die Konsole fälschlich als nicht
    * verfügbar — womit auch der schnelle Weg über die REPL nie versucht wurde.
    */
-  private starteMitlesen(link: DAPLink): void {
+  private starteMitlesen(link: DapLinkTeil): void {
     void link.startSerialRead(50).catch((fehler: unknown) => {
       // Die Schleife ist abgebrochen — ab jetzt kommt nichts mehr.
       if (this.link !== link) return;

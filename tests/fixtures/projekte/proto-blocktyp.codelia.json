@@ -1,0 +1,35 @@
+{
+  "id": "fixture-proto-blocktyp",
+  "name": "Proto Blocktyp",
+  "formatVersion": 4,
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start"
+        },
+        {
+          "type": "__proto__",
+          "id": "a"
+        },
+        {
+          "type": "constructor",
+          "id": "b"
+        },
+        {
+          "type": "toString",
+          "id": "c"
+        },
+        {
+          "type": "hasOwnProperty",
+          "id": "d"
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

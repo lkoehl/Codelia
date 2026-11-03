@@ -1,0 +1,143 @@
+{
+  "id": "fixture-countdown",
+  "name": "Countdown",
+  "formatVersion": 4,
+  "workspace": {
+    "variables": [
+      {
+        "id": "count-sekunde",
+        "name": "Sekunde",
+        "type": "Zahl"
+      }
+    ],
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "count-start",
+          "inputs": {
+            "DECLARATIONS": {
+              "block": {
+                "type": "codelia_var_number_declare",
+                "id": "count-decl",
+                "fields": {
+                  "VAR": {
+                    "id": "count-sekunde"
+                  }
+                },
+                "inputs": {
+                  "VALUE": {
+                    "shadow": {
+                      "type": "math_number",
+                      "id": "count-decl-wert",
+                      "fields": {
+                        "NUM": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "next": {
+            "block": {
+              "type": "codelia_for",
+              "id": "count-schleife",
+              "fields": {
+                "VAR": {
+                  "id": "count-sekunde"
+                }
+              },
+              "inputs": {
+                "VON": {
+                  "shadow": {
+                    "type": "math_number",
+                    "id": "count-schleife-von",
+                    "fields": {
+                      "NUM": 5
+                    }
+                  }
+                },
+                "BIS": {
+                  "shadow": {
+                    "type": "math_number",
+                    "id": "count-schleife-bis",
+                    "fields": {
+                      "NUM": 1
+                    }
+                  }
+                },
+                "SCHRITT": {
+                  "shadow": {
+                    "type": "math_number",
+                    "id": "count-schleife-schritt",
+                    "fields": {
+                      "NUM": 1
+                    }
+                  }
+                },
+                "DO": {
+                  "block": {
+                    "type": "codelia_display_number",
+                    "id": "count-zeige",
+                    "inputs": {
+                      "NUM": {
+                        "block": {
+                          "type": "codelia_var_number_get",
+                          "id": "count-lies",
+                          "fields": {
+                            "VAR": {
+                              "id": "count-sekunde"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "block": {
+                        "type": "codelia_wait",
+                        "id": "count-warte",
+                        "inputs": {
+                          "TIME": {
+                            "shadow": {
+                              "type": "math_number",
+                              "id": "count-warte-zeit",
+                              "fields": {
+                                "NUM": 500
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_display_text",
+                  "id": "count-los",
+                  "inputs": {
+                    "TEXT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "count-los-text",
+                        "fields": {
+                          "TEXT": "Los!"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "geaendertAm": "2026-11-02T09:30:00.000Z",
+  "erweiterungen": [],
+  "zusatzbereiche": []
+}

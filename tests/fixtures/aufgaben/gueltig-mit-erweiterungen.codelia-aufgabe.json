@@ -1,0 +1,131 @@
+{
+  "typ": "codelia-aufgabe",
+  "formatVersion": 1,
+  "id": "fixture-erweiterungen",
+  "titel": "Mit Sensor und Funk",
+  "schritte": [
+    "Miss CO₂ und sende es."
+  ],
+  "kategorien": [
+    "Anzeige",
+    "Sensoren",
+    "Erweiterungen",
+    "Funk"
+  ],
+  "erweiterungen": [
+    "co2"
+  ],
+  "zusatzbereiche": [
+    "funk",
+    "listen"
+  ],
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "codelia_on_start",
+          "id": "start",
+          "next": {
+            "block": {
+              "type": "codelia_radio_group",
+              "id": "hw-gruppe",
+              "inputs": {
+                "GRUPPE": {
+                  "shadow": {
+                    "type": "math_number",
+                    "id": "hw-gruppe-gruppe",
+                    "fields": {
+                      "NUM": 3
+                    }
+                  }
+                }
+              },
+              "next": {
+                "block": {
+                  "type": "codelia_radio_send",
+                  "id": "hw-senden",
+                  "inputs": {
+                    "NACHRICHT": {
+                      "shadow": {
+                        "type": "text",
+                        "id": "hw-senden-nachricht",
+                        "fields": {
+                          "TEXT": "Hallo!"
+                        }
+                      }
+                    }
+                  },
+                  "next": {
+                    "block": {
+                      "type": "codelia_display_number",
+                      "id": "hw-co2",
+                      "inputs": {
+                        "NUM": {
+                          "block": {
+                            "type": "codelia_scd40",
+                            "id": "hw-scd",
+                            "fields": {
+                              "WERT": "co2"
+                            }
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "codelia_motor_fahren",
+                          "id": "hw-motor",
+                          "fields": {
+                            "MOTOR": "M0",
+                            "RICHTUNG": "0"
+                          },
+                          "inputs": {
+                            "TEMPO": {
+                              "shadow": {
+                                "type": "math_number",
+                                "id": "hw-tempo",
+                                "fields": {
+                                  "NUM": 30
+                                }
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "codelia_tone",
+                              "id": "hw-ton",
+                              "inputs": {
+                                "FREQUENZ": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "id": "hw-hz",
+                                    "fields": {
+                                      "NUM": 440
+                                    }
+                                  }
+                                },
+                                "DAUER": {
+                                  "shadow": {
+                                    "type": "math_number",
+                                    "id": "hw-ms",
+                                    "fields": {
+                                      "NUM": 200
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
