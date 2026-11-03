@@ -21,7 +21,7 @@ import {
   funkSenden,
 } from "./bausteine";
 import { lernreihe } from "./lernreihe";
-import type { AufgabenInfo } from "./aufgabe";
+import { pruefsumme, type AufgabenInfo } from "./aufgabe";
 
 /** Angaben, mit denen ein Beispiel Teil der Lernreihe wird (und eine Aufgabenkarte bekommt). */
 export interface ReihenAngaben {
@@ -297,5 +297,8 @@ export function aufgabeAusBeispiel(beispiel: Beispielprogramm): AufgabenInfo | u
     ...(zusatz ? { zusatz } : {}),
     start: beispiel.workspace,
     stufe: beispiel.stufe ?? "standard",
+    // Die Prüfsumme gehört zur Fassung der App: Ändert sich eine Karte, folgen die Projekte der Kinder (siehe App.tsx oeffneAufgabe).
+    fassung: pruefsumme(JSON.stringify([beispiel.name, ziel, schritte, zusatz, beispiel.stufe, beispiel.workspace])),
+    eingebaut: true,
   };
 }

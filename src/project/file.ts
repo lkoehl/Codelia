@@ -13,6 +13,37 @@ import { istStufe } from "../blocks/toolbox";
 import { AUFGABE_TYP, istAufgabeDatei, liesAufgabeDatei, projektAusAufgabe, type AufgabenInfo } from "./aufgabe";
 import { kannMigrieren, migriereAufNeueste } from "./migrationen";
 
+/** Was beim Lesen einer Datei zusätzlich eingestellt oder gemeldet werden kann. */
+export interface ImportOptionen extends PruefOptionen {
+  /** Hier landen Hinweise („Die Aufgabe in diesem Projekt konnte nicht gelesen werden …“); gelesen wird trotzdem. */
+  hinweise?: string[];
+  /** Die Änderungszeit aus der Datei übernehmen (Sicherungen) statt „jetzt“. */
+  behalteZeit?: boolean;
+}
+
+export interface UebersprungenesProjekt {
+  /** Platz in der Sicherung, ab 1. */
+  nummer: number;
+  /** Der Name des Projekts, leer wenn die Datei keinen hat. */
+  name: string;
+  grund: string;
+}
+
+export interface SammlungsOptionen extends ImportOptionen {
+  /** Beschädigte Projekte weglassen, statt die ganze Sicherung abzulehnen; sie landen in `uebersprungen`. */
+  beschaedigteUeberspringen?: boolean;
+  uebersprungen?: UebersprungenesProjekt[];
+}
+
+const beschreibe = (u: UebersprungenesProjekt) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`);
+
+/** Mindestens ein Projekt der Sicherung ist beschädigt. Die Meldung nennt das erste, `beschaedigt` hat alle. */
+export class SammlungBeschaedigtFehler extends Error {
+  constructor(readonly gesamt: number, readonly beschaedigt: readonly UebersprungenesProjekt[]) {
+    super(`Projekt ${beschreibe(beschaedigt[0])} in der Sicherung: ${beschaedigt[0].grund}`);
+  }
+}
+
 export const DATEIENDUNG = ".codelia.json";
 export const SAMMLUNG_DATEIENDUNG = ".codelia-sammlung.json";
 const SAMMLUNG_FORMAT = "codelia-projektsammlung";
@@ -64,7 +95,7 @@ export function exportiereProjektsammlung(projekte: readonly Projekt[], kuerzel 
  *
  * Wirft mit erklärendem Text, wenn die Datei nicht passt.
  */
-export async function importiereProjekt(datei: File, optionen: PruefOptionen = {}): Promise<Projekt> {
+export async function importiereProjekt(datei: File, optionen: ImportOptionen = {}): Promise<Projekt> {
   return (await importiereDatei(datei, optionen)).projekt;
 }
 
@@ -75,24 +106,26 @@ export async function importiereProjekt(datei: File, optionen: PruefOptionen = {
  */
 export async function importiereDatei(
   datei: File,
-  optionen: PruefOptionen = {},
-): Promise<{ projekt: Projekt; ausAufgabendatei: boolean }> {
+  optionen: ImportOptionen = {},
+): Promise<{ projekt: Projekt; ausAufgabendatei: boolean; hinweise: string[] }> {
   const wert = await liesJson(datei);
+  const hinweise = optionen.hinweise ?? [];
   // Eine Aufgabendatei der Lehrkraft wird zu einem neuen Projekt mit Aufgabenkarte.
   if (istAufgabeDatei(wert)) {
-    return { projekt: projektAusAufgabe(liesAufgabeDatei(wert, optionen)), ausAufgabendatei: true };
+    return { projekt: projektAusAufgabe(liesAufgabeDatei(wert, optionen)), ausAufgabendatei: true, hinweise };
   }
   if ((wert as { typ?: unknown } | null)?.typ === SAMMLUNG_FORMAT) {
     throw new Error("Das ist eine Projektsicherung mit mehreren Projekten. Öffne sie im Fenster „Projekte“ mit „Sicherung wiederherstellen“.");
   }
-  return { projekt: projektAusWert(wert, true, optionen), ausAufgabendatei: false };
+  return { projekt: projektAusWert(wert, true, { ...optionen, hinweise }), ausAufgabendatei: false, hinweise };
 }
 
 /**
- * Liest eine vollständige Sicherung. Erst wenn jedes Projekt geprüft wurde,
- * gibt die Funktion etwas zurück; damit entsteht nie eine halbe Wiederherstellung.
+ * Liest eine vollständige Sicherung. Ist ein Projekt darin beschädigt, scheitert sie ganz (mit dem Namen des
+ * Projekts): Es entsteht nie eine halbe Wiederherstellung, von der niemand weiß. Wer sich dafür entscheidet,
+ * bekommt mit `beschaedigteUeberspringen` die übrigen Projekte und in `uebersprungen` die Liste der anderen.
  */
-export async function importiereProjektsammlung(datei: File): Promise<Projekt[]> {
+export async function importiereProjektsammlung(datei: File, optionen: SammlungsOptionen = {}): Promise<Projekt[]> {
   const wert = await liesJson(datei);
   const sammlung = wert as {
     typ?: unknown;
@@ -115,36 +148,76 @@ export async function importiereProjektsammlung(datei: File): Promise<Projekt[]>
   if (sammlung.projekte.length === 0) {
     throw new Error("In dieser Projektsicherung sind keine Projekte enthalten.");
   }
-  return sammlung.projekte.map((p, index) => {
+  const gelesen: Projekt[] = [];
+  const beschaedigt: UebersprungenesProjekt[] = [];
+  sammlung.projekte.forEach((p, index) => {
     try {
-      return projektAusWert(p);
+      gelesen.push(projektAusWert(p, false, { ...optionen, behalteZeit: true }));
     } catch (fehler) {
-      // Bei 25 Projekten in einer Datei muss die Meldung sagen, welches gemeint ist.
       if (fehler instanceof UnbekannteBloeckeFehler || !(fehler instanceof Error)) throw fehler;
       const name = (p as { name?: unknown } | null)?.name;
-      const wer = typeof name === "string" && name.trim() ? `„${name.trim().slice(0, 40)}“` : `Nr. ${index + 1}`;
-      throw new Error(`Projekt ${wer} in der Sicherung: ${fehler.message}`);
+      beschaedigt.push({ nummer: index + 1, name: typeof name === "string" ? name.trim().slice(0, 40) : "", grund: fehler.message });
     }
   });
+  if (beschaedigt.length) {
+    if (!optionen.beschaedigteUeberspringen || gelesen.length === 0) throw new SammlungBeschaedigtFehler(sammlung.projekte.length, beschaedigt);
+    optionen.uebersprungen?.push(...beschaedigt);
+  }
+  return gelesen;
+}
+
+/** „Mein Programm (2)“ und „Mein Programm“ sind für diese Frage derselbe Name. */
+const stamm = (name: string) => name.replace(/ \(\d+\)$/, "");
+
+/**
+ * Trennt Projekte, die es schon gibt (gleicher Inhalt, gleicher Name bis auf ein „ (2)“), von neuen: Wer eine
+ * Sicherung zweimal wiederherstellt, soll nicht alles doppelt haben. Was sich seit der Sicherung geändert hat,
+ * ist ein anderer Inhalt und kommt als eigenes Projekt dazu.
+ */
+export function trenneSchonVorhandene(neue: readonly Projekt[], vorhandene: readonly Projekt[]): { neu: Projekt[]; doppelt: Projekt[] } {
+  const schluessel = (p: Projekt) => `${stamm(p.name)}\u0000${JSON.stringify(p.workspace)}`;
+  const da = new Set(vorhandene.map(schluessel));
+  const neu: Projekt[] = [];
+  const doppelt: Projekt[] = [];
+  for (const projekt of neue) (da.has(schluessel(projekt)) ? doppelt : neu).push(projekt);
+  return { neu, doppelt };
+}
+
+/**
+ * Ein Ersatzzeichen (�) im Text heißt: Die Datei war nicht UTF-8 (ältere Editoren speichern „ANSI“), und die
+ * Umlaute sind beim Lesen schon verloren. Dann lieber ablehnen, als das Projekt mit kaputten Namen zu öffnen.
+ */
+export function pruefeKodierung(text: string): void {
+  if (text.includes("\uFFFD")) {
+    throw new Error("Diese Datei ist nicht als UTF-8 gespeichert: Umlaute und Sonderzeichen darin sind unleserlich. Speichere sie im Editor mit der Kodierung „UTF-8“ und öffne sie noch einmal.");
+  }
 }
 
 async function liesJson(datei: File): Promise<unknown> {
   if (datei.size > 5 * 1024 * 1024) throw new Error("Diese Projektdatei ist zu groß (höchstens 5 MB).");
+  const text = await datei.text().catch(() => "");
+  let wert: unknown;
   try {
-    return JSON.parse(await datei.text());
+    wert = JSON.parse(text);
   } catch {
     throw new Error("Diese Datei lässt sich nicht lesen. Passt sie zu Codelia?");
   }
+  // Erst nach dem Lesen: Eine Binärdatei ist „nicht lesbar“, eine Latin-1-Datei dagegen gültiges JSON mit kaputten Umlauten.
+  pruefeKodierung(text);
+  return wert;
 }
 
 /** Sammlungen bekommen frische ids: Eine Wiederherstellung soll nie still etwas überschreiben. */
-function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptionen = {}): Projekt {
+function projektAusWert(wert: unknown, behalteId = false, optionen: ImportOptionen = {}): Projekt {
   const p = wert as Partial<Projekt> | null;
   if (!p || !p.workspace || typeof p.name !== "string") {
     throw new Error("In dieser Datei steckt kein Codelia-Projekt.");
   }
   const aktuell = migriereAufNeueste(p);
   if (!aktuell) {
+    if (p.formatVersion !== undefined && typeof p.formatVersion !== "number") {
+      throw new Error("Die Formatangabe in dieser Datei ist beschädigt (sie muss eine Zahl sein).");
+    }
     throw new Error(
       `Diese Datei stammt aus einer anderen Fassung von Codelia (Format ${
         p.formatVersion ?? "unbekannt"
@@ -161,17 +234,25 @@ function projektAusWert(wert: unknown, behalteId = false, optionen: PruefOptione
     ...projektBereiche(workspace, p),
     ...(istStufe(p.stufe) ? { stufe: p.stufe } : {}),
     ...aufgabeAusProjekt(p.aufgabe, optionen),
-    geaendertAm: new Date().toISOString(),
+    geaendertAm: optionen.behalteZeit && typeof p.geaendertAm === "string" && !Number.isNaN(Date.parse(p.geaendertAm))
+      ? p.geaendertAm
+      : new Date().toISOString(),
   };
 }
 
-/** Die Aufgabe eines gesicherten Projekts bleibt erhalten; ist sie beschädigt, öffnet das Projekt ohne sie. */
-function aufgabeAusProjekt(wert: unknown, optionen: PruefOptionen): { aufgabe?: AufgabenInfo } {
+/** Die Aufgabe eines gesicherten Projekts bleibt erhalten; ist sie beschädigt, öffnet das Projekt ohne sie, und das wird gemeldet. */
+function aufgabeAusProjekt(wert: unknown, optionen: ImportOptionen): { aufgabe?: AufgabenInfo } {
   if (!wert || typeof wert !== "object") return {};
   try {
     const roh = wert as Partial<AufgabenInfo>;
-    return { aufgabe: liesAufgabeDatei({ ...roh, typ: AUFGABE_TYP, formatVersion: 1, workspace: roh.start }, optionen) };
+    const info = liesAufgabeDatei({ ...roh, typ: AUFGABE_TYP, formatVersion: 1, workspace: roh.start }, optionen);
+    // Prüfsumme, Besitzer und Herkunft gehören zum gespeicherten Projekt und werden beim Lesen nicht neu gebildet.
+    if (typeof roh.fassung === "string") info.fassung = roh.fassung;
+    if (typeof roh.fuer === "string") info.fuer = roh.fuer;
+    if (roh.eingebaut === true) info.eingebaut = true;
+    return { aufgabe: info };
   } catch {
+    optionen.hinweise?.push("Die Aufgabe in diesem Projekt konnte nicht gelesen werden (vielleicht stammt sie aus einer neueren Fassung von Codelia). Das Projekt ist ohne Aufgabenkarte geöffnet.");
     return {};
   }
 }

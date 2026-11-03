@@ -10,7 +10,7 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 | --- | --- | --- |
 | Blöcke und Beispiele | `npm run check:blocks` | Jeder Block und jedes Beispiel erzeugt gültiges Python und gültigen Simulatorcode |
 | Firmware und .hex | `npm run check:hex` | Aufbau der .hex, schneller USB-Weg, Größenfehler |
-| Regressionen (113) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck, Dateinamen |
+| Regressionen (116) | `npm run check:regressions` | Speichern/Laden, Aufgaben, Variablen und Datentypen, Simulator gegen echtes Python (CPython mit Calliope-Attrappe), Lernreihe, Gerätecheck, Dateinamen |
 | Texte der Lernreihe | `npm run check:texte` | Jeder Name in „…“ in den Aufgabenkarten und Lehrkraft-Hinweisen steht wirklich so auf dem Bildschirm; Karten bleiben unter 600 Zeichen |
 | Übertragung ohne Gerät | `npm run check:board` | Die USB-Übertragung gegen eine Nachbildung des Boards (39 Prüfungen), siehe `scripts/fakeboard.md` |
 | Testklasse | `npm run check:klasse` | 182 Dateien (kaputt, riesig, fremde Version …) und eine erzeugte Klasse mit 25 Kindern durch dieselben Wege wie in der App, siehe `tests/fixtures/README.md` |
@@ -28,7 +28,7 @@ Stand: 3. November 2026. Alles hier läuft am Rechner. **Nicht** getestet sind d
 ## Browser-Tests (`tests/e2e`)
 
 - Eigenes Teilprojekt, damit die Abhängigkeiten der App unberührt bleiben. Einmal `npm ci` in `tests/e2e`. Es nimmt das installierte Google Chrome; ohne Chrome `E2E_KANAL=chromium npx playwright install chromium`.
-- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund drei Minuten durch (268 Tests). Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`. Vom Hauptordner aus: `npm run test:e2e`.
+- `npx playwright test` baut die App im Testmodus nach `dist-test`, startet `vite preview` (Port 4173, änderbar mit `E2E_PORT`) und läuft in rund drei Minuten durch (277 Tests). Eine Datei: `npx playwright test tempo`. Bei Fehlern liegen Bild und Ablaufprotokoll in `test-results/`, den Bericht öffnet `npx playwright show-report`. Vom Hauptordner aus: `npm run test:e2e`.
 - `befunde.spec.ts`: ein Test je Fehler, den die unabhängige Prüfung von Phase 5 gefunden hat. Alle schlagen auf dem Stand davor fehl.
 - **Galerie** (`npx playwright test galerie`): acht Bildschirmzustände in vier Größen (Handy, Tablet, Laptop, Beamer) als Bilder in `tests/e2e/galerie/` (`laptop-start.png` …). Dazu `*.zielgroessen.json` (Tippflächen unter 44 Pixel bei Touch) und die Prüfung, dass nichts waagerecht scrollt. Die Bilder sind zum Anschauen da, kein Pixelvergleich.
 - **Barrierefreiheit** (`a11y.spec.ts`): axe-core je Zustand. Bewusst offene Verstöße gehören als `"Zustand: Regel"` in `tests/e2e/a11y-bekannt.json`; neue lassen den Test scheitern. Blockly selbst ist ausgenommen. Axe findet nur einen Teil der Probleme: Tastatur und Screenreader bleiben Handarbeit.
@@ -51,12 +51,13 @@ Im Fenster „Über Codelia“ → „Gerät prüfen“: HTTPS, USB, Offline-Bet
 
 - Eine Reihe von mehr als 201 Blöcken wurde gespeichert, ließ sich aber nicht mehr öffnen oder aus einer Sicherung wiederherstellen; sehr lange Reihen meldeten englisch „Maximum call stack size exceeded“. Jetzt zählen nur verschachtelte Blöcke als Tiefe.
 - Übertragung: Ein zweiter Klick startete eine zweite Übertragung; Abziehen mitten im Flashen ließ die Oberfläche auf „verbunden“ hängen; ein Emoji an der Grenze zweier Schreibstücke wurde zerstört.
+- Phase 2 der Roadmap (Klassenbetrieb): Eine Sicherung scheiterte ganz bei einem beschädigten Projekt und doppelte sich beim zweiten Wiederherstellen; auf gemeinsamen Geräten öffnete eine Aufgabe das Projekt eines anderen Kindes; zwei verschiedene Aufgaben mit derselben Kennung wurden verwechselt; Latin-1-Dateien öffneten mit zerstörten Umlauten; absurde Koordinaten, Steuerzeichen in Texten und gleichnamige Variablen erzeugten Konsolenfehler oder ungültigen Code (`tests/e2e/klassenbetrieb.spec.ts`).
 - Sicherungen: Die Meldung nannte nicht, welches Projekt beschädigt ist; zu alte oder neue Fassungen meldeten „keine Projektsicherung“; alle Sicherungen hießen gleich (jetzt mit Kürzel); eine Sicherung als einzelnes Projekt geöffnet bekam keinen Hinweis; Projektnamen aus Leerzeichen oder mit Steuerzeichen, und zu lange Dateinamen.
 - Simulator: Ganze Zahlen ab etwa 3·10¹³ erschienen mit Nachkommastellen.
 
 ## Stand und Lücken
 
-- Offen, bekannt (`befund` in `tests/fixtures/erwartung.json`, „offen“ in `scripts/fuzz/bekannt.json`, ⚠ in `check:board`): Beim schnellen Weg liest niemand zurück, ob `main.py` unverändert ankam (`zeichenverlust`); eine Sicherung mit einem beschädigten Projekt scheitert ganz; zweimal Wiederherstellen verdoppelt alles; auf einem gemeinsamen Gerät öffnet eine Aufgabe das jüngste Projekt zu dieser Aufgabe, auch das eines anderen Kindes; Latin-1-Dateien werden still zu Ersatzzeichen; Koordinaten wie 1e300 erzeugen Konsolenfehler; zwei Variablen gleichen Namens verschiedener Typen aus einer Datei teilen sich im Python dieselbe Variable.
+- Offen, bekannt („offen“ in `scripts/fuzz/bekannt.json`, ⚠ in `check:board`, `befund` in `tests/fixtures/erwartung.json`): Beim schnellen Weg liest niemand zurück, ob `main.py` unverändert ankam (`zeichenverlust`, wartet auf eine Probe am Gerät); der Simulator weicht in elf Fällen vom Board ab (Phase 4 der Roadmap); eine UTF-16-Datei ohne Kennung öffnet nur Chrome (`utf16le`).
 - Offen aus der Prüfung von Phase 5: Die Zählschleife nimmt beim Hineinziehen die erste vorhandene Zahlvariable.
 - Aus der Galerie: Auf dem Handy belegt der Werkzeugkasten zwei Drittel der Breite. Langsam und Schritt für Schritt sind auf schmalen Bildschirmen mühsam, weil „Weiter“ nur im Simulator-Reiter steht.
 - CI: `.github/workflows/tests.yml` führt `npm run check` und die Browser-Tests (mit Chromium statt Chrome) bei jedem Push und jeder Pull Request aus und hebt Bericht, Fehlerbilder und Galerie als Artefakt auf. Der Workflow ist geschrieben, aber noch nicht auf GitHub gelaufen; dieselben Schritte liefen im frischen Klon grün (macOS, Chrome statt Chromium). Der Deploy (`deploy-synology.yml`) führt nur die schnellen Prüfungen aus.

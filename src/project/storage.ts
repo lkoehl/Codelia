@@ -129,7 +129,7 @@ export function ladeProjekt(id: string): Projekt | null {
  * Schreibt ein Projekt. Wirft, wenn der Speicher voll ist — der Aufrufer muss
  * das dem Kind sagen, statt still nicht zu speichern.
  */
-export function speichereProjekt(projekt: Projekt, optionen: { ueberschreiben?: boolean } = {}): number {
+export function speichereProjekt(projekt: Projekt, optionen: { ueberschreiben?: boolean; behalteZeit?: boolean } = {}): number {
   let abgelegt: number | null | undefined;
   const bisher = speicher.lies(projekt.id);
   if (bisher !== null) {
@@ -151,7 +151,8 @@ export function speichereProjekt(projekt: Projekt, optionen: { ueberschreiben?: 
     ...projekt,
     ...projektBereiche(projekt.workspace, projekt),
     formatVersion: FORMAT_VERSION,
-    geaendertAm: new Date().toISOString(),
+    // Eine wiederhergestellte Sicherung behält die Zeit der letzten Änderung, sonst wären alle Projekte „gerade eben“ geändert.
+    geaendertAm: optionen.behalteZeit && !Number.isNaN(Date.parse(projekt.geaendertAm)) ? projekt.geaendertAm : new Date().toISOString(),
     rev,
   };
   speicher.schreibe(projekt.id, JSON.stringify(vollstaendig));
@@ -172,7 +173,7 @@ export function speichereNeueProjekte(projekte: Projekt[]): void {
         throw new Error("Dieses Projekt existiert bereits.");
       }
       projekt.name = freierName(projekt.name);
-      speichereProjekt(projekt);
+      speichereProjekt(projekt, { behalteZeit: true });
       geschrieben.push(projekt.id);
     }
   } catch {
@@ -248,12 +249,30 @@ export function oeffneStartprojekt(): Projekt | null {
   return erster ? ladeProjekt(erster.id) : null;
 }
 
-/** Gibt es schon ein Projekt zu dieser Aufgabe? Dann wird es wieder geöffnet statt doppelt angelegt. */
-export function findeAufgabenProjekt(aufgabeId: string): string | null {
+export interface AufgabenTreffer {
+  id: string;
+  /** Die gespeicherte Aufgabe hat denselben Inhalt wie die gesuchte (oder eines von beiden kennt noch keine Prüfsumme). */
+  gleicheFassung: boolean;
+}
+
+/**
+ * Gibt es schon ein Projekt zu dieser Aufgabe? Dann wird es wieder geöffnet statt doppelt angelegt.
+ * Gesucht wird nur unter den Projekten desselben Kürzels: Auf einem gemeinsam benutzten Gerät soll niemand das
+ * Projekt eines anderen Kindes bekommen. Ein Projekt mit derselben Fassung gewinnt vor einem mit anderer.
+ */
+export function sucheAufgabenProjekt(aufgabeId: string, fuer = "", fassung?: string): AufgabenTreffer | null {
+  let andere: AufgabenTreffer | null = null;
   for (const eintrag of listeProjekte()) {
-    if (ladeProjekt(eintrag.id)?.aufgabe?.id === aufgabeId) return eintrag.id;
+    const aufgabe = ladeProjekt(eintrag.id)?.aufgabe;
+    if (aufgabe?.id !== aufgabeId || (aufgabe.fuer ?? "") !== fuer) continue;
+    if (!fassung || !aufgabe.fassung || aufgabe.fassung === fassung) return { id: eintrag.id, gleicheFassung: true };
+    andere ??= { id: eintrag.id, gleicheFassung: false };
   }
-  return null;
+  return andere;
+}
+
+export function findeAufgabenProjekt(aufgabeId: string, fuer = ""): string | null {
+  return sucheAufgabenProjekt(aufgabeId, fuer)?.id ?? null;
 }
 
 /** Findet einen freien Namen wie „Mein Programm (2)". */

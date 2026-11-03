@@ -41,6 +41,13 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   Simulator mit Nachkommastellen. Sicherungen: Die Fehlermeldung nennt das beschädigte Projekt, die Datei
   trägt das Kürzel, eine Sicherung als Einzelprojekt geöffnet erklärt, was zu tun ist; Projektnamen werden
   von Steuerzeichen befreit, und lange Namen kürzen den Dateinamen.
+- Klassenbetrieb: Eine Sicherung mit beschädigten Projekten nennt sie und stellt auf Wunsch die übrigen wieder
+  her (auch ohne unbekannte Blöcke); dieselbe Sicherung zweimal legt nichts doppelt an und behält die Zeiten der
+  letzten Änderung. Aufgaben ohne Kennung bekommen sie aus dem Inhalt; dieselbe Kennung mit anderem Inhalt fragt
+  nach (Lernreihe: der Text folgt der App, der Stand bleibt). Mit eingetragenem Kürzel findet jedes Kind auf einem
+  gemeinsam benutzten Gerät seine eigene Aufgabe. Dateien: Latin-1 wird erkannt, absurde Koordinaten und
+  Steuerzeichen in Texten bereinigt, gleichnamige Variablen umbenannt, Funktionsaufrufe ohne Definition abgelehnt;
+  Meldungen sind Deutsch, eine nicht lesbare Aufgabe in einem Projekt wird gemeldet statt still verworfen.
 - Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator),
   Testklasse (182 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und

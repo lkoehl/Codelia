@@ -426,8 +426,8 @@ function baueProjekt(optionen) {
   }
 }
 
-function projektAusAusgang(ausgang, ergebnis, id, name, zeit) {
-  const aufgabe = ausgang.aufgabe ? structuredClone(ausgang.aufgabe) : undefined;
+function projektAusAusgang(ausgang, ergebnis, id, name, zeit, kuerzel) {
+  const aufgabe = ausgang.aufgabe ? { ...structuredClone(ausgang.aufgabe), ...(kuerzel ? { fuer: kuerzel } : {}) } : undefined;
   return {
     id,
     name,
@@ -502,7 +502,7 @@ export function erzeugeKlasse(optionen = {}) {
       const ergebnis = baueProjekt({ zufall: strom, schueler: kind, profil: kind.profil, ausgang, art, zeit });
       const basisName = ausgang.doppelt ? `${ausgang.basisName} Kopie` : ausgang.basisName;
       const name = ausgang.doppelt ? basisName : unordentlicherName(strom, basisName, kind);
-      const projekt = projektAusAusgang(ausgang, ergebnis, strom.uuid(), name, zeit);
+      const projekt = projektAusAusgang(ausgang, ergebnis, strom.uuid(), name, zeit, kind.kuerzel);
       const eintrag = {
         id: projekt.id, name, programm: ausgang.programm, art: ergebnis.art, bearbeitungen: ergebnis.angewandt,
         aufgabeId: projekt.aufgabe?.id ?? null, hatStart: ergebnis.hatStart,

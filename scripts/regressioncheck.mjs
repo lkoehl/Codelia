@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { aufgabeAusBeispiel } from '../src/project/examples.ts';
 import { importiereProjekt, importiereDatei, importiereProjektsammlung, dateinameFuer, sammlungsDateiname } from '../src/project/file.ts';
 import { zahlAlsText } from '../src/sim/values.ts';
+import { pruefsumme } from '../src/project/aufgabe.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf, schraenktEin, speichereAufgabeAlsDatei } from '../src/project/aufgabe.ts';
 import { FORMAT_VERSION, findeAufgabenProjekt, SpeicherKonflikt, loescheProjekt, setzeProjektSpeicher, ladeProjekt, listeProjekte, speichereProjekt, speichereNeueProjekte, oeffneStartprojekt } from '../src/project/storage.ts';
 import { loescheMitWechsel } from '../src/project/actions.ts';
@@ -1023,6 +1024,43 @@ await pruefung('Zahl als Text: Ganze Zahlen bleiben unverändert, Kommazahlen we
   assert.equal(zahlAlsText(0.1 + 0.2), '0.3');
   assert.equal(zahlAlsText(2 / 3), '0.6667');
   assert.equal(zahlAlsText(-0), '0');
+});
+
+await pruefung('Import: gleichnamige Variablen, absurde Koordinaten und Steuerzeichen in Texten werden bereinigt', () => {
+  const programm = {
+    variables: [{ name: 'Wert', id: 'v1', type: 'Zahl' }, { name: 'Wert', id: 'v2', type: 'Text' }, { name: 'Größe', id: 'v3', type: 'Zahl' }, { name: 'Groesse', id: 'v4', type: 'Zahl' }],
+    blocks: { blocks: [{ type: 'codelia_on_start', id: 's1', x: 1e300, y: Number.POSITIVE_INFINITY,
+      next: { block: { type: 'codelia_display_text', id: 't1', inputs: { TEXT: { shadow: { type: 'text', id: 't2', fields: { TEXT: 'a\r\nb\u0000c\rd' } } } } } } }] },
+  };
+  const ergebnis = pruefeArbeitsraum(programm);
+  // Blockly ordnet die Variablen nach Typ; die Reihenfolge zählt hier nicht, nur dass jede einen eigenen Namen hat.
+  assert.deepEqual(ergebnis.variables.map((v) => v.name).sort(), ['Groesse 2', 'Größe', 'Wert', 'Wert 2'], 'Namen, die im Python gleich hießen');
+  assert.equal(ergebnis.variables.find((v) => v.id === 'v2').name, 'Wert 2', 'die später genannte bekommt die Zahl');
+  assert.equal(ergebnis.blocks.blocks[0].x, 100000);
+  assert.equal(ergebnis.blocks.blocks[0].y, 0);
+  assert.equal(ergebnis.blocks.blocks[0].next.block.inputs.TEXT.shadow.fields.TEXT, 'a\nbc\nd');
+  // Der Aufrufer behält sein Objekt unverändert.
+  assert.equal(programm.variables[1].name, 'Wert');
+});
+await pruefung('Import: Funktionen ohne Definition, mit Eingaben oder Rückgabewert werden mit deutscher Meldung abgelehnt', () => {
+  const def = { type: 'procedures_defnoreturn', id: 'd1', fields: { NAME: 'Herz' } };
+  const aufruf = (name) => ({ type: 'procedures_callnoreturn', id: 'c1', extraState: { name } });
+  const mit = (...bloecke) => ({ blocks: { blocks: bloecke } });
+  assert.ok(pruefeArbeitsraum(mit(def, aufruf('Herz'))));
+  assert.throws(() => pruefeArbeitsraum(mit(aufruf('Gibtsnicht'))), /„Gibtsnicht“ wird aufgerufen, ist aber nicht definiert/);
+  assert.throws(() => pruefeArbeitsraum(mit({ type: 'procedures_defreturn', id: 'r1', fields: { NAME: 'x' } })), /Rückgabewert/);
+  assert.throws(() => pruefeArbeitsraum(mit({ ...def, extraState: { params: [{ name: 'x', id: 'p' }] } })), /Eingaben/);
+});
+await pruefung('Aufgabe: Die Prüfsumme ist stabil, die Kennung ohne Angabe daraus abgeleitet', () => {
+  assert.equal(pruefsumme('abc'), pruefsumme('abc'));
+  assert.notEqual(pruefsumme('abc'), pruefsumme('abd'));
+  const ohneKennung = aufgabeJson({ id: undefined });
+  const a1 = liesAufgabeDatei(ohneKennung);
+  const a2 = liesAufgabeDatei(JSON.parse(JSON.stringify(ohneKennung)));
+  assert.match(a1.id, /^h-[0-9a-z]+$/);
+  assert.equal(a1.id, a2.id);
+  assert.equal(a1.fassung, a2.fassung);
+  assert.notEqual(liesAufgabeDatei(aufgabeJson({ id: undefined, titel: 'Anderer Titel' })).fassung, a1.fassung);
 });
 
 // ---------- Gerätecheck ----------

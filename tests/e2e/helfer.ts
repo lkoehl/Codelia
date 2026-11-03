@@ -108,3 +108,27 @@ export interface Projektzustand {
 export function zustand(page: Page): Promise<Projektzustand> {
   return page.evaluate(() => (window as unknown as { __codelia: { zustand(): Projektzustand } }).__codelia.zustand());
 }
+
+/**
+ * Merkt sich jeden Hinweis (`.toast`), der erscheint. Der Hinweis „läuft jetzt auch ohne Internet“ des Service Workers
+ * kann einen anderen überdecken: Wer einen Hinweis prüft, fragt darum diese Liste und nicht die Anzeige.
+ * Muss vor `startApp` aufgerufen werden.
+ */
+export async function merkeHinweise(page: Page): Promise<() => Promise<string[]>> {
+  await page.addInitScript(() => {
+    const gesehen: string[] = [];
+    (window as unknown as { __hinweise: string[] }).__hinweise = gesehen;
+    const lies = () => document.querySelectorAll(".toast").forEach((t) => {
+      const text = t.textContent?.trim();
+      if (text && gesehen[gesehen.length - 1] !== text) gesehen.push(text);
+    });
+    new MutationObserver(lies).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { __hinweise: string[] }).__hinweise);
+}
+
+/** Wartet, bis ein Hinweis mit diesem Text irgendwann erschienen ist. */
+export async function erwarteHinweis(hinweise: () => Promise<string[]>, muster: RegExp | string): Promise<void> {
+  const passt = (t: string) => (typeof muster === "string" ? t.includes(muster) : muster.test(t));
+  await expect.poll(async () => (await hinweise()).some(passt), { message: `kein Hinweis passt zu ${muster}` }).toBe(true);
+}

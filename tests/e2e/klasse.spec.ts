@@ -5,11 +5,11 @@
 // Der Ordner der Dateien lässt sich mit der Umgebungsvariablen FIXTURES angeben.
 //
 // Zuletzt gelaufen mit Chrome 156: alle Prüfungen grün (siehe die Abweichungen unter „chrome“ in erwartung.json).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beobachteFehler, projekteOeffnen, startApp, zustand } from "./helfer";
+import { beobachteFehler, merkeHinweise, projekteOeffnen, startApp, zustand } from "./helfer";
 
 const FIXTURES = process.env.FIXTURES ?? fileURLToPath(new URL("../fixtures/", import.meta.url));
 const leseJson = (pfad: string) => JSON.parse(readFileSync(pfad, "utf8"));
@@ -29,23 +29,7 @@ const erwartung: Eintrag[] = (leseJson(join(FIXTURES, "erwartung.json")) as Eint
  * Meldungen der Konsole, die als Befund in erwartung.json stehen: Bei dieser Datei sind sie erlaubt, andere nicht,
  * und sie müssen auftreten (verschwinden sie, ist der Befund behoben und die Zeile hier zu streichen).
  */
-const ERLAUBTE_KONSOLE: Record<string, RegExp> = {
-  "projekte/koordinaten-extrem.codelia.json": /<g> attribute transform: Expected number/,
-};
-
-/** Merkt sich jeden Hinweis (.toast): Der Hinweis „läuft jetzt auch ohne Internet“ kann einen anderen überdecken. */
-async function merkeHinweise(page: Page): Promise<() => Promise<string[]>> {
-  await page.addInitScript(() => {
-    const gesehen: string[] = [];
-    (window as unknown as { __hinweise: string[] }).__hinweise = gesehen;
-    const lies = () => document.querySelectorAll(".toast").forEach((t) => {
-      const text = t.textContent?.trim();
-      if (text && gesehen[gesehen.length - 1] !== text) gesehen.push(text);
-    });
-    new MutationObserver(lies).observe(document, { subtree: true, childList: true, characterData: true });
-  });
-  return () => page.evaluate(() => (window as unknown as { __hinweise: string[] }).__hinweise);
-}
+const ERLAUBTE_KONSOLE: Record<string, RegExp> = {};
 
 // ---------- Der Browserspeicher einer Klasse, aus tests/fixtures/sammlungen/klasse-25 ----------
 
@@ -137,7 +121,15 @@ for (const e of erwartung.filter((x) => !x.importierbar)) {
       }
     } else {
       const muster = new RegExp(e.meldungMuster!, "u");
-      await expect.poll(async () => (await hinweise()).some((t) => muster.test(t)), { message: `kein Hinweis passt zu /${e.meldungMuster}/` }).toBe(true);
+      // Sicherungen, in denen nur ein Teil der Projekte unbrauchbar ist, öffnen eine Rückfrage (die übrigen wiederherstellen?).
+      // Dort steht „Name: Grund“ ohne das „Projekt … in der Sicherung:“ der Meldung.
+      const grund = new RegExp(e.meldungMuster!.replace(/^Projekt \.\* in der Sicherung: (\.\*)?/, ""), "u");
+      const frage = page.getByRole("alertdialog");
+      await expect.poll(async () => {
+        if ((await hinweise()).some((t) => muster.test(t))) return true;
+        return (await frage.count()) > 0 && grund.test(await frage.innerText());
+      }, { message: `kein Hinweis und keine Rückfrage passt zu /${e.meldungMuster}/` }).toBe(true);
+      if (await frage.count()) await frage.getByRole("button", { name: "Abbrechen" }).click();
       expect((await zustand(page)).projekte).toBe(vorher); // nichts wurde angelegt
     }
     // Beim Prüfen kaputter Blöcke meldet Blockly selbst etwas in die Konsole (englisch); davon abgesehen bleibt sie leer.

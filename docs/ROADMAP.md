@@ -18,18 +18,19 @@ Ergebnis (3. November 2026):
 
 ## Phase 2 — Daten und Klassenbetrieb (M–L)
 
-Leitplanke: nichts geht verloren, auch bei vielen Kindern und gemeinsamen Geräten. Grundlage sind die 18 `befund`-Einträge in `tests/fixtures/erwartung.json`.
+Leitplanke: nichts geht verloren, auch bei vielen Kindern und gemeinsamen Geräten. Grundlage waren die 18 `befund`-Einträge in `tests/fixtures/erwartung.json`; 17 sind behoben, der letzte (`utf16le`) hängt am Browser und ist dokumentiert.
 
-- [ ] Sicherung: beschädigtes Projekt überspringen und nennen; unbekannte Blöcke auch hier weglassbar; doppeltes Wiederherstellen erkennen; Änderungszeiten bleiben
-- [ ] Aufgaben: gleiche oder fehlende Kennung, beschädigte Aufgabe in einem Projekt (heute still verworfen), geänderte Fassung erkennen; auf gemeinsamen Geräten das Projekt des eigenen Kürzels öffnen
-- [ ] Import härten: Latin-1, absurde Koordinaten, gleichnamige Variablen verschiedener Typen, Zeilenende und Nullzeichen in Texten, Aufruf ohne Definition, englische Blockly-Meldungen, „Format 4, erwartet 4“
-- [ ] Schneller USB-Weg liest `main.py` zurück und flasht bei Abweichung ganz (am Fakeboard testbar; kann das Gerät nicht lesen, bleibt der bisherige Weg)
+- [x] Sicherung: beschädigtes Projekt überspringen und nennen (Rückfrage); unbekannte Blöcke auch hier weglassbar; doppeltes Wiederherstellen erkennen; Änderungszeiten bleiben; Dateiname mit Kürzel
+- [x] Aufgaben: Kennung aus dem Inhalt, wenn sie fehlt; Prüfsumme (`fassung`): gleiche Kennung mit anderem Inhalt fragt nach (Lernreihe: Karte folgt der App, Stand bleibt); Besitzer-Kürzel (`fuer`): auf gemeinsamen Geräten findet jedes Kind seine eigene; beschädigte Aufgabe in einem Projekt wird gemeldet; Blocknamen werden gegen vorhandene Blöcke geprüft
+- [x] Import gehärtet: Latin-1 erkannt, Koordinaten begrenzt, gleichnamige Variablen umbenannt, Steuerzeichen in Texten entfernt, Aufruf ohne Definition und Funktionen mit Eingaben oder Rückgabewert abgelehnt, Blockly-Meldungen auf Deutsch, Formatangabe als Text erklärt
+- [ ] Schneller USB-Weg liest `main.py` zurück: **verschoben in Phase 3**. Ob `os.size` am echten Gerät antwortet, ist ungeprüft; Phase 3 baut dafür eine Probe, danach wird das Zurücklesen scharf geschaltet
 
 ## Phase 3 — Hardware-Übergabepaket (S–M)
 
 Früh, damit jederzeit parallel am Gerät getestet werden kann.
 
 - [ ] `docs/HARDWARETEST.md`: Protokollbogen für Calliope mini 3, iPad, Chromebook (Schritt, Erwartung, Ergebnis), nach Risiko geordnet
+- [ ] Probe für das Zurücklesen (`print(os.size("main.py"))` in der rohen REPL) und, wenn sie am Gerät antwortet, Zurücklesen im schnellen Weg mit Rückfall auf Vollflash
 - [ ] „Bericht kopieren“ im Gerätecheck und „Übertragungsprotokoll kopieren“: Text zum Einfügen in den Chat, damit sich Ergebnisse ohne Gerät auswerten lassen
 
 ## Phase 4 — Simulator gleich Board (M)

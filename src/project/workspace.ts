@@ -1,4 +1,38 @@
 import * as Blockly from "blockly";
+import { sichererName } from "../blocks/namen";
+import { FUNKTION_AUFRUFEN, FUNKTION_DEFINIEREN } from "../blocks/funktionen";
+
+/** Eine Meldung, die für Kinder und Lehrkräfte geschrieben ist (anders als Fehler aus Blockly selbst, die Englisch sind). */
+class ProjektFehler extends Error {}
+
+/** Funktionen mit Eingaben oder Rückgabewert gibt es in Codelia nicht; Generatoren und Simulator kennen sie nicht. */
+const FUNKTIONSBLOECKE_MIT_RUECKGABE = new Set(["procedures_defreturn", "procedures_callreturn", "procedures_ifreturn"]);
+
+const KOORDINATEN_GRENZE = 100000;
+
+/** Wagenrücklauf und Steuerzeichen in Texten machen Python- und JavaScript-Code ungültig und kommen nur aus von Hand veränderten Dateien. */
+function saeubereText(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+}
+
+function klemmeKoordinate(wert: unknown): number {
+  return typeof wert === "number" && Number.isFinite(wert) ? Math.max(-KOORDINATEN_GRENZE, Math.min(KOORDINATEN_GRENZE, wert)) : 0;
+}
+
+/** Zwei Variablen, die im erzeugten Python denselben Namen bekämen („Größe“ und „Groesse“), bekommen verschiedene. */
+function macheVariablenNamenEindeutig(variablen: unknown): void {
+  if (!Array.isArray(variablen)) return;
+  const belegt = new Set<string>();
+  for (const variable of variablen) {
+    if (!objekt(variable) || typeof variable.name !== "string") continue;
+    let name = variable.name;
+    for (let n = 2; belegt.has(sichererName(name).toLowerCase()); n++) name = `${variable.name} ${n}`;
+    variable.name = name;
+    belegt.add(sichererName(name).toLowerCase());
+  }
+}
 
 function objekt(wert: unknown): wert is Record<string, unknown> {
   return !!wert && typeof wert === "object" && !Array.isArray(wert);
@@ -18,7 +52,7 @@ export interface PruefOptionen {
 /** Das Projekt enthält Blöcke aus einer anderen Version von Codelia. */
 export class UnbekannteBloeckeFehler extends Error {
   constructor(readonly anzahl: number) {
-    super(`Dieses Projekt enthält ${anzahl === 1 ? "einen Block" : `${anzahl} Blöcke`}, die diese Version nicht kennt.`);
+    super(`Dieses Projekt enthält ${anzahl === 1 ? "einen Block, den" : `${anzahl} Blöcke, die`} diese Version nicht kennt.`);
   }
 }
 
@@ -78,8 +112,29 @@ export function pruefeArbeitsraum(wert: unknown, optionen: PruefOptionen = {}): 
   }
 }
 
+/** Aufrufe brauchen eine Definition, und Funktionen mit Eingaben oder Rückgabewert gibt es nicht: sonst scheitert das Programm erst beim Ausprobieren, auf Board und Simulator verschieden. */
+function pruefeFunktionen(bloecke: Record<string, unknown>[]): void {
+  const definiert = new Set<string>();
+  for (const block of bloecke) {
+    if (block.type === FUNKTION_DEFINIEREN && objekt(block.fields) && typeof block.fields.NAME === "string") definiert.add(block.fields.NAME);
+  }
+  for (const block of bloecke) {
+    const zustand = objekt(block.extraState) ? block.extraState : {};
+    if (typeof block.type === "string" && FUNKTIONSBLOECKE_MIT_RUECKGABE.has(block.type)) {
+      throw new ProjektFehler("Funktionen mit Rückgabewert gibt es in Codelia nicht.");
+    }
+    if ((block.type === FUNKTION_DEFINIEREN || block.type === FUNKTION_AUFRUFEN) && Array.isArray(zustand.params) && zustand.params.length > 0) {
+      throw new ProjektFehler("Funktionen mit Eingaben gibt es in Codelia nicht.");
+    }
+    if (block.type === FUNKTION_AUFRUFEN) {
+      const name = typeof zustand.name === "string" ? zustand.name : "";
+      if (!definiert.has(name)) throw new ProjektFehler(`Die Funktion „${name}“ wird aufgerufen, ist aber nicht definiert.`);
+    }
+  }
+}
+
 function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object {
-  if (!objekt(wert)) throw new Error("In dieser Datei fehlt ein gültiger Arbeitsraum.");
+  if (!objekt(wert)) throw new ProjektFehler("In dieser Datei fehlt ein gültiger Arbeitsraum.");
   const gekuerzt = entferneUnbekannteBloecke(wert);
   if (gekuerzt.anzahl > 0 && !optionen.unbekannteWeglassen) throw new UnbekannteBloeckeFehler(gekuerzt.anzahl);
   wert = optionen.unbekannteWeglassen ? gekuerzt.workspace : structuredClone(wert);
@@ -95,33 +150,45 @@ function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object
   function blockPruefen(erster: unknown, tiefe = 0, live = true): void {
     let block: unknown = erster;
     while (block !== undefined) {
-      if (++anzahl > 5000 || tiefe > 200) throw new Error("Dieses Projekt ist zu groß oder zu tief verschachtelt.");
+      if (++anzahl > 5000 || tiefe > 200) throw new ProjektFehler("Dieses Projekt ist zu groß oder zu tief verschachtelt.");
       if (!objekt(block) || typeof block.type !== "string" || !Object.hasOwn(Blockly.Blocks, block.type)) {
-        throw new Error("Dieses Projekt enthält einen unbekannten oder beschädigten Block.");
+        throw new ProjektFehler("Dieses Projekt enthält einen unbekannten oder beschädigten Block.");
       }
       block.id ??= Blockly.utils.idGenerator.genUid();
       if (typeof block.id !== "string" || !BLOCK_ID_ZEICHEN.test(block.id) || ids.has(block.id)) {
-        throw new Error("Dieses Projekt enthält ungültige Block-IDs.");
+        throw new ProjektFehler("Dieses Projekt enthält ungültige Block-IDs.");
       }
       ids.add(block.id);
       if (live) liveBloecke.push(block);
-      if (block.fields !== undefined && !objekt(block.fields)) throw new Error("Die Felder eines Blocks sind beschädigt.");
+      if (block.fields !== undefined && !objekt(block.fields)) throw new ProjektFehler("Die Felder eines Blocks sind beschädigt.");
+      if (objekt(block.fields)) {
+        for (const [name, wert] of Object.entries(block.fields)) if (typeof wert === "string") block.fields[name] = saeubereText(wert);
+      }
       if (block.inputs !== undefined) {
-        if (!objekt(block.inputs)) throw new Error("Die Eingaben eines Blocks sind beschädigt.");
+        if (!objekt(block.inputs)) throw new ProjektFehler("Die Eingaben eines Blocks sind beschädigt.");
         for (const input of Object.values(block.inputs)) {
-          if (!objekt(input)) throw new Error("Eine Blockverbindung ist beschädigt.");
+          if (!objekt(input)) throw new ProjektFehler("Eine Blockverbindung ist beschädigt.");
           if (input.block !== undefined) blockPruefen(input.block, tiefe + 1, live);
           if (input.shadow !== undefined) blockPruefen(input.shadow, tiefe + 1, live && input.block === undefined);
         }
       }
       if (block.next === undefined) break;
-      if (!objekt(block.next) || !block.next.block) throw new Error("Eine Blockverbindung ist beschädigt.");
+      if (!objekt(block.next) || !block.next.block) throw new ProjektFehler("Eine Blockverbindung ist beschädigt.");
       block = block.next.block;
     }
   }
   if (daten.blocks !== undefined) {
-    if (!objekt(daten.blocks) || !Array.isArray(daten.blocks.blocks)) throw new Error("Die Blockliste ist beschädigt.");
-    daten.blocks.blocks.forEach((block) => blockPruefen(block));
+    if (!objekt(daten.blocks) || !Array.isArray(daten.blocks.blocks)) throw new ProjektFehler("Die Blockliste ist beschädigt.");
+    daten.blocks.blocks.forEach((block) => {
+      // Nur Blöcke ganz oben haben einen Ort; 1e300 oder „Unendlich“ lässt Blockly im Browser Fehler melden.
+      if (objekt(block)) {
+        if (block.x !== undefined) block.x = klemmeKoordinate(block.x);
+        if (block.y !== undefined) block.y = klemmeKoordinate(block.y);
+      }
+      blockPruefen(block);
+    });
+    macheVariablenNamenEindeutig(daten.variables);
+    pruefeFunktionen(liveBloecke);
   }
   const test = new Blockly.Workspace();
   Blockly.Events.disable();
@@ -131,35 +198,38 @@ function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object
     // Beim Import dürfen solche Teile nicht stillschweigend verschwinden.
     for (const original of liveBloecke) {
       const block = test.getBlockById(original.id as string);
-      if (!block) throw new Error("Ein Block konnte nicht vollständig geladen werden.");
+      if (!block) throw new ProjektFehler("Ein Block konnte nicht vollständig geladen werden.");
       for (const [name, quelle] of Object.entries((original.inputs ?? {}) as object)) {
         const input = block.getInput(name);
-        if (!input) throw new Error(`Der Block „${block.type}“ hat keine Eingabe „${name}“.`);
+        if (!input) throw new ProjektFehler(`Der Block „${block.type}“ hat keine Eingabe „${name}“.`);
         const verbindung = quelle as { block?: { id: string }; shadow?: { id: string } };
         const ziel = verbindung.block ?? verbindung.shadow;
         if (ziel && input.connection?.targetBlock()?.id !== ziel.id) {
-          throw new Error("Zwei Blöcke passen an dieser Verbindung nicht zusammen.");
+          throw new ProjektFehler("Zwei Blöcke passen an dieser Verbindung nicht zusammen.");
         }
       }
       const naechster = original.next as { block: { id: string } } | undefined;
       if (naechster && block.getNextBlock()?.id !== naechster.block.id) {
-        throw new Error("Die Reihenfolge der Blöcke konnte nicht vollständig geladen werden.");
+        throw new ProjektFehler("Die Reihenfolge der Blöcke konnte nicht vollständig geladen werden.");
       }
       for (const [name, erwartet] of Object.entries((original.fields ?? {}) as object)) {
         const feld = block.getField(name);
-        if (!feld) throw new Error(`Der Block „${block.type}“ hat kein Feld „${name}“.`);
+        if (!feld) throw new ProjektFehler(`Der Block „${block.type}“ hat kein Feld „${name}“.`);
         if ((typeof erwartet === "string" || typeof erwartet === "number" || typeof erwartet === "boolean") &&
             String(feld.getValue()).toLowerCase() !== String(erwartet).toLowerCase()) {
-          throw new Error(`Der Wert im Feld „${name}“ ist ungültig.`);
+          throw new ProjektFehler(`Der Wert im Feld „${name}“ ist ungültig.`);
         }
       }
     }
     if (test.getBlocksByType("codelia_on_start", false).length > 1) {
-      throw new Error("Ein Projekt darf nur einen „Beim Start“-Block enthalten.");
+      throw new ProjektFehler("Ein Projekt darf nur einen „Beim Start“-Block enthalten.");
     }
     return Blockly.serialization.workspaces.save(test);
   } catch (error) {
-    throw new Error("Dieses Projekt lässt sich nicht öffnen. " + (error instanceof Error ? error.message : "Die Blöcke sind beschädigt."));
+    if (error instanceof RangeError) throw error;
+    if (error instanceof ProjektFehler) throw new Error("Dieses Projekt lässt sich nicht öffnen. " + error.message);
+    // Alles andere kommt aus Blockly selbst: auf Englisch und für ein Kind nicht zu verstehen.
+    throw new Error("Dieses Projekt lässt sich nicht öffnen. Die Blöcke darin sind beschädigt oder passen nicht zusammen.", { cause: error });
   } finally {
     test.dispose();
     Blockly.Events.enable();

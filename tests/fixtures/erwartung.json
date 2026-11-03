@@ -31,16 +31,9 @@
   },
   {
     "datei": "aufgaben/bloecke-unbekannter-typ.codelia-aufgabe.json",
-    "importierbar": true,
-    "bemerkung": "Ein Blockname, den es nicht gibt, aber der Schreibweise nach möglich wäre.",
-    "erwartet": {
-      "aufgabe": {
-        "bloecke": [
-          "gibt_es_nicht"
-        ]
-      }
-    },
-    "befund": "Blocknamen werden nur auf ihre Schreibweise geprüft, nicht gegen die vorhandenen Blöcke. Steht in „bloecke“ nur ein Tippfehler oder ein Block, den es nicht mehr gibt, bleibt der Werkzeugkasten leer (baueWerkzeugkasten liefert []). Für „kategorien“ lehnt liesAufgabeDatei das inzwischen ab, für „bloecke“ noch nicht."
+    "importierbar": false,
+    "bemerkung": "Ein Blockname, den es nicht gibt, aber der Schreibweise nach möglich wäre: Die Aufgabe wird abgelehnt, sonst bliebe der Werkzeugkasten leer.",
+    "meldungMuster": "Blöcke, die Codelia nicht kennt"
   },
   {
     "datei": "aufgaben/bloecke-ungueltige-namen.codelia-aufgabe.json",
@@ -90,9 +83,8 @@
   {
     "datei": "aufgaben/format-als-text.codelia-aufgabe.json",
     "importierbar": false,
-    "meldungMuster": "Format 1",
-    "bemerkung": "formatVersion ist der Text \"1\".",
-    "befund": "Wie bei Projekten: Der Text \"1\" gilt nicht als die Zahl 1, die Meldung nennt aber „Format 1“ (aufgabe.ts liesAufgabeDatei)."
+    "meldungMuster": "Formatangabe",
+    "bemerkung": "formatVersion ist der Text \"1\"."
   },
   {
     "datei": "aufgaben/format-fehlt.codelia-aufgabe.json",
@@ -103,28 +95,26 @@
   {
     "datei": "aufgaben/gleiche-kennung-a.codelia-aufgabe.json",
     "importierbar": true,
-    "bemerkung": "Erste von zwei verschiedenen Aufgaben mit derselben Kennung (etwa eine kopierte und von Hand geänderte Datei).",
+    "bemerkung": "Erste von zwei verschiedenen Aufgaben mit derselben Kennung (etwa eine kopierte und von Hand geänderte Datei). Die Prüfsumme (fassung) unterscheidet sie: Die App fragt, welche gemeint ist (siehe die Prüfung „Zwei Aufgaben mit derselben Kennung“).",
     "erwartet": {
       "name": "Würfel (Fassung 1)",
       "aufgabe": {
         "id": "fixture-gleiche-kennung",
         "titel": "Würfel (Fassung 1)"
       }
-    },
-    "befund": "Zwei verschiedene Aufgaben mit derselben Kennung gelten als dieselbe: Wer die erste geöffnet hat, bekommt beim Öffnen der zweiten sein Projekt der ersten zurück („Du arbeitest schon an dieser Aufgabe“), die zweite entsteht nie (App.tsx oeffneAufgabe, storage.ts findeAufgabenProjekt). Die Datei aus dem Editor bekommt bei jedem Speichern eine neue Kennung; es trifft nur kopierte und von Hand geänderte Dateien. In docs/TESTEN.md als offen bekannt."
+    }
   },
   {
     "datei": "aufgaben/gleiche-kennung-b.codelia-aufgabe.json",
     "importierbar": true,
-    "bemerkung": "Zweite von zwei verschiedenen Aufgaben mit derselben Kennung wie gleiche-kennung-a.",
+    "bemerkung": "Zweite von zwei verschiedenen Aufgaben mit derselben Kennung wie gleiche-kennung-a. Die Prüfsumme (fassung) unterscheidet sie: Die App fragt, welche gemeint ist (siehe die Prüfung „Zwei Aufgaben mit derselben Kennung“).",
     "erwartet": {
       "name": "Würfel (Fassung 2)",
       "aufgabe": {
         "id": "fixture-gleiche-kennung",
         "titel": "Würfel (Fassung 2)"
       }
-    },
-    "befund": "Siehe aufgaben/gleiche-kennung-a: Wer die erste Aufgabe schon geöffnet hat, sieht die zweite nie."
+    }
   },
   {
     "datei": "aufgaben/gueltig-eingeschraenkt-einzelne-bloecke.codelia-aufgabe.json",
@@ -230,13 +220,12 @@
   {
     "datei": "aufgaben/gueltig-ohne-kennung.codelia-aufgabe.json",
     "importierbar": true,
-    "bemerkung": "Eine handgeschriebene Aufgabe ohne Kennung.",
+    "bemerkung": "Eine handgeschriebene Aufgabe ohne Kennung: Die Kennung entsteht aus dem Inhalt („h-…“), beim zweiten Öffnen ist es dieselbe.",
     "erwartet": {
       "aufgabe": {
-        "id": "frisch"
+        "id": "abgeleitet"
       }
-    },
-    "befund": "Ohne Kennung bekommt jede Öffnung der Datei eine neue zufällige Kennung: Dieselbe Aufgabe wird mehrfach angelegt statt wiedergefunden (aufgabe.ts liesAufgabeDatei, neueId). Die Aufgabendatei aus dem Editor schreibt immer eine Kennung."
+    }
   },
   {
     "datei": "aufgaben/gueltig-text-wird-gekuerzt.codelia-aufgabe.json",
@@ -373,7 +362,6 @@
           "Anzeige"
         ],
         "bloecke": [
-          "__proto__",
           "controls_if"
         ]
       }
@@ -508,7 +496,8 @@
     "importierbar": true,
     "bemerkung": "Das Aufgabenfeld ist eine Liste: Das Projekt öffnet ohne Aufgabe.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
@@ -522,18 +511,19 @@
   {
     "datei": "projekte/aufgabe-nur-unbekannte-bereiche.codelia.json",
     "importierbar": true,
-    "bemerkung": "Die gespeicherte Aufgabe kennt nur Bereiche, die diese Fassung nicht hat: Das Projekt öffnet ohne Aufgabe.",
+    "bemerkung": "Die gespeicherte Aufgabe kennt nur Bereiche, die diese Fassung nicht hat: Das Projekt öffnet ohne Aufgabe. Das Projekt öffnet ohne Aufgabe, und die App sagt es dazu.",
     "erwartet": {
-      "aufgabe": false
-    },
-    "befund": "Wie bei aufgabe-start-unbekannter-block: Die Aufgabe geht still verloren, wenn die Fassung keinen der gespeicherten Bereiche kennt (etwa nach einer Umbenennung in einer neueren Fassung). Das Kind sieht ein Projekt ohne Aufgabenkarte und ohne Einschränkung, ohne zu erfahren, warum (file.ts aufgabeAusProjekt)."
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
+    }
   },
   {
     "datei": "projekte/aufgabe-ohne-titel.codelia.json",
     "importierbar": true,
     "bemerkung": "Der Aufgabe fehlt der Titel: Das Projekt öffnet ohne Aufgabe.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
@@ -541,7 +531,8 @@
     "importierbar": true,
     "bemerkung": "Die Schritte sind ein Text: Das Projekt öffnet ohne Aufgabe.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
@@ -549,7 +540,8 @@
     "importierbar": true,
     "bemerkung": "Das Startprogramm der gespeicherten Aufgabe hat eine ungültige Block-ID: Das Projekt öffnet, die Aufgabe fällt weg.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
@@ -557,24 +549,26 @@
     "importierbar": true,
     "bemerkung": "Der Aufgabe fehlt das Startprogramm: Das Projekt öffnet ohne Aufgabe.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
     "datei": "projekte/aufgabe-start-unbekannter-block.codelia.json",
     "importierbar": true,
-    "bemerkung": "Das Startprogramm der Aufgabe enthält einen unbekannten Block: Das Projekt öffnet ohne Aufgabe.",
+    "bemerkung": "Das Startprogramm der Aufgabe enthält einen unbekannten Block: Das Projekt öffnet ohne Aufgabe. Das Projekt öffnet ohne Aufgabe, und die App sagt es dazu.",
     "erwartet": {
-      "aufgabe": false
-    },
-    "befund": "Eine beschädigte oder zu neue Aufgabe wird still verworfen: Das Kind verliert Aufgabenkarte, „Zurücksetzen“ und die Einschränkung des Werkzeugkastens ohne Hinweis (file.ts aufgabeAusProjekt). Zumindest ein Hinweis beim Öffnen wäre ehrlicher."
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
+    }
   },
   {
     "datei": "projekte/aufgabe-zu-viele-schritte.codelia.json",
     "importierbar": true,
     "bemerkung": "21 Schritte: Das Projekt öffnet ohne Aufgabe.",
     "erwartet": {
-      "aufgabe": false
+      "aufgabe": false,
+      "hinweis": "Aufgabe in diesem Projekt konnte nicht gelesen werden"
     }
   },
   {
@@ -730,9 +724,8 @@
   {
     "datei": "projekte/eingabe-unbekannt.codelia.json",
     "importierbar": false,
-    "meldungMuster": "lässt sich nicht öffnen",
-    "bemerkung": "Eine Eingabe, die der Block nicht hat.",
-    "befund": "Die Meldung enthält englischen Blockly-Text (Dieses Projekt lässt sich nicht öffnen. The block … missing …); die deutsche Prüfung in workspace.ts kommt nicht zum Zug, weil Blockly vorher wirft."
+    "meldungMuster": "Blöcke darin sind beschädigt oder passen nicht zusammen",
+    "bemerkung": "Eine Eingabe, die der Block nicht hat."
   },
   {
     "datei": "projekte/eingaben-kein-objekt.codelia.json",
@@ -743,9 +736,8 @@
   {
     "datei": "projekte/falsche-verbindung.codelia.json",
     "importierbar": false,
-    "meldungMuster": "lässt sich nicht öffnen",
-    "bemerkung": "Ein Textblock in einer Zahleneingabe.",
-    "befund": "Die Meldung enthält englischen Blockly-Text (Dieses Projekt lässt sich nicht öffnen. The block … missing …); die deutsche Prüfung in workspace.ts kommt nicht zum Zug, weil Blockly vorher wirft."
+    "meldungMuster": "Blöcke darin sind beschädigt oder passen nicht zusammen",
+    "bemerkung": "Ein Textblock in einer Zahleneingabe."
   },
   {
     "datei": "projekte/feld-unbekannt.codelia.json",
@@ -774,9 +766,8 @@
   {
     "datei": "projekte/format-als-text.codelia.json",
     "importierbar": false,
-    "meldungMuster": "anderen Fassung von Codelia",
-    "bemerkung": "formatVersion ist der Text \"4\" statt der Zahl 4.",
-    "befund": "Die Meldung lautet „Format 4, erwartet 4“ und widerspricht sich, weil der Text \"4\" nicht als Zahl gilt (file.ts projektAusWert)."
+    "meldungMuster": "Formatangabe",
+    "bemerkung": "formatVersion ist der Text \"4\" statt der Zahl 4."
   },
   {
     "datei": "projekte/format-fehlt.codelia.json",
@@ -998,12 +989,9 @@
   },
   {
     "datei": "projekte/funktion-ohne-definition.codelia.json",
-    "importierbar": true,
-    "bemerkung": "Aufruf einer Funktion, die es nicht gibt. Importierbar; beim Ausprobieren scheitert der Simulator mit einem JavaScript-Fehler.",
-    "erwartet": {
-      "lauf": "ReferenceError"
-    },
-    "befund": "Der Aufruf einer nicht definierten Funktion wird importiert. Im Simulator erscheint „Das Programm ist stehen geblieben: gibtsnicht is not defined“ (JavaScript-Text), auf dem Board ein NameError. In der Oberfläche entsteht das nicht: Blockly löscht die Aufrufe mit der Definition."
+    "importierbar": false,
+    "bemerkung": "Aufruf einer Funktion, die es nicht gibt (von Hand veränderte Datei; im Editor löscht Blockly die Aufrufe mit der Definition). Die Datei wird mit einer deutschen Meldung abgelehnt.",
+    "meldungMuster": "wird aufgerufen, ist aber nicht definiert"
   },
   {
     "datei": "projekte/gross-ueber-5mb.codelia.json",
@@ -1093,21 +1081,14 @@
   },
   {
     "datei": "projekte/kodierung-latin1.codelia.json",
-    "importierbar": true,
-    "bemerkung": "Als Latin-1 („ANSI“) gespeichert statt als UTF-8: Die Umlaute im Namen werden zu Ersatzzeichen.",
-    "erwartet": {
-      "name": "Gr��e ����"
-    },
-    "befund": "Eine Datei in Latin-1/ANSI (ältere Editoren speichern so) wird als UTF-8 gelesen: Umlaute im Namen und in Texten werden still zu U+FFFD. Fix: beim Lesen auf U+FFFD prüfen und melden („Bitte als UTF-8 speichern“)."
+    "importierbar": false,
+    "bemerkung": "Als Latin-1 („ANSI“) gespeichert statt als UTF-8: Die Datei wird mit einem Hinweis zur Kodierung abgelehnt, statt mit zerstörten Umlauten zu öffnen.",
+    "meldungMuster": "nicht als UTF-8 gespeichert"
   },
   {
     "datei": "projekte/koordinaten-extrem.codelia.json",
     "importierbar": true,
-    "bemerkung": "Koordinaten 1e999 (Unendlich) und 1e300. Beim Speichern als JSON wird aus Unendlich null und beim Öffnen 0; danach ist die Datei stabil.",
-    "erwartet": {
-      "rundwegStabil": false
-    },
-    "befund": "Die Datei öffnet sich, aber im Browser meldet Blockly in der Konsole dreimal „<g> attribute transform: Expected number“ (Koordinaten Infinity und 1e+300). Der Import prüft x und y nicht (workspace.ts pruefeArbeitsraum). Fix: Koordinaten beim Import auf einen sinnvollen Bereich begrenzen."
+    "bemerkung": "Koordinaten 1e999 (Unendlich) und 1e300: Beim Öffnen werden sie auf den Bereich ±100000 begrenzt (Unendlich wird 0); Blockly meldet nichts mehr."
   },
   {
     "datei": "projekte/leer-0-bytes.codelia.json",
@@ -1267,11 +1248,7 @@
   {
     "datei": "projekte/text-nullzeichen.codelia.json",
     "importierbar": true,
-    "bemerkung": "Ein Textblock mit dem Nullzeichen: angenommen, Python kann den Code nicht lesen.",
-    "erwartet": {
-      "code": "ungueltig"
-    },
-    "befund": "Das Nullzeichen in einem Text führt zu Python-Code, den auch CPython ablehnt („source code string cannot contain null bytes“). Wie beim Wagenrücklauf: nur aus Dateien von Hand."
+    "bemerkung": "Ein Textblock mit dem Nullzeichen: Das Zeichen wird beim Öffnen entfernt, der erzeugte Code ist gültig."
   },
   {
     "datei": "projekte/text-sonderzeichen.codelia.json",
@@ -1281,11 +1258,7 @@
   {
     "datei": "projekte/text-wagenruecklauf.codelia.json",
     "importierbar": true,
-    "bemerkung": "Ein Textblock mit Wagenrücklauf (\\r\\n). Das Projekt wird angenommen, der erzeugte Code ist aber ungültig.",
-    "erwartet": {
-      "code": "ungueltig"
-    },
-    "befund": "Ein Wagenrücklauf (\\r) in einem Text wird weder beim Import abgelehnt noch beim Erzeugen maskiert: Python meldet „unterminated string literal“, der Simulator „Invalid or unexpected token“. Kommt nur aus von Hand veränderten Dateien. Fix: \\r und \\u0000 im Textfeld beim Import ablehnen oder im Generator maskieren."
+    "bemerkung": "Ein Textblock mit Wagenrücklauf (\\r\\n): Der Wagenrücklauf wird beim Öffnen zum Zeilenumbruch, der erzeugte Code ist gültig."
   },
   {
     "datei": "projekte/unbekannte-bloecke.codelia.json",
@@ -1327,8 +1300,7 @@
   {
     "datei": "projekte/variablen-gleicher-name.codelia.json",
     "importierbar": true,
-    "bemerkung": "Zwei Variablen mit dem Namen „Wert“, eine Zahl und ein Text. Die Datei wird angenommen.",
-    "befund": "Zwei Variablen gleichen Namens (verschiedener Typen) teilen sich im erzeugten Python dieselbe Variable („Wert = 3“, dann „Wert = 'x'“). Die Oberfläche verhindert das beim Anlegen und Umbenennen, die Importprüfung nicht. Fix: workspace.ts beim Import auf doppelte Variablennamen (ohne Beachtung der Schreibung) prüfen."
+    "bemerkung": "Zwei Variablen mit dem Namen „Wert“, eine Zahl und ein Text. Die zweite wird beim Öffnen zu „Wert 2“, damit sie im erzeugten Python nicht dieselbe Variable ist."
   },
   {
     "datei": "projekte/verschachtelt-tiefe-200-ok.codelia.json",
@@ -1375,7 +1347,13 @@
     "datei": "sammlungen/ein-kaputtes-projekt.codelia-sammlung.json",
     "importierbar": false,
     "meldungMuster": "Projekt .* in der Sicherung: .*Blockliste ist beschädigt",
-    "bemerkung": "Das mittlere von drei Projekten ist beschädigt: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt. Die Meldung nennt das Projekt."
+    "bemerkung": "Das mittlere von drei Projekten ist beschädigt: Die ganze Sicherung wird abgelehnt, nichts wird halb wiederhergestellt. Die Meldung nennt das Projekt.",
+    "ueberspringen": {
+      "erwartet": {
+        "anzahl": 2,
+        "uebersprungen": 1
+      }
+    }
   },
   {
     "datei": "sammlungen/ein-projekt-ohne-arbeitsraum.codelia-sammlung.json",
@@ -1505,8 +1483,10 @@
     "datei": "sammlungen/unbekannter-block-in-einem-projekt.codelia-sammlung.json",
     "importierbar": false,
     "meldungMuster": "2 Blöcke, die diese Version nicht kennt",
-    "bemerkung": "Ein Projekt der Sicherung enthält Blöcke aus einer neueren Version.",
-    "befund": "Bei Sicherungen gibt es keine Möglichkeit, unbekannte Blöcke wegzulassen (anders als bei Einzeldateien): Eine Sicherung aus einer neueren Fassung lässt sich ganz oder gar nicht wiederherstellen."
+    "bemerkung": "Ein Projekt der Sicherung enthält Blöcke aus einer neueren Version. Mit „ohne diese Blöcke wiederherstellen“ lässt sich die Sicherung trotzdem öffnen.",
+    "weglassen": {
+      "importierbar": true
+    }
   },
   {
     "datei": "sammlungen/zukunftsformat-in-einem-projekt.codelia-sammlung.json",

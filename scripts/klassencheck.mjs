@@ -19,13 +19,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import * as Blockly from "blockly";
 import { Zufall, bereiteBlocklyVor, einzeldateien, erzeugeKlasse, liesFixtureAufgaben, speicherEintraege } from "./klasse/klasse.mjs";
-import { dateinameFuer, exportiereProjekt, exportiereProjektsammlung, importiereDatei, importiereProjektsammlung } from "../src/project/file.ts";
+import { SammlungBeschaedigtFehler, dateinameFuer, exportiereProjekt, exportiereProjektsammlung, importiereDatei, importiereProjektsammlung, trenneSchonVorhandene } from "../src/project/file.ts";
 import {
   MAX_SCHRITTE, MAX_TEXT, MAX_TITEL, aufgabeAlsText, aufgabeDateiname, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf,
   schraenktEin, speichereAufgabeAlsDatei,
 } from "../src/project/aufgabe.ts";
 import {
-  FORMAT_VERSION, findeAufgabenProjekt, freierName, ladeProjekt, leseAktuelleId, listeProjekte, merkeAktuelleId, oeffneStartprojekt,
+  FORMAT_VERSION, findeAufgabenProjekt, sucheAufgabenProjekt, freierName, ladeProjekt, leseAktuelleId, listeProjekte, merkeAktuelleId, oeffneStartprojekt,
   setzeProjektSpeicher, speichereNeueProjekte, speichereProjekt,
 } from "../src/project/storage.ts";
 import { UnbekannteBloeckeFehler, ladeArbeitsraumSicher, pruefeArbeitsraum } from "../src/project/workspace.ts";
@@ -265,9 +265,9 @@ function typenIn(wert, typen = new Set()) {
 await pruefung("erwartung.json beschreibt genau die Dateien unter tests/fixtures", () => {
   const eintraege = new Set();
   // Ein Tippfehler in einem Schlüssel würde die Erwartung still unwirksam machen.
-  const EINTRAG = ["datei", "importierbar", "meldungMuster", "bemerkung", "erwartet", "weglassen", "chrome", "befund"];
+  const EINTRAG = ["datei", "importierbar", "meldungMuster", "bemerkung", "erwartet", "weglassen", "ueberspringen", "chrome", "befund"];
   const ERWARTET = ["anzahl", "name", "id", "erweiterungen", "zusatzbereiche", "stufe", "ausAufgabendatei", "aufgabe", "blockTypen", "keineBlockTypen",
-    "anzahlBloecke", "code", "lauf", "dateinameZuLang", "rundwegStabil"];
+    "anzahlBloecke", "code", "lauf", "dateinameZuLang", "rundwegStabil", "hinweis", "uebersprungen"];
   for (const e of erwartung) {
     assert.equal(typeof e.datei, "string", "Eintrag ohne datei");
     assert.deepEqual(Object.keys(e).filter((k) => !EINTRAG.includes(k)), [], `${e.datei}: unbekannte Schlüssel im Eintrag`);
@@ -294,12 +294,16 @@ await pruefung("erwartung.json beschreibt genau die Dateien unter tests/fixtures
 });
 
 /** Das Ergebnis eines Imports als Liste von Projekten oder als Fehler. */
-async function importiere(art, bytes, name, optionen) {
+async function importiere(art, bytes, name, optionen = {}) {
   const datei = new File([bytes], name, { type: "application/json" });
+  const hinweise = [];
+  const uebersprungen = [];
   try {
-    if (art === "sammlung") return { projekte: await importiereProjektsammlung(datei), ausAufgabendatei: false };
-    const r = await importiereDatei(datei, optionen);
-    return { projekte: [r.projekt], ausAufgabendatei: r.ausAufgabendatei };
+    if (art === "sammlung") {
+      return { projekte: await importiereProjektsammlung(datei, { ...optionen, hinweise, uebersprungen }), ausAufgabendatei: false, hinweise, uebersprungen };
+    }
+    const r = await importiereDatei(datei, { ...optionen, hinweise });
+    return { projekte: [r.projekt], ausAufgabendatei: r.ausAufgabendatei, hinweise };
   } catch (fehler) {
     return { fehler };
   }
@@ -311,6 +315,13 @@ function pruefeErwartet(erwartet, ergebnis, abweichung) {
     try { assert.deepEqual(ist, soll); } catch { abweichung(`${name}: ist ${JSON.stringify(ist)?.slice(0, 120)}, erwartet ${JSON.stringify(soll)?.slice(0, 120)}`); }
   };
   if ("anzahl" in erwartet) gleich("anzahl", ergebnis.projekte.length, erwartet.anzahl);
+  if ("uebersprungen" in erwartet) gleich("übersprungen", ergebnis.uebersprungen?.length ?? 0, erwartet.uebersprungen);
+  // Hinweise („Aufgabe konnte nicht gelesen werden“) gibt es nur, wo die Erwartung sie nennt.
+  if ("hinweis" in erwartet) {
+    if (!(ergebnis.hinweise ?? []).some((h) => h.includes(erwartet.hinweis))) abweichung(`hinweis: erwartet „${erwartet.hinweis}“, ist ${JSON.stringify(ergebnis.hinweise ?? [])}`);
+  } else if (ergebnis.hinweise?.length) {
+    abweichung(`unerwarteter Hinweis: ${JSON.stringify(ergebnis.hinweise)}`);
+  }
   if ("name" in erwartet) gleich("name", projekt.name, erwartet.name);
   if ("id" in erwartet) {
     if (erwartet.id === "frisch") { if (!UUID.test(projekt.id)) abweichung(`id: erwartet eine frische Kennung, ist ${projekt.id}`); }
@@ -326,6 +337,7 @@ function pruefeErwartet(erwartet, ergebnis, abweichung) {
     else {
       for (const [schluessel, soll] of Object.entries(erwartet.aufgabe)) {
         if (soll === "frisch") { if (!UUID.test(projekt.aufgabe[schluessel])) abweichung(`aufgabe.${schluessel}: erwartet eine frische Kennung, ist ${projekt.aufgabe[schluessel]}`); }
+        else if (soll === "abgeleitet") { if (!/^h-[0-9a-z]+$/.test(projekt.aufgabe[schluessel])) abweichung(`aufgabe.${schluessel}: erwartet eine aus dem Inhalt abgeleitete Kennung („h-…“), ist ${projekt.aufgabe[schluessel]}`); }
         else gleich(`aufgabe.${schluessel}`, projekt.aufgabe[schluessel], soll);
       }
     }
@@ -449,10 +461,10 @@ await pruefung(`Alle ${erwartung.length} Dateien: Import, Meldungen, Speichern, 
       }
     }
 
-    // Eine Aufgabe ohne Kennung bekommt bei jedem Öffnen eine andere (siehe befund): Das ist der Stand, den die Erwartung festhält.
-    if (eintrag.erwartet?.aufgabe?.id === "frisch" && !ergebnis.fehler) {
+    // Eine Aufgabe ohne Kennung bekommt ihre aus dem Inhalt: Dieselbe Datei ist beim zweiten Öffnen dieselbe Aufgabe.
+    if (eintrag.erwartet?.aufgabe?.id === "abgeleitet" && !ergebnis.fehler) {
       const nochmal = await leise(() => importiere(art, bytes, basename(eintrag.datei)));
-      if (nochmal.projekte?.[0]?.aufgabe?.id === ergebnis.projekte[0].aufgabe?.id) abweichung("zweites Öffnen ergibt dieselbe Aufgabenkennung, erwartet: jedes Mal eine neue");
+      if (nochmal.projekte?.[0]?.aufgabe?.id !== ergebnis.projekte[0].aufgabe?.id) abweichung("zweites Öffnen ergibt eine andere Aufgabenkennung, erwartet: dieselbe");
     }
 
     // Lehnt der Import ein Projekt wegen des Arbeitsraums ab, sagt pruefeArbeitsraum für sich genommen dasselbe.
@@ -476,6 +488,12 @@ await pruefung(`Alle ${erwartung.length} Dateien: Import, Meldungen, Speichern, 
       } else if (eintrag.weglassen.meldungMuster && !new RegExp(eintrag.weglassen.meldungMuster, "u").test(gekuerzt.fehler.message)) {
         abweichung(`mit unbekannteWeglassen: Meldung „${gekuerzt.fehler.message.slice(0, 100)}“ passt nicht`);
       }
+    }
+
+    if (eintrag.ueberspringen) {
+      const teil = await leise(() => importiere(art, bytes, basename(eintrag.datei), { beschaedigteUeberspringen: true }));
+      if (teil.fehler) abweichung(`mit beschaedigteUeberspringen: abgelehnt mit „${teil.fehler.message.slice(0, 100)}“`);
+      else pruefeErwartet(eintrag.ueberspringen.erwartet ?? {}, teil, (text) => abweichung(`mit beschaedigteUeberspringen: ${text}`));
     }
 
     // Aufgabendateien: liesAufgabeDatei direkt muss dasselbe sagen wie importiereDatei.
@@ -651,7 +669,7 @@ await pruefung("Die Aufgabe jedes Kindes wird wiedergefunden, auch wenn es sie z
     await mitAblage(async () => {
       speichereNeueProjekte(await importiereProjektsammlung(dateiAus(sicherung, `${kind.kuerzel}.codelia-sammlung.json`)));
       for (const aufgabeId of new Set(kind.projekte.map((p) => p.aufgabeId).filter(Boolean))) {
-        const gefunden = findeAufgabenProjekt(aufgabeId);
+        const gefunden = findeAufgabenProjekt(aufgabeId, kind.kuerzel);
         assert.ok(gefunden, `${kind.kuerzel}: Aufgabe ${aufgabeId} wird nicht gefunden`);
         assert.equal(ladeProjekt(gefunden).aufgabe.id, aufgabeId);
         // Es ist eines der Projekte dieses Kindes zu dieser Aufgabe (bei zwei gleichen, eines davon).
@@ -714,11 +732,9 @@ await pruefung("Exportieren und wieder Öffnen behält die Aufgabe und ihre Eins
     assert.deepEqual(json(zurueck.workspace), json(pruefeArbeitsraum(projekt.workspace)));
   }
   // Sammlung über die echte Exportfunktion, bei gesetztem Kürzel (wie bei einem Kind, das es im Projekte-Fenster eingetragen hat)
-  globalThis.localStorage.setItem("codelia.kuerzel", "MIA");
-  const sicherung = await ladeAb(() => exportiereProjektsammlung(proben));
-  globalThis.localStorage.removeItem("codelia.kuerzel");
-  assert.equal(sicherung.dateiname, "codelia-sicherung.codelia-sammlung.json");
-  beobachte(`Das Kürzel steht nur im Dateinamen von Einzeldateien („MIA-Würfel.codelia.json“); im Projekt bleibt es nicht erhalten, und eine Sicherung heißt immer „${sicherung.dateiname}“, auch mit Kürzel (file.ts exportiereProjektsammlung). Gibt eine Klasse ihre Sicherungen ab, sind es ${klasse.schueler.length} Dateien gleichen Namens; nach dem Öffnen ist nicht mehr zu sehen, wem ein Projekt gehört.`);
+  const sicherung = await ladeAb(() => exportiereProjektsammlung(proben, "MIA"));
+  // Mit Kürzel heißt die Sicherung anders als die der anderen Kinder: 25 Dateien in einem Ordner bleiben auseinanderzuhalten.
+  assert.equal(sicherung.dateiname, "MIA-codelia-sicherung.codelia-sammlung.json");
   const zurueck = await importiereProjektsammlung(dateiAus(sicherung.inhalt, sicherung.dateiname));
   assert.equal(zurueck.length, proben.length);
   zurueck.forEach((p, i) => {
@@ -975,22 +991,33 @@ await pruefung("Block-Kennungen: Erlaubt ist, was Blockly selbst würfelt; alles
   lehntAb({ blocks: { blocks: [{ type: "codelia_display_text", id: "a", inputs: { TEXT: { block: text("b"), shadow: text("b") } } }] } }, "Block und Schatten derselben Eingabe mit derselben Kennung");
 });
 
-await pruefung("Zwei verschiedene Aufgaben mit derselben Kennung: Die zweite entsteht nie (bekannt)", async () => {
+await pruefung("Zwei verschiedene Aufgaben mit derselben Kennung: Die Fassung unterscheidet sie, die App fragt", async () => {
   const lies = (name) => liesAufgabeDatei(JSON.parse(readFileSync(join(fixtures, "aufgaben", name), "utf8")));
   const a = lies("gleiche-kennung-a.codelia-aufgabe.json");
   const b = lies("gleiche-kennung-b.codelia-aufgabe.json");
   assert.equal(a.id, b.id);
   assert.notEqual(a.titel, b.titel);
+  assert.notEqual(a.fassung, b.fassung, "Verschiedene Aufgaben haben dieselbe Prüfsumme");
   await mitAblage(() => {
     const projektA = projektAusAufgabe(a);
     speichereProjekt(projektA);
-    // So entscheidet App.tsx (oeffneAufgabe): Gibt es schon ein Projekt zu dieser Kennung, wird es wieder geöffnet.
-    assert.equal(findeAufgabenProjekt(b.id), projektA.id);
-    assert.equal(ladeProjekt(findeAufgabenProjekt(b.id)).aufgabe.titel, a.titel);
+    // Dieselbe Fassung: gewöhnliches Wiederöffnen („Du arbeitest schon an dieser Aufgabe“).
+    assert.deepEqual(sucheAufgabenProjekt(a.id, "", a.fassung), { id: projektA.id, gleicheFassung: true });
+    // Andere Fassung unter derselben Kennung: App.tsx (oeffneAufgabe) fragt, statt still das alte Projekt zu öffnen.
+    assert.deepEqual(sucheAufgabenProjekt(b.id, "", b.fassung), { id: projektA.id, gleicheFassung: false });
+    // Ein Projekt von vor der Prüfsumme (ohne Fassung) passt zu jeder Fassung, damit alte Projekte nichts Neues fragen.
+    const alt = projektAusAufgabe({ ...a, id: "alt-ohne-fassung", fassung: undefined });
+    speichereProjekt(alt);
+    assert.equal(sucheAufgabenProjekt("alt-ohne-fassung", "", b.fassung)?.gleicheFassung, true);
+    // Nach dem Öffnen der neuen Fassung als eigenes Projekt findet jede Fassung ihr Projekt.
+    const projektB = projektAusAufgabe(b);
+    speichereProjekt(projektB);
+    assert.equal(sucheAufgabenProjekt(a.id, "", a.fassung)?.id, projektA.id);
+    assert.equal(sucheAufgabenProjekt(b.id, "", b.fassung)?.id, projektB.id);
   });
 });
 
-await pruefung("Gemeinsam benutztes Gerät: Wer eine Aufgabe öffnet, bekommt das jüngste Projekt dazu, auch das eines anderen Kindes (bekannt)", () => {
+await pruefung("Gemeinsam benutztes Gerät: Mit seinem Kürzel findet jedes Kind die eigene Aufgabe wieder, nie die eines anderen", () => {
   const bisher = globalThis.localStorage;
   const alle = new LokalerSpeicher();
   globalThis.localStorage = alle;
@@ -1002,38 +1029,38 @@ await pruefung("Gemeinsam benutztes Gerät: Wer eine Aufgabe öffnet, bekommt da
     assert.ok(liste.every((p, i) => i === 0 || liste[i - 1].geaendertAm >= p.geaendertAm), "Die Liste ist nicht nach Änderungszeit sortiert");
     const besitzer = new Map(klasse.schueler.flatMap((kind) => kind.projekte.map((p) => [p.id, kind.kuerzel])));
     let paare = 0;
-    let fremd = 0;
-    const betroffene = new Set();
     for (const kind of klasse.schueler) {
       for (const aufgabeId of new Set(kind.projekte.map((p) => p.aufgabeId).filter(Boolean))) {
-        const gefunden = findeAufgabenProjekt(aufgabeId);
-        // Gefunden wird eines der jüngsten Projekte zu dieser Aufgabe in der ganzen Klasse, egal wem es gehört.
-        const gleiche = klasse.projekte.filter((p) => p.aufgabe?.id === aufgabeId);
-        const juengste = Math.max(...gleiche.map((p) => Date.parse(p.geaendertAm)));
-        assert.ok(gleiche.filter((p) => Date.parse(p.geaendertAm) === juengste).some((p) => p.id === gefunden), `Aufgabe ${aufgabeId}: nicht das jüngste Projekt gefunden`);
+        const gefunden = findeAufgabenProjekt(aufgabeId, kind.kuerzel);
+        assert.ok(gefunden, `${kind.kuerzel}: Aufgabe ${aufgabeId} wird nicht gefunden`);
+        assert.equal(besitzer.get(gefunden), kind.kuerzel, `${kind.kuerzel} bekommt das Projekt von ${besitzer.get(gefunden)}`);
+        // Ohne eingetragenes Kürzel gehört keines der Projekte dazu: Es entsteht ein eigenes statt eines fremden.
+        assert.equal(findeAufgabenProjekt(aufgabeId, ""), null);
         paare++;
-        if (besitzer.get(gefunden) !== kind.kuerzel) { fremd++; betroffene.add(kind.kuerzel); }
       }
     }
     assert.ok(paare > 0);
-    beobachte(`Alle ${klasse.schueler.length} Kinder in einem Browser: Beim Öffnen ihrer Aufgabe landen ${betroffene.size} von ${klasse.schueler.length} Kindern (${fremd} von ${paare} Fällen) im Projekt eines anderen Kindes, weil findeAufgabenProjekt nur die Aufgabenkennung kennt und das jüngste Projekt nimmt (storage.ts). Auf dem Rechner der Lehrkraft nach dem Einsammeln ebenso: Die Aufgabendatei zeigt dann das Projekt irgendeines Kindes statt der frischen Aufgabe. docs/EINRICHTUNG-LEHRKRAEFTE.md rät darum zur eigenen Ablage je Kind.`);
+    beobachte(`Auf einem gemeinsam benutzten Gerät findet jedes Kind seine Aufgabe über das Kürzel (${paare} von ${paare} Fällen richtig). Wer kein Kürzel eingetragen hat, bekommt ein eigenes Projekt, nicht das eines anderen (storage.ts sucheAufgabenProjekt).`);
   } finally {
     globalThis.localStorage = bisher;
   }
 });
 
-await pruefung("Dieselbe Sicherung zweimal wiederherstellen: alles doppelt, Änderungszeiten neu (bekannt)", async () => {
+await pruefung("Dieselbe Sicherung zweimal wiederherstellen: Beim zweiten Mal ist alles schon da, die Änderungszeiten bleiben", async () => {
   await mitAblage(async () => {
-    const vorher = Date.now();
     speichereNeueProjekte(await liesKlassenSicherung());
-    speichereNeueProjekte(await liesKlassenSicherung());
-    const liste = listeProjekte();
-    assert.equal(liste.length, 2 * klasse.projekte.length, "Nach zwei Wiederherstellungen sollte alles doppelt da sein");
-    assert.equal(new Set(liste.map((p) => p.name)).size, liste.length, "Namen bleiben auch dann eindeutig");
-    // Die Zeiten der Sicherung gehen verloren: Jedes Projekt gilt als eben geändert (speichereProjekt setzt sie neu).
+    const vorhandene = listeProjekte().map((eintrag) => ladeProjekt(eintrag.id));
+    assert.equal(vorhandene.length, klasse.projekte.length);
+    // Die Zeiten der Sicherung bleiben erhalten, die Liste behält ihre Reihenfolge „zuletzt geändert“.
     const originale = new Set(klasse.projekte.map((p) => p.geaendertAm));
-    assert.ok(liste.every((p) => !originale.has(p.geaendertAm) && Date.parse(p.geaendertAm) >= vorher), "Die Änderungszeiten der Sicherung wurden übernommen");
-    beobachte(`Eine Sicherung zweimal wiederherstellen verdoppelt alle ${klasse.projekte.length} Projekte (Namen mit „ (2)“), ohne Rückfrage: Jedes Projekt bekommt eine neue Kennung (file.ts projektAusWert). Außerdem gilt jedes wiederhergestellte Projekt als eben geändert (storage.ts speichereProjekt): Die Reihenfolge „zuletzt geändert“ der Sicherung geht verloren.`);
+    assert.ok(vorhandene.every((p) => originale.has(p.geaendertAm)), "Die Änderungszeiten der Sicherung gingen verloren");
+    const zweite = await liesKlassenSicherung();
+    const { neu, doppelt } = trenneSchonVorhandene(zweite, vorhandene);
+    assert.equal(doppelt.length, klasse.projekte.length, "Beim zweiten Wiederherstellen sind nicht alle Projekte als „schon da“ erkannt");
+    assert.equal(neu.length, 0);
+    // Was sich seit der Sicherung geändert hat, ist etwas anderes und kommt dazu.
+    const geaendert = zweite.map((p, i) => i === 0 ? { ...p, workspace: { ...p.workspace, blocks: { ...p.workspace.blocks, blocks: [] } } } : p);
+    assert.equal(trenneSchonVorhandene(geaendert, vorhandene).neu.length, 1);
   });
 });
 

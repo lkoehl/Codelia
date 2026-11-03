@@ -27,6 +27,8 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 - **„Dein Kürzel“** im selben Fenster setzt ein Kürzel vor jeden Dateinamen, damit nichts verwechselt wird.
 - iPad und Safari: „Projektdatei sichern“ lädt die Datei herunter; später „Datei öffnen“.
 - Ist ein Projekt schon in einem anderen Fenster offen, arbeitet das zweite Fenster an einer Kopie oder öffnet das nächste freie Projekt.
+- **Sicherung wiederherstellen** („Projekte“ → „Sicherung wiederherstellen“): Ist ein Projekt in der Datei beschädigt, nennt Codelia es mit Grund und stellt auf Wunsch die übrigen wieder her. Blöcke aus einer neueren Fassung lassen sich weglassen. Dieselbe Sicherung zweimal wiederherzustellen legt nichts doppelt an; was sich seit der Sicherung geändert hat, kommt als eigenes Projekt dazu. Die Zeit der letzten Änderung bleibt erhalten, und der Dateiname einer Sicherung trägt das Kürzel.
+- **Gemeinsam benutzte Geräte:** Jedes Kind trägt im Fenster „Projekte“ sein **Kürzel** ein, bevor es eine Aufgabe oder Lernreihe öffnet. Dann findet es seine eigene Aufgabe wieder, und niemand landet im Projekt eines anderen Kindes. Ohne Kürzel öffnet sich weiter das jüngste Projekt zu dieser Aufgabe ohne Kürzel.
 
 ## 5. Aufgaben an die Klasse verteilen
 
@@ -35,7 +37,7 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 3. Die Datei `….codelia-aufgabe.json` verteilen (Lernplattform, Laufwerk). Schülerinnen und Schüler öffnen sie über **Projekte → „Datei öffnen“** und bekommen ein eigenes Projekt mit der Aufgabenkarte. „Zurücksetzen“ stellt das Startprogramm wieder her. Dieselbe Aufgabe wird nicht doppelt angelegt.
 4. Alternative ohne Dateiübergabe: Die Aufgabendatei in einen Ordner neben Codelia legen (zum Beispiel `aufgaben/`) und diesen Link weitergeben, auch als QR-Code: `https://…/?aufgabe=aufgaben/zaehler.codelia-aufgabe.json`. Nur Dateien von derselben Adresse werden geladen; das Laden braucht Netz.
 5. Die Einschränkung ist eine Hilfe, kein Schutz: Wer will, öffnet ein anderes Projekt.
-6. Aufgabe geändert (Tippfehler, neue Blöcke)? Speichern Sie sie noch einmal über denselben Dialog. Jede gespeicherte Datei bekommt eine neue Kennung: Die Klasse öffnet sie als neue Aufgabe, der bisherige Stand bleibt als eigenes Projekt erhalten. Die Datei von Hand zu bearbeiten ändert die Kennung nicht; wer die Aufgabe schon geöffnet hat, sieht dann weiter seine alte Fassung.
+6. Aufgabe geändert (Tippfehler, neue Blöcke)? Speichern Sie sie noch einmal über denselben Dialog: Jede gespeicherte Datei bekommt eine neue Kennung, die Klasse öffnet sie als neue Aufgabe, und der bisherige Stand bleibt als eigenes Projekt erhalten. Auch wenn Sie die Datei von Hand ändern und die Kennung lassen, erkennt Codelia den neuen Inhalt: Wer die Aufgabe schon geöffnet hat, wird gefragt, ob er die neue Fassung als neues Projekt öffnen oder bei seinem Stand bleiben möchte.
 
 Die Lernreihe (elf Programme) ist schon eingebaut: **Projekte → Beispiele**. Wird ein Programm der Lernreihe gelöscht, legt derselbe Weg es neu an (mit dem Startprogramm, ohne den früheren Stand). „Zurücksetzen“ in der Aufgabenkarte überschreibt den Stand nach einer Rückfrage.
 

@@ -15,6 +15,7 @@ import {
   type Stufe,
   type ZusatzbereichId,
 } from "../blocks/toolbox";
+import * as Blockly from "blockly";
 import { projektBereiche, type ProjektBereiche } from "./areas";
 import { ladeDateiHerunter } from "./download";
 import { FORMAT_VERSION, neueId, type Projekt } from "./storage";
@@ -49,6 +50,15 @@ export interface AufgabenInfo {
   bloecke?: string[];
   erweiterungen?: ErweiterungId[];
   zusatzbereiche?: ZusatzbereichId[];
+  /**
+   * Prüfsumme des Inhalts. Dieselbe Kennung mit anderer Prüfsumme ist eine andere Fassung der Aufgabe
+   * (die Lehrkraft hat die Datei geändert, ohne die Kennung zu ändern).
+   */
+  fassung?: string;
+  /** Kürzel dessen, der die Aufgabe geöffnet hat: Auf gemeinsam benutzten Geräten findet jedes Kind seine eigene wieder. */
+  fuer?: string;
+  /** Aus der Lernreihe von Codelia: Karte und Startprogramm folgen der App, der Stand des Kindes bleibt. */
+  eingebaut?: boolean;
 }
 
 /** Was eine Lehrkraft beim Erstellen einer Aufgabe eingibt. */
@@ -71,6 +81,20 @@ export function schraenktEin(aufgabe: Pick<AufgabenInfo, "kategorien" | "bloecke
   return !!aufgabe && (aufgabe.kategorien !== undefined || aufgabe.bloecke !== undefined);
 }
 
+/** Kurze Prüfsumme (cyrb53) für „ist das noch dieselbe Aufgabe?“; kein Schutz gegen Absicht. */
+export function pruefsumme(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const zeichen = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ zeichen, 2654435761);
+    h2 = Math.imul(h2 ^ zeichen, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 function kurzerText(wert: unknown, name: string, max: number): string | undefined {
   if (wert === undefined || wert === null || wert === "") return undefined;
   if (typeof wert !== "string") throw new Error(`In der Aufgabe ist „${name}“ kein Text.`);
@@ -87,6 +111,9 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
   const roh = wert as Record<string, unknown> | null;
   if (!roh || roh.typ !== AUFGABE_TYP) throw new Error("Diese Datei ist keine Codelia-Aufgabe.");
   if (roh.formatVersion !== AUFGABE_FORMAT) {
+    if (roh.formatVersion !== undefined && typeof roh.formatVersion !== "number") {
+      throw new Error("Die Formatangabe in dieser Aufgabe ist beschädigt (sie muss eine Zahl sein).");
+    }
     throw new Error(`Diese Aufgabe stammt aus einer anderen Fassung von Codelia (Format ${String(roh.formatVersion ?? "unbekannt")}) und lässt sich nicht öffnen.`);
   }
   const titel = kurzerText(roh.titel, "Titel", MAX_TITEL);
@@ -104,7 +131,8 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
     return text.filter((e) => (erlaubt ? erlaubt.has(e) : muster ? muster.test(e) : true));
   };
   const kategorien = stringListe(roh.kategorien, "kategorien", new Set(bereichsnamen()));
-  const bloecke = stringListe(roh.bloecke, "bloecke", undefined, /^[A-Za-z0-9_]+$/);
+  // Nur Blöcke, die es gibt: Ein Tippfehler im Namen soll nicht still einen leeren Werkzeugkasten ergeben.
+  const bloecke = stringListe(roh.bloecke, "bloecke", undefined, /^[A-Za-z0-9_]+$/)?.filter((name) => Object.hasOwn(Blockly.Blocks, name));
   const erweiterungen = stringListe(roh.erweiterungen, "erweiterungen", new Set(Object.keys(ERWEITERUNGEN))) as ErweiterungId[] | undefined;
   const zusatzbereiche = stringListe(roh.zusatzbereiche, "zusatzbereiche", new Set(Object.keys(ZUSATZBEREICHE))) as ZusatzbereichId[] | undefined;
   // Eine Einschränkung, von der nichts übrig bleibt, ließe einen leeren Werkzeugkasten zurück,
@@ -120,12 +148,16 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
     throw new Error("Die Aufgabe erlaubt keinen einzigen Block. Erlaube mindestens einen Bereich.");
   }
 
-  const id = kurzerText(roh.id, "Kennung", 80) ?? neueId();
+  // Die Prüfsumme geht vom Inhalt aus, wie er in der Datei steht (Blöcke ohne Kennung bekommen beim Prüfen eine zufällige).
+  const fassung = pruefsumme(JSON.stringify([roh.titel, roh.ziel, roh.schritte, roh.zusatz, roh.stufe, roh.kategorien, roh.bloecke, roh.erweiterungen, roh.zusatzbereiche, roh.workspace]));
+  // Ohne Kennung entsteht sie aus dem Inhalt: Dieselbe Datei ist beim zweiten Öffnen dieselbe Aufgabe, nicht noch eine.
+  const id = kurzerText(roh.id, "Kennung", 80) ?? `h-${fassung}`;
   const info: AufgabenInfo = {
     id,
     titel,
     schritte,
     start: pruefeArbeitsraum(roh.workspace, optionen),
+    fassung,
   };
   const ziel = kurzerText(roh.ziel, "Ziel", MAX_TEXT);
   const zusatz = kurzerText(roh.zusatz, "Zusatzaufgabe", MAX_TEXT);
@@ -140,7 +172,7 @@ export function liesAufgabeDatei(wert: unknown, optionen: PruefOptionen = {}): A
 }
 
 /** Aus einer gelesenen Aufgabe wird ein eigenes Schülerprojekt. */
-export function projektAusAufgabe(info: AufgabenInfo): Projekt {
+export function projektAusAufgabe(info: AufgabenInfo, fuer = ""): Projekt {
   return {
     id: neueId(),
     formatVersion: FORMAT_VERSION,
@@ -148,7 +180,7 @@ export function projektAusAufgabe(info: AufgabenInfo): Projekt {
     workspace: info.start,
     ...projektBereiche(info.start, { erweiterungen: info.erweiterungen, zusatzbereiche: info.zusatzbereiche }),
     ...(info.stufe ? { stufe: info.stufe } : {}),
-    aufgabe: info,
+    aufgabe: fuer ? { ...info, fuer } : info,
     geaendertAm: new Date().toISOString(),
   };
 }

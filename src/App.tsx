@@ -38,7 +38,7 @@ import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
   FORMAT_VERSION,
-  findeAufgabenProjekt,
+  sucheAufgabenProjekt,
   freierName,
   listeProjekte,
   ladeProjekt,
@@ -52,10 +52,15 @@ import {
   type ProjektEintrag,
 } from "./project/storage";
 import {
+  SammlungBeschaedigtFehler,
   exportiereProjekt,
   exportiereProjektsammlung,
   importiereDatei,
   importiereProjektsammlung,
+  pruefeKodierung,
+  trenneSchonVorhandene,
+  type SammlungsOptionen,
+  type UebersprungenesProjekt,
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
@@ -291,6 +296,10 @@ export default function App() {
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
   const [importFrage, setImportFrage] = useState<Projekt | null>(null);
   const [unbekanntFrage, setUnbekanntFrage] = useState<{ anzahl: number; weiter: () => void } | null>(null);
+  /** Die Aufgabendatei hat eine Kennung, die es schon gibt, aber einen anderen Inhalt. */
+  const [fassungFrage, setFassungFrage] = useState<{ neu: Projekt; bisheriges: string } | null>(null);
+  /** Frage bei der Wiederherstellung einer Sicherung (beschädigte Projekte, unbekannte Blöcke). */
+  const [sammlungFrage, setSammlungFrage] = useState<{ titel: string; zeilen: string[]; knopf: string; weiter: () => void } | null>(null);
   const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
   const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
   const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
@@ -1080,25 +1089,71 @@ export default function App() {
     setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
   }
 
-  /** Öffnet ein Projekt aus einer Aufgabe; gibt es schon eines zu dieser Aufgabe, wird das wieder geöffnet. */
-  function oeffneAufgabe(projekt: Projekt) {
-    const vorhanden = projekt.aufgabe ? findeAufgabenProjekt(projekt.aufgabe.id) : null;
-    if (vorhanden && vorhanden === aktuellRef.current.id) {
-      // Es ist das offene Projekt: Der gespeicherte Stand kann älter sein als der auf dem Bildschirm.
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+  /**
+   * Öffnet ein Projekt aus einer Aufgabe; gibt es schon eines zu dieser Aufgabe (desselben Kürzels), wird das wieder
+   * geöffnet. Hat die Aufgabe seitdem einen anderen Inhalt: Bei der Lernreihe folgt die Karte der App und der Stand
+   * des Kindes bleibt; bei einer Datei der Lehrkraft fragt eine Rückfrage, welche Fassung gemeint ist.
+   */
+  function oeffneAufgabe(roh: Projekt) {
+    const fuer = leseKuerzel();
+    // Wer sein Kürzel eingetragen hat, findet seine Aufgabe später wieder, auch auf einem gemeinsam benutzten Gerät.
+    const projekt: Projekt = roh.aufgabe && fuer && !roh.aufgabe.fuer ? { ...roh, aufgabe: { ...roh.aufgabe, fuer } } : roh;
+    const treffer = projekt.aufgabe ? sucheAufgabenProjekt(projekt.aufgabe.id, fuer, projekt.aufgabe.fassung) : null;
+    if (treffer && !treffer.gleicheFassung && projekt.aufgabe) {
+      if (!projekt.aufgabe.eingebaut) {
+        setFassungFrage({ neu: projekt, bisheriges: treffer.id });
+        return;
+      }
+      aktualisiereEingebauteAufgabe(treffer.id, projekt.aufgabe);
       return;
     }
-    const bisheriges = vorhanden ? ladeProjekt(vorhanden) : null;
-    if (bisheriges && wechsleZu(bisheriges)) {
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+    if (treffer) {
+      oeffneBisherigesAufgabenProjekt(treffer.id);
       return;
     }
     projekt.name = freierName(projekt.name);
     if (wechsleZu(projekt)) {
       setDialogOffen(false);
       setToast({ kind: "ok", text: `Aufgabe „${projekt.name}“ ist bereit.` });
+    }
+  }
+
+  /** Das Projekt zu dieser Aufgabe ist schon da: öffnen, ohne etwas zu verändern. */
+  function oeffneBisherigesAufgabenProjekt(id: string) {
+    if (id === aktuellRef.current.id) {
+      // Es ist das offene Projekt: Der gespeicherte Stand kann älter sein als der auf dem Bildschirm.
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+      return;
+    }
+    const bisheriges = ladeProjekt(id);
+    if (bisheriges && wechsleZu(bisheriges)) {
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
+    }
+  }
+
+  /** Eine Karte der Lernreihe hat sich mit der App geändert: Text und Startprogramm folgen, das Programm des Kindes nicht. */
+  function aktualisiereEingebauteAufgabe(id: string, neu: AufgabenInfo) {
+    if (id !== aktuellRef.current.id) {
+      const bisheriges = ladeProjekt(id);
+      if (!bisheriges || !wechsleZu(bisheriges)) return;
+    }
+    const aufgabeNeu: AufgabenInfo = { ...neu, ...(aufgabeRef.current?.fuer ? { fuer: aufgabeRef.current.fuer } : {}) };
+    aufgabeRef.current = aufgabeNeu;
+    setAufgabe(aufgabeNeu);
+    dirtyRef.current = true;
+    speichereAktuell();
+    setDialogOffen(false);
+    setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand; der Aufgabentext ist auf dem neuesten Stand." });
+  }
+
+  function fassungNeuOeffnen(neu: Projekt) {
+    setFassungFrage(null);
+    neu.name = freierName(neu.name);
+    if (wechsleZu(neu)) {
+      setDialogOffen(false);
+      setToast({ kind: "ok", text: `Aufgabe „${neu.name}“ ist bereit (neue Fassung, dein bisheriger Stand bleibt als eigenes Projekt).` });
     }
   }
 
@@ -1116,6 +1171,7 @@ export default function App() {
       if (!antwort.ok) throw new Error("Die Aufgabe wurde nicht gefunden.");
       const text = await antwort.text();
       if (text.length > 5 * 1024 * 1024) throw new Error("Die Aufgabe ist zu groß.");
+      pruefeKodierung(text);
       let wert: unknown;
       try { wert = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Aufgabe."); }
       const projekt = projektAusAufgabe(liesAufgabeDatei(wert));
@@ -1207,7 +1263,7 @@ export default function App() {
 
   async function handleImportieren(datei: File) {
     try {
-      const { projekt, ausAufgabendatei } = await importiereDatei(datei);
+      const { projekt, ausAufgabendatei, hinweise } = await importiereDatei(datei);
       if (ausAufgabendatei) {
         oeffneAufgabe(projekt);
         return;
@@ -1218,7 +1274,11 @@ export default function App() {
         return;
       }
       projekt.name = freierName(projekt.name);
-      if (wechsleZu(projekt)) setDialogOffen(false);
+      if (wechsleZu(projekt)) {
+        setDialogOffen(false);
+        // Was beim Lesen verloren ging (zum Beispiel eine beschädigte Aufgabe), soll nicht still verschwinden.
+        if (hinweise.length) setToast({ kind: "error", text: hinweise[0] });
+      }
     } catch (fehler) {
       if (fehler instanceof UnbekannteBloeckeFehler) {
         setUnbekanntFrage({
@@ -1259,14 +1319,47 @@ export default function App() {
     if (wechsleZu({ ...projekt, id: neueId(), name: freierName(projekt.name), rev: undefined })) setDialogOffen(false);
   }
 
-  async function handleSammlungImportieren(datei: File) {
+  async function handleSammlungImportieren(datei: File, optionen: SammlungsOptionen = {}) {
     try {
-      const projekte = await importiereProjektsammlung(datei);
-      speichereNeueProjekte(projekte);
+      const uebersprungen: UebersprungenesProjekt[] = [];
+      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen });
+      // Zweimal wiederherstellen soll nicht alles verdoppeln: Was es mit gleichem Inhalt schon gibt, bleibt, wie es ist.
+      const vorhandene = listeProjekte().map((eintrag) => ladeProjekt(eintrag.id)).filter((p): p is Projekt => p !== null);
+      const { neu, doppelt } = trenneSchonVorhandene(gelesen, vorhandene);
+      if (neu.length) speichereNeueProjekte(neu);
       setEintraege(listeProjekte());
       setDialogOffen(false);
-      setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt.` });
+      const teile = [
+        neu.length === 0 && doppelt.length > 0
+          ? `Alle ${doppelt.length} Projekte sind schon da, nichts wurde doppelt angelegt.`
+          : `${neu.length} ${neu.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt${doppelt.length ? `, ${doppelt.length} waren schon da` : ""}.`,
+      ];
+      if (uebersprungen.length) {
+        const namen = uebersprungen.slice(0, 3).map((u) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`)).join(", ");
+        teile.push(`${uebersprungen.length} beschädigt und übersprungen: ${namen}${uebersprungen.length > 3 ? " …" : ""}.`);
+      }
+      setToast({ kind: uebersprungen.length ? "error" : "ok", text: teile.join(" ") });
     } catch (fehler) {
+      if (fehler instanceof UnbekannteBloeckeFehler && !optionen.unbekannteWeglassen) {
+        setSammlungFrage({
+          titel: "Die Sicherung enthält Blöcke, die diese Fassung von Codelia nicht kennt",
+          zeilen: [fehler.message],
+          knopf: "Ohne diese Blöcke wiederherstellen",
+          weiter: () => void handleSammlungImportieren(datei, { ...optionen, unbekannteWeglassen: true }),
+        });
+        return;
+      }
+      if (fehler instanceof SammlungBeschaedigtFehler && !optionen.beschaedigteUeberspringen && fehler.beschaedigt.length < fehler.gesamt) {
+        const zeilen = fehler.beschaedigt.slice(0, 5).map((u) => `${u.name ? `„${u.name}“` : `Nr. ${u.nummer}`}: ${u.grund}`);
+        if (fehler.beschaedigt.length > 5) zeilen.push(`… und ${fehler.beschaedigt.length - 5} weitere`);
+        setSammlungFrage({
+          titel: `In der Sicherung ${fehler.beschaedigt.length === 1 ? "ist ein Projekt" : `sind ${fehler.beschaedigt.length} Projekte`} beschädigt`,
+          zeilen,
+          knopf: `Die übrigen ${fehler.gesamt - fehler.beschaedigt.length} wiederherstellen`,
+          weiter: () => void handleSammlungImportieren(datei, { ...optionen, beschaedigteUeberspringen: true }),
+        });
+        return;
+      }
       setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Sicherung nicht lesbar." });
     }
   }
@@ -1924,6 +2017,46 @@ export default function App() {
             {/* „Ersetzen“ überschreibt das vorhandene Projekt: Der Fokus liegt auf der harmlosen Antwort. */}
             <button className="btn-secondary" data-anfangsfokus onClick={() => importAlsKopie(importFrage)}>Als Kopie öffnen</button>
             <button className="text-btn" onClick={() => setImportFrage(null)}>Abbrechen</button>
+          </div>
+        </FrageDialog>
+      )}
+
+      {fassungFrage && fassungFrage.neu.aufgabe && (
+        <FrageDialog
+          titelId="fassung-frage-titel"
+          titel={`„${fassungFrage.neu.aufgabe.titel}“ gibt es schon in einer anderen Fassung`}
+          onAbbrechen={() => setFassungFrage(null)}
+        >
+          <p>Die Datei ist anders als die Aufgabe, an der du schon arbeitest (die Lehrkraft hat sie vielleicht geändert). Dein bisheriger Stand geht in keinem Fall verloren.</p>
+          <div className="dialog-aktionen">
+            <button className="btn-primary" data-anfangsfokus onClick={() => fassungNeuOeffnen(fassungFrage.neu)}>Neue Fassung öffnen</button>
+            <button
+              className="btn-secondary"
+              onClick={() => { const { bisheriges } = fassungFrage; setFassungFrage(null); oeffneBisherigesAufgabenProjekt(bisheriges); }}
+            >
+              Mit meinem Stand weitermachen
+            </button>
+            <button className="text-btn" onClick={() => setFassungFrage(null)}>Abbrechen</button>
+          </div>
+        </FrageDialog>
+      )}
+
+      {sammlungFrage && (
+        <FrageDialog titelId="sammlung-frage-titel" titel={sammlungFrage.titel} onAbbrechen={() => setSammlungFrage(null)}>
+          {sammlungFrage.zeilen.length > 0 && (
+            <ul className="sammlung-liste">
+              {sammlungFrage.zeilen.map((zeile, i) => <li key={i}>{zeile}</li>)}
+            </ul>
+          )}
+          <div className="dialog-aktionen">
+            <button
+              className="btn-primary"
+              data-anfangsfokus
+              onClick={() => { const { weiter } = sammlungFrage; setSammlungFrage(null); weiter(); }}
+            >
+              {sammlungFrage.knopf}
+            </button>
+            <button className="text-btn" onClick={() => setSammlungFrage(null)}>Abbrechen</button>
           </div>
         </FrageDialog>
       )}

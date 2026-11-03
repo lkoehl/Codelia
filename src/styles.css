@@ -473,6 +473,16 @@ body {
 }
 
 .erweiterung-karte:disabled { opacity: 0.55; cursor: default; }
+
+/* Liste in einer Rückfrage (beschädigte Projekte einer Sicherung). */
+.sammlung-liste {
+  max-height: 12rem;
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.2rem;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
 .erweiterung-karte[data-aktiv="true"] { border-color: color-mix(in oklab, var(--karten-farbe) 65%, var(--line)); }
 
 .erweiterung-bild {
