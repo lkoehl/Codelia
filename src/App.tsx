@@ -64,6 +64,7 @@ import {
 } from "./project/file";
 import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
+import { ordnerSicherungMeldung } from "./project/ordner";
 import { leseKuerzel, leseStandardStufe, letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
@@ -310,7 +311,7 @@ export default function App() {
 
   const [isEmpty, setIsEmpty] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
-  const ordner = useOrdner();
+  const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
   const aktualisierung = useAktualisierung();
   const installation = useInstallation();
   // Bluetooth ist noch nicht am Gerät abgenommen: nur mit ?bluetooth in der Adresse
@@ -348,8 +349,9 @@ export default function App() {
     const ws = workspaceRef.current;
     const { id, name: aktuellerName } = aktuellRef.current;
     if (!ws || !id) return false;
+    let projekt: Projekt | undefined;
     try {
-      const projekt: Projekt = {
+      projekt = {
         id,
         formatVersion: FORMAT_VERSION,
         name: aktuellerName,
@@ -373,6 +375,8 @@ export default function App() {
         setKonflikt(fehler.grund);
         return false;
       }
+      // Ist der Browserspeicher voll, ist der Ordner „Projekte“ genau die Sicherung für diesen Fall.
+      if (projekt) ordnerSpiegelRef.current({ ...projekt, rev: revRef.current });
       setToast({
         kind: "error",
         text:
@@ -1069,30 +1073,42 @@ export default function App() {
   }
 
   async function handleOrdnerVerbinden() {
-    const fehler = await ordner.verbinden();
+    const { fehler, abgebrochen } = await ordner.verbinden();
+    if (abgebrochen) return;
     if (fehler) {
       setToast({ kind: "error", text: fehler });
       return;
     }
-    const projekt = aktuellesProjekt();
-    if (projekt) ordner.spiegle({ ...projekt, rev: revRef.current }, true);
-    setToast({ kind: "ok", text: "Deine Projekte werden jetzt auch im Ordner „Projekte“ gesichert." });
+    await sichereAlleInOrdner();
   }
 
   async function handleOrdnerErlaubnis() {
-    await ordner.erlaubnisErneuern();
-    const projekt = aktuellesProjekt();
-    if (projekt) ordner.spiegle({ ...projekt, rev: revRef.current }, true);
+    // Lehnt das Kind die Rückfrage des Browsers ab, ist nichts schiefgegangen, das es nicht selbst so gewollt hat.
+    if ((await ordner.erlaubnisErneuern()).bereit) await sichereAlleInOrdner();
   }
 
-  function handleAlleSichern() {
-    // Auch bei vollem Browserspeicher enthält der Download die letzten Änderungen.
+  /** Alle gespeicherten Projekte, das offene mit seinem aktuellen Stand (auch wenn der Browserspeicher voll ist). */
+  function alleProjekte(): Projekt[] {
     const aktuell = aktuellesProjekt();
     const projekte = listeProjekte()
       .filter((p) => p.id !== aktuell?.id)
       .map((eintrag) => ladeProjekt(eintrag.id))
       .filter((projekt): projekt is Projekt => projekt !== null);
     if (aktuell) projekte.unshift(aktuell);
+    return projekte;
+  }
+
+  /** Nach dem Verbinden gehören alle Projekte in den Ordner, nicht nur das offene. */
+  async function sichereAlleInOrdner() {
+    const projekte = alleProjekte().map((p) => (p.id === aktuellRef.current.id ? { ...p, rev: revRef.current } : p));
+    if (!projekte.length) return;
+    const { geschrieben } = await ordner.spiegleAlle(projekte);
+    setToast(ordnerSicherungMeldung(geschrieben, projekte.length));
+  }
+
+  function handleAlleSichern() {
+    // Auch bei vollem Browserspeicher enthält der Download die letzten Änderungen.
+    const projekte = alleProjekte();
     if (!projekte.length) return;
     exportiereProjektsammlung(projekte, leseKuerzel());
     setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
