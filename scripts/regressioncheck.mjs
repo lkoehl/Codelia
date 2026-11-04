@@ -104,6 +104,47 @@ await pruefung('Fehler beim Laden stellen den vorherigen Workspace wieder her', 
   assert.deepEqual(Blockly.serialization.workspaces.save(ws), vorher);
   ws.dispose();
 });
+// Blockly lässt bei einem Fehler in serialization.workspaces.load die Aufzeichnung für Rückgängig aus und eine Ereignisgruppe
+// offen (load stellt beides nur im Erfolgsfall zurück). Nach einer abgelehnten Datei wären Rückgängig und Wiederholen sonst
+// bis zum Neuladen wirkungslos, und alle weiteren Änderungen landeten in einer einzigen Gruppe.
+const LADEFEHLER_DATEIEN = {
+  'Text im Zahleneingang': { type: 'codelia_display_number', inputs: { NUM: { block: { type: 'text', fields: { TEXT: 'a' } } } } },
+  'Wertblock als Folgeblock': { type: 'codelia_on_start', next: { block: { type: 'math_number', fields: { NUM: 4 } } } },
+  'Anweisung im Werteingang': { type: 'codelia_display_number', inputs: { NUM: { block: { type: 'codelia_rgb_off' } } } },
+  'Eingang, den es nicht gibt': { type: 'codelia_display_number', inputs: { FALSCH: { block: { type: 'math_number', fields: { NUM: 4 } } } } },
+  'Schattenblock der falschen Art': { type: 'codelia_display_number', inputs: { NUM: { shadow: { type: 'text', fields: { TEXT: 'a' } } } } },
+  'zweiter Startblock als Folgeblock': { type: 'codelia_on_start', next: { block: { type: 'codelia_on_start' } } },
+};
+/** Die Zustände, die ein Ladefehler nicht verändern darf. */
+function ladezustand() { return { aufzeichnung: Blockly.Events.getRecordUndo(), gruppe: Blockly.Events.getGroup(), ereignisse: Blockly.Events.isEnabled() }; }
+/** Ausgangslagen: im Normalbetrieb, und mitten in einer Gruppe, die der Aufrufer geöffnet hat (sie muss offen bleiben, nicht geschlossen werden). */
+const AUSGANGSLAGEN = { 'ohne Gruppe': false, 'in einer fremden Gruppe': 'fremde-gruppe' };
+/** Führt `lade` für jede kaputte Datei aus jeder Ausgangslage aus und sammelt, was danach nicht wie vorher ist. */
+function ladefehlerHinterlassenSpuren(lade) {
+  const spuren = [];
+  for (const [name, block] of Object.entries(LADEFEHLER_DATEIEN)) {
+    for (const [lage, gruppe] of Object.entries(AUSGANGSLAGEN)) {
+      Blockly.Events.setRecordUndo(true);
+      Blockly.Events.setGroup(gruppe);
+      const vorher = ladezustand();
+      try { lade({ blocks: { languageVersion: 0, blocks: [block] } }); spuren.push(`${name} (${lage}): wurde nicht abgelehnt`); } catch { /* erwartet */ }
+      if (JSON.stringify(ladezustand()) !== JSON.stringify(vorher)) spuren.push(`${name} (${lage}): vorher ${JSON.stringify(vorher)}, nachher ${JSON.stringify(ladezustand())}`);
+    }
+  }
+  Blockly.Events.setGroup(false);
+  return spuren;
+}
+await pruefung('Abgelehnte Projektdatei: Aufzeichnung für Rückgängig und Ereignisgruppe bleiben, wie sie waren', () => {
+  assert.deepEqual(ladefehlerHinterlassenSpuren((datei) => pruefeArbeitsraum(datei)), []);
+});
+await pruefung('Fehler beim Laden in den sichtbaren Arbeitsraum: vorheriger Stand zurück, Aufzeichnung für Rückgängig und Gruppe bleiben, wie sie waren', () => {
+  const ws = arbeitsraum();
+  const vorher = Blockly.serialization.workspaces.save(ws);
+  try {
+    assert.deepEqual(ladefehlerHinterlassenSpuren((datei) => ladeArbeitsraumSicher(ws, datei)), []);
+    assert.deepEqual(Blockly.serialization.workspaces.save(ws), vorher, 'der vorherige Stand ist zurück');
+  } finally { ws.dispose(); }
+});
 await pruefung('Ungültige Eingaben und Dropdownwerte werden nicht still verworfen', async () => {
   const fehlerhafteBloecke = [
     {type:'codelia_display_number',inputs:{FALSCH:{block:{type:'math_number',fields:{NUM:4}}}}},
@@ -807,9 +848,6 @@ const textVariable = (wert, ...blocks) => mitVariable({ name: 'Wort', id: 'wt', 
   { type: 'codelia_var_text_declare', fields: { VAR: { id: 'wt' } }, inputs: { VALUE: inp(textBlock(wert)) } }, ...blocks);
 const wortLesen = () => ({ type: 'codelia_var_text_get', fields: { VAR: { id: 'wt' } } });
 const ereignisse = () => new Promise((weiter) => setTimeout(weiter, 20));
-// Ein Ladefehler (etwa in „Fehler beim Laden stellen den vorherigen Workspace wieder her“) lässt Blocklys Aufzeichnung für Rückgängig
-// ausgeschaltet: load() stellt sie nur im Erfolgsfall wieder her. Hier soll sie an sein, wie im Editor.
-const aufzeichnungAn = () => Blockly.Events.setRecordUndo(true);
 /** Ein Programm, das die Liste als Text anzeigt: Python und Simulatorcode lassen sich dann am Listentext vergleichen. */
 const listenProgramm = (liste) => program(listeAlsText(liste));
 /**
@@ -882,7 +920,6 @@ await pruefung('Zahnrad: Ein Feld entfernen behält die Werte der übrigen; der 
 });
 
 await pruefung('Zahnrad: Ein neues Feld bleibt leer und ergibt 0 oder einen leeren Text; Rückgängig und Wiederholen bringen Feld und Text zurück', async () => {
-  aufzeichnungAn();
   const ws = arbeitsraum(drei('a', 'b', 'c'));
   try {
     const liste = ws.getBlocksByType('lists_create_with')[0];
@@ -912,7 +949,6 @@ await pruefung('Zahnrad: Ein neues Feld bleibt leer und ergibt 0 oder einen leer
 });
 
 await pruefung('Zahnrad: Feld hinzufügen, Rückgängig, Wiederholen ohne Text — das leere Feld wirft nichts und ergibt 0 oder einen leeren Text', async () => {
-  aufzeichnungAn();
   for (const [name, p, soll] of [['Zahlen', listenProgramm(listeLuecken(2, { 0: num(4), 1: num(5) })), '[4, 5, 0]'], ['Text', drei('a', 'b', 'c'), "['a', 'b', 'c', '']"]]) {
     const ws = arbeitsraum(p);
     try {

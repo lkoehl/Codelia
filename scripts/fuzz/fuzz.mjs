@@ -195,6 +195,27 @@ export function passtEintrag(eintrag, gruppe) {
   return pruefungen > 0;
 }
 
+/** Sortiert Gruppen nach der Baseline in neu, offen und hingenommen; der erste passende Eintrag gilt. */
+export function ordneNachBaseline(gruppen, baseline) {
+  const benutzt = new Set();
+  for (const g of gruppen) {
+    g.bekannt = baseline.eintraege.find((e) => passtEintrag(e, g)) ?? null;
+    if (g.bekannt) benutzt.add(g.bekannt.id);
+  }
+  return {
+    neu: gruppen.filter((g) => !g.bekannt),
+    offen: gruppen.filter((g) => g.bekannt?.status === 'offen'),
+    hingenommen: gruppen.filter((g) => g.bekannt?.status === 'hingenommen'),
+    ungenutzt: baseline.eintraege.filter((e) => !benutzt.has(e.id)),
+  };
+}
+
+/** Wie viele Funde den Lauf scheitern lassen: Neues immer, Offenes nur mit --streng, alles mit --alle-melden. */
+export function meldepflichtigeFunde(args, gruppen, abschnitte, unverkleinert) {
+  return args.alleMelden ? gruppen.length + unverkleinert
+    : abschnitte.neu.length + unverkleinert + (args.streng ? abschnitte.offen.length : 0);
+}
+
 // ---------- Ablauf ----------
 
 /** Eine Gruppe pro Kennung; gleiche Ursache (laut Verkleinerung) landet in derselben Gruppe. */
@@ -335,17 +356,7 @@ export async function fuehreLaufAus(args, fortschritt = () => {}) {
 
   // 3. Mit der Baseline abgleichen
   const gruppen = [...gruppeNachSig.values()].sort((x, y) => y.beispiele.length - x.beispiele.length || (x.id < y.id ? -1 : 1));
-  const benutzt = new Set();
-  for (const g of gruppen) {
-    g.bekannt = baseline.eintraege.find((e) => passtEintrag(e, g)) ?? null;
-    if (g.bekannt) benutzt.add(g.bekannt.id);
-  }
-  const abschnitte = {
-    neu: gruppen.filter((g) => !g.bekannt),
-    offen: gruppen.filter((g) => g.bekannt?.status === 'offen'),
-    hingenommen: gruppen.filter((g) => g.bekannt?.status === 'hingenommen'),
-    ungenutzt: baseline.eintraege.filter((e) => !benutzt.has(e.id)),
-  };
+  const abschnitte = ordneNachBaseline(gruppen, baseline);
 
   const zusammenfassung = {
     befehl: args.befehl, seeds: args.seeds, anzahl: args.anzahl, programme: statistik.programme, gleich: statistik.gleich,
@@ -382,9 +393,7 @@ async function lauf(args) {
     process.stderr.write(`\nFEHLER im Test: ${verworfen} von ${z.programme} Programmen wurden verworfen (${Object.entries(z.verworfen).map(([k, v]) => `${v}× ${k}`).join(', ')}). Ein solcher Lauf sagt nichts.\n`);
     return 2;
   }
-  const meldepflichtig = args.alleMelden ? gruppen.length + z.unverkleinert
-    : abschnitte.neu.length + z.unverkleinert + (args.streng ? abschnitte.offen.length : 0);
-  return meldepflichtig > 0 ? 1 : 0;
+  return meldepflichtigeFunde(args, gruppen, abschnitte, z.unverkleinert) > 0 ? 1 : 0;
 }
 
 function modus(gruppen) {
@@ -640,9 +649,16 @@ async function selbsttest() {
     && passtEintrag({ art: 'ereignis', enthaelt: 'math_number', programm: '0\\.\\d{4}5' }, gruppeBeispiel)
     && !passtEintrag({ art: 'ereignis', enthaeltNicht: 'math_number' }, gruppeBeispiel)
     && passtEintrag({ signatur: 's1' }, gruppeBeispiel) && !passtEintrag({ signatur: 's2' }, gruppeBeispiel));
+  // „offen“ ist ein gültiger Status für künftige Funde, die Datei muss aber keinen enthalten: Nach einer Aufräumrunde
+  // stehen dort nur noch bewusst hingenommene Unterschiede. Ohne einen einzigen solchen Eintrag stimmte etwas nicht
+  // (Datei leer oder versehentlich geleert, dann wäre jedes Rauschen „neu“).
   const mitgeliefert = liesBaseline(STANDARD_BASELINE);
-  pruefung('Baseline: die mitgelieferte bekannt.json ist gültig und hat „hingenommen“ wie „offen“ (vom Projektordner aus aufrufen)',
-    mitgeliefert.eintraege.length > 0 && STATI.every((st) => mitgeliefert.eintraege.some((e) => e.status === st)), STANDARD_BASELINE);
+  pruefung('Baseline: die mitgelieferte bekannt.json ist gültig, hat mindestens einen Eintrag „hingenommen“ und nur bekannte Stati (vom Projektordner aus aufrufen)',
+    mitgeliefert.eintraege.some((e) => e.status === 'hingenommen') && mitgeliefert.eintraege.every((e) => STATI.includes(e.status)), STANDARD_BASELINE);
+  const offenerEintrag = { id: 'kuenstlich-offen', status: 'offen', warum: 'Nur für den Selbsttest.', art: 'ereignis' };
+  let offenGueltig = true;
+  try { pruefeBaseline({ eintraege: [offenerEintrag] }); } catch { offenGueltig = false; }
+  pruefung('Baseline: ein Eintrag mit dem Status „offen“ ist gültig (der Mechanismus für künftige Funde bleibt)', offenGueltig);
   let abgelehnt = 0;
   for (const kaputtEintrag of [{ id: 'a', status: 'vielleicht', warum: 'x', art: 'x' }, { id: 'a', status: 'offen', art: 'x' }, { id: 'a', status: 'offen', warum: 'x' }, { id: 'a', status: 'offen', warum: 'x', python: '(' }]) {
     try { pruefeBaseline({ eintraege: [kaputtEintrag] }); } catch { abgelehnt++; }
@@ -716,12 +732,33 @@ async function selbsttest() {
     vergleiche(prot(['text:0.3333']), prot(['text:0.3334'], null, [null]))?.art === 'ereignis'
     && vergleiche(prot(['text:2']), prot(['text:2.0001'], null, ['ungenau']))?.tie === 'ungenau');
 
-  // 7. Reproduzierbarkeit: derselbe Lauf zweimal ergibt dieselben Gruppen und Zahlen
-  const probe = { seeds: [1], anzahl: 70, programm: null, generator: {}, grenze: STANDARD_GRENZEN.grenze, verkleinern: true, versuche: 150, zeit: 600, stichproben: 1, ohneBaseline: true, befehl: '' };
+  // 7. Reproduzierbarkeit: derselbe Lauf zweimal ergibt dieselben Gruppen und Zahlen. Die Probe muss mehrere Gruppen
+  //    finden (mit --exotisch und vielen untypisierten Listenelementen zeigt der Standarderzeuger schon in Seed 1 neun):
+  //    Ein Lauf ohne Fund sähe in beiden Fassungen gleich aus, auch wenn Erzeuger oder Verkleinerer würfeln.
+  const probe = { seeds: [1], anzahl: 200, programm: null, generator: { exotisch: true, gemischt: 0.3 }, grenze: STANDARD_GRENZEN.grenze, verkleinern: true, versuche: 150, zeit: 600, stichproben: 2, ohneBaseline: true, befehl: '' };
   const lauf1 = await fuehreLaufAus(probe);
   const lauf2 = await fuehreLaufAus(probe);
   const kennung = (l) => JSON.stringify({ g: l.zusammenfassung.gleich, a: l.zusammenfassung.abweichend, arten: l.zusammenfassung.arten, gruppen: l.gruppen.map((g) => [g.signatur, g.beispiele.length]) });
-  pruefung(`Reproduzierbar: zwei Läufe mit Seed 1 (70 Programme) ergeben dieselben ${lauf1.gruppen.length} Gruppen`, lauf1.gruppen.length > 0 && kennung(lauf1) === kennung(lauf2), `\n${kennung(lauf1)}\n${kennung(lauf2)}`);
+  pruefung(`Reproduzierbar: zwei Läufe mit Seed 1 (200 Programme, --exotisch) ergeben dieselben ${lauf1.gruppen.length} Gruppen`, lauf1.gruppen.length >= 3 && kennung(lauf1) === kennung(lauf2), `\n${kennung(lauf1)}\n${kennung(lauf2)}`);
+
+  // 8. „offen“ im Lauf: Gruppen, auf die ein „offen“-Eintrag passt, gelten als offen und lassen nur --streng scheitern.
+  //    Der Eintrag ist künstlich (die Datei enthält keinen), er passt auf genau eine Gruppe der Probe.
+  if (!lauf1.gruppen.length) pruefung('Baseline: „offen“-Einträge im Lauf (braucht mindestens eine Gruppe aus der Probe)', false);
+  else {
+    const ziel = lauf1.gruppen[0];
+    const baselineMitOffen = pruefeBaseline({ eintraege: [{ id: 'kuenstlich-offen', status: 'offen', warum: 'Nur für den Selbsttest.', signatur: ziel.signatur }] });
+    const abschnitte = ordneNachBaseline(lauf1.gruppen, baselineMitOffen);
+    const nurNeu = ordneNachBaseline(lauf1.gruppen, { eintraege: [] });
+    pruefung('Baseline: eine Gruppe mit passendem „offen“-Eintrag gilt als offen, die übrigen bleiben neu',
+      abschnitte.offen.length === 1 && abschnitte.offen[0] === ziel && abschnitte.neu.length === lauf1.gruppen.length - 1 && abschnitte.hingenommen.length === 0
+      && nurNeu.neu.length === lauf1.gruppen.length, `${abschnitte.offen.length} offen, ${abschnitte.neu.length} neu`);
+    // Nur die eine offene Gruppe: ohne --streng grün, mit --streng rot.
+    const nurOffen = ordneNachBaseline([ziel], baselineMitOffen);
+    pruefung('Baseline: ein Fund, der nur „offen“ ist, lässt den Lauf nur mit --streng scheitern',
+      meldepflichtigeFunde({ streng: false, alleMelden: false }, [ziel], nurOffen, 0) === 0
+      && meldepflichtigeFunde({ streng: true, alleMelden: false }, [ziel], nurOffen, 0) === 1
+      && meldepflichtigeFunde({ streng: false, alleMelden: false }, lauf1.gruppen, nurNeu, 0) === lauf1.gruppen.length);
+  }
 
   process.stdout.write(fehler ? `\n${fehler} Prüfungen fehlgeschlagen.\n` : '\nSelbsttest bestanden.\n');
   return fehler ? 1 : 0;

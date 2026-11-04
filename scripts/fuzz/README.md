@@ -20,7 +20,7 @@ mit esbuild gebündelt):
 npm run check:fuzz                                   # feste Startzahlen, siehe unten, mit --streng: Exit 1 bei Neuem und bei Offenem
 npm run check:fuzz -- --seed 10-20 --anzahl 300      # weitersuchen; Optionen nach "--" überschreiben die festen
 npm run check:fuzz -- --seed 4 --programm 154 --zeige   # ein Programm nachstellen, mit Code und Protokollen
-npm run check:fuzz:selbst                            # Selbsttest des Prüfers (einige Sekunden)
+npm run check:fuzz:selbst                            # Selbsttest des Prüfers (einige Sekunden; steht auch in npm run check)
 ```
 
 Ohne npm: `esbuild scripts/fuzz/fuzz.mjs --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/fuzz.mjs`,
@@ -42,7 +42,9 @@ Programme ließen sich nicht laden, `bekannt.json` ist kaputt).
   zu laden).
 - Auch das Verkleinern ist reproduzierbar: Es zählt Versuche (`--versuche`, Standard 1500 je Gruppe), nicht Sekunden.
   `--zeit` ist nur eine Notbremse für den ganzen Lauf; löst sie aus, steht im Bericht eine Warnung.
-- `--selbsttest` prüft unter anderem, dass zwei Läufe mit demselben Seed dieselben Gruppen ergeben.
+- `--selbsttest` prüft unter anderem, dass zwei Läufe mit demselben Seed dieselben Gruppen ergeben (die Probe nimmt
+  `--exotisch` und viele untypisierte Listenelemente, damit sie sicher mehrere Gruppen findet; ein Lauf ohne Fund
+  könnte einen Erzeuger, der würfelt, nicht verraten).
 
 Der **feste Lauf** von `npm run check:fuzz` nimmt die Seeds 1 bis 3 mit je 200 Programmen und verkleinert je Sorte nur
 ein Beispiel (`--stichproben 1`). Er dauert auf einem ruhigen Rechner etwa 10 Sekunden (die Programme laufen schnell, die
@@ -135,6 +137,9 @@ Im Programmtext stehen Markierungen, auf die sich `programm`-Regeln stützen kö
 im Vergleich zählt der Typ des anderen Eingangs), `«Liste»` und `«Farbe»` (hinter dem Vergleichszeichen: Listen oder Farben werden verglichen) und
 `«noch ohne Wert»` (ein Startwert liest eine Variable, die noch keinen Wert hat).
 
+Die mitgelieferte Datei darf ohne jeden `offen`-Eintrag sein (das ist der Normalfall, wenn alles entschieden ist), muss aber mindestens
+einen `hingenommen`-Eintrag haben. Dass `offen` weiter richtig behandelt wird, prüft der Selbsttest mit einem künstlichen Eintrag.
+
 **Neue Gruppe aufnehmen:** erst klären, ob es ein Fehler im Produkt ist. Wenn ja, beheben (der Eintrag kommt nie in die Datei).
 Sonst `--schreibe-baseline` trägt die neuen Gruppen als `offen` mit „TODO“ ein; danach den Eintrag zu einer Regel
 verallgemeinern (sonst trifft er nur genau diese Gruppe), die Begründung schreiben und bei einer bewussten Entscheidung auf
@@ -159,7 +164,7 @@ nicht mehr auftritt.
   `--grenzfaelle 0` nimmt die Zahlen heraus, bei denen die Rundung auf vier Stellen kippt. Beides zusammen zeigt, was sonst
   im Rauschen untergeht.
 - `--exotisch` fügt hinzu, was nur Randfälle trifft: Farben in Texten und Vergleichen (`hingenommen`), negative Basis mit
-  Bruch-Exponent und Unterstriche in Zahlen (`offen`) sowie sehr große Zahlen. Es steht nicht im festen Lauf.
+  Bruch-Exponent (`hingenommen`) und Unterstriche in Zahlen (beide Seiten nehmen sie an) sowie sehr große Zahlen. Es steht nicht im festen Lauf.
 - Die Attrappe ist nur so gut wie der Firmware-Quelltext, nach dem sie gebaut ist (siehe oben).
 
 ## Erweitern

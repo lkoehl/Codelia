@@ -169,7 +169,7 @@ const KEINE_ZAHL = ['', 'abc', '3 4', '1,5', '0x10', 'e5', '--1', '1e', ' ', '12
 // Zeichen, die das Anführen im erzeugten Code auf die Probe stellen.
 const TEXTE_ANFUEHRUNG = ["it's", 'say "hi"', 'a\\b', "it's \"q\"", '\\', "'", '"'];
 const SONDERZAHLEN = ['inf', 'nan', '-inf', 'Infinity', 'NaN', '1e400'];
-// Schreibweisen mit Unterstrich: int() und float() der Firmware nehmen sie an (parsenum.c), der Simulator nicht. Nur im Modus „exotisch“.
+// Schreibweisen mit Unterstrich: int() und float() der Firmware nehmen sie an (parsenum.c), der Simulator seit values.ts ebenfalls. Nur im Modus „exotisch“.
 // Ziffern anderer Schriften (volle Breite, arabisch) nimmt CPython an, MicroPython nicht: Die Attrappe läge dort falsch, sie fehlen.
 const EXOTISCHE_ZAHLTEXTE = ['1_000', '1_0.5', '0b11'];
 const FARBEN = ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000', '#123456', '#ffcc00', '#FF00FF', '#7f7f7f'];

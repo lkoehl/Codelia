@@ -26,6 +26,7 @@ npm run check:board   # die USB-Übertragung gegen eine Nachbildung des Boards
 npm run check:ordner  # Ordner „Projekte“ und Sperren für mehrere Fenster gegen Attrappen
 npm run check:klasse  # 182 Testdateien und eine erzeugte Klasse mit 25 Kindern
 npm run check:fuzz    # zufällige Programme: Python gegen Simulator
+npm run check:fuzz:selbst # Selbsttest des Zufallsprüfers (Erzeuger, Läufer, Verkleinerer, Baseline)
 npm run test:e2e      # Browser-Tests (Playwright, eigenes Teilprojekt tests/e2e; einmal `npm ci` dort)
 ```
 

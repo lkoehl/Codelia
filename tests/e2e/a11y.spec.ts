@@ -12,7 +12,23 @@ const BEKANNT_PFAD = "a11y-bekannt.json";
 const bekannt: string[] = existsSync(BEKANNT_PFAD) ? JSON.parse(readFileSync(BEKANNT_PFAD, "utf8")) : [];
 mkdirSync("galerie", { recursive: true });
 
+/**
+ * Wartet, bis alle Animationen und Übergänge mit Ende vorbei sind. Mitten im Einblenden (Meldung, Fenster) ist ein Text
+ * halb durchsichtig, und axe misst einen Kontrast, den niemand sieht. Endlose Animationen (etwa ein Dreher) und
+ * angehaltene werden nicht abgewartet, sonst hinge der Test; verborgen wird dadurch nichts.
+ */
+async function ruheAbwarten(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => {
+      const ende = a.effect?.getComputedTiming().endTime;
+      if (typeof ende !== "number" || !Number.isFinite(ende)) return true;
+      return a.playState !== "running" && a.playState !== "pending";
+    }),
+  );
+}
+
 async function pruefe(page: Page, zustand: string): Promise<void> {
+  await ruheAbwarten(page);
   const ergebnis = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .exclude(".blocklySvg")
@@ -34,6 +50,31 @@ async function pruefe(page: Page, zustand: string): Promise<void> {
 test("Start", async ({ page }) => {
   await startApp(page);
   await pruefe(page, "start");
+});
+
+// Die Meldung blendet in 0,35 s ein (toast-in, opacity von 0 bis 1). Misst axe mittendrin, ist der Text halb durchsichtig
+// und der Kontrast zu gering (gemessen: zwischen etwa 0,75 und 0,93 Deckkraft unter 4,5:1): ein Fehler der Messung, nicht der
+// Seite. Damit der Test nicht vom Zufall abhängt, läuft das Einblenden hier linear über zehn Sekunden und beginnt bei 78 Prozent;
+// `pruefe` muss bis zum Ende der Animation warten (rund zwei Sekunden), statt sofort zu messen.
+test("Eine einblendende Meldung wird erst nach dem Einblenden gemessen", async ({ page }) => {
+  await startApp(page);
+  // Mit dem Fenster „Aufgabe für die Klasse“ im Hintergrund, wie im Test darunter (dort tauchte der Fehler auf): Nur über
+  // dessen Hintergrund kann axe die Farbe unter der Meldung bestimmen, über den Blöcken oder der Projektliste nicht.
+  const dialog = await projekteOeffnen(page);
+  await dialog.locator("summary", { hasText: "Für Lehrkräfte" }).click();
+  await dialog.getByRole("button", { name: /Als Aufgabe für die Klasse speichern/ }).click();
+  await expect(page.getByRole("dialog", { name: /Aufgabe für die Klasse/ })).toBeVisible();
+  await page.addStyleTag({
+    content: ".toast { animation-duration: 10s !important; animation-delay: -7.8s !important; animation-timing-function: linear !important; }",
+  });
+  await page.evaluate(() => {
+    const meldung = document.createElement("div");
+    meldung.className = "toast toast-ok";
+    meldung.setAttribute("role", "status");
+    meldung.innerHTML = "<span>Gespeichert.</span>";
+    document.body.append(meldung);
+  });
+  await pruefe(page, "meldung-einblenden");
 });
 
 test("Projekte-Fenster, beide Reiter", async ({ page }) => {

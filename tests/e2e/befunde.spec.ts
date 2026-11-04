@@ -1,7 +1,7 @@
 // Fehler, die eine unabhängige Prüfung von Phase 5 gefunden hat. Jeder Test hat die Stelle gefunden,
 // bevor sie repariert war; sie stehen hier, damit sie nicht wiederkommen.
 import { expect, test, type Page } from "@playwright/test";
-import { ausprobieren, beobachteFehler, blockAnzahl, lernreiheOeffnen, projekteOeffnen, projektName, startApp } from "./helfer";
+import { ausprobieren, beobachteFehler, blockAnzahl, erwarteHinweis, lernreiheOeffnen, merkeHinweise, projekteOeffnen, projektName, startApp } from "./helfer";
 
 interface Debug {
   workspace: {
@@ -35,6 +35,38 @@ test("Rückgängig führt nach „Zurücksetzen“ nicht in den alten Stand zur�
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await page.waitForTimeout(300);
   expect(await blockAnzahl(page), "Rückgängig darf den gelöschten Block nicht wieder einfügen").toBe(anfang);
+  expect(f.fehler).toEqual([]);
+});
+
+// Blockly lässt bei einem Fehler beim Laden die Aufzeichnung für „Rückgängig“ ausgeschaltet. Eine abgelehnte Datei machte
+// „Rückgängig“ und „Wiederholen“ bis zum Neuladen der Seite wirkungslos.
+test("Nach einer abgelehnten Projektdatei geht „Rückgängig“ noch", async ({ page }) => {
+  const f = beobachteFehler(page);
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  // Besteht die einfachen Vorprüfungen (bekannte Blöcke, gültige Kennungen) und scheitert erst beim Laden in Blockly:
+  // ein Textblock im Zahleneingang von „zeige Zahl“.
+  const kaputt = {
+    id: "e2e-kaputt", name: "Kaputt", formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z",
+    workspace: { blocks: { languageVersion: 0, blocks: [{
+      type: "codelia_on_start", id: "s",
+      next: { block: { type: "codelia_display_number", id: "z", inputs: { NUM: { block: { type: "text", id: "t", fields: { TEXT: "a" } } } } } },
+    }] } },
+  };
+  const dialog = await projekteOeffnen(page);
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), dialog.getByRole("button", { name: "Datei öffnen" }).click()]);
+  await auswahl.setFiles({ name: "kaputt.codelia.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(kaputt)) });
+  await erwarteHinweis(hinweise, "Dieses Projekt lässt sich nicht öffnen");
+  await page.keyboard.press("Escape"); // das Fenster „Projekte“ bleibt nach der Ablehnung offen
+  await expect(dialog).toBeHidden();
+
+  // Danach arbeiten wie sonst: einen Block löschen und die Änderung zurücknehmen.
+  const anfang = await blockAnzahl(page);
+  await debug(page, (d) => d.workspace.getAllBlocks(false).find((b) => b.type === "codelia_display_text")!.dispose(true));
+  expect(await blockAnzahl(page)).toBeLessThan(anfang);
+  await page.waitForTimeout(300); // Blockly meldet Änderungen mit einem Atemzug Verzögerung
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(() => blockAnzahl(page), { message: "Rückgängig muss den gelöschten Block zurückbringen" }).toBe(anfang);
   expect(f.fehler).toEqual([]);
 });
 

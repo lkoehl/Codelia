@@ -229,7 +229,7 @@ function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object
   const test = new Blockly.Workspace();
   Blockly.Events.disable();
   try {
-    Blockly.serialization.workspaces.load(daten, test);
+    ladeMitErhaltenemZustand(daten, test);
     // Blockly toleriert z. B. unbekannte Eingaben und ungültige Dropdownwerte.
     // Beim Import dürfen solche Teile nicht stillschweigend verschwinden.
     for (const original of liveBloecke) {
@@ -272,14 +272,36 @@ function pruefeArbeitsraumIntern(wert: unknown, optionen: PruefOptionen): object
   }
 }
 
+/**
+ * Wie `Blockly.serialization.workspaces.load`, lässt aber die Aufzeichnung für „Rückgängig“ und die Ereignisgruppe auch bei einem
+ * Fehler so, wie sie waren. Blockly schaltet beides während des Ladens um und stellt es nur im Erfolgsfall zurück: Nach einer
+ * abgelehnten Datei (ein Textblock im Zahleneingang, ein Eingang, den es nicht gibt …) wäre „Rückgängig“ sonst bis zum Neuladen der
+ * Seite wirkungslos, und alle weiteren Änderungen landeten in einer einzigen offenen Gruppe.
+ *
+ * Bekannte Grenze: Mehr stellt sie nicht zurück. Blockly zählt bei einem Ladefehler den Textbreiten-Zwischenspeicher hoch, ohne ihn
+ * wieder anzuhalten (er bleibt dann an, ein paar Texte merken sich ihre Breite), und bei einem sichtbaren Arbeitsraum bleibt das
+ * Anpassen der Größe aus, bis das zweite Laden in `ladeArbeitsraumSicher` es zurücksetzt. Beides ist harmlos und nicht im Betrieb gemessen.
+ */
+function ladeMitErhaltenemZustand(daten: object, arbeitsraum: Blockly.Workspace): void {
+  const aufzeichnung = Blockly.Events.getRecordUndo();
+  const gruppe = Blockly.Events.getGroup();
+  try {
+    Blockly.serialization.workspaces.load(daten, arbeitsraum);
+  } finally {
+    Blockly.Events.setRecordUndo(aufzeichnung);
+    // Eine leere Gruppe bedeutet „keine“; setGroup(false) schließt die offene.
+    Blockly.Events.setGroup(gruppe || false);
+  }
+}
+
 /** Auch ein Fehler des SVG-Renderers darf das offene Projekt nicht zerstören. */
 export function ladeArbeitsraumSicher(workspace: Blockly.Workspace, vorbereitet: object): void {
   const vorher = Blockly.serialization.workspaces.save(workspace);
   Blockly.Events.disable();
   try {
-    Blockly.serialization.workspaces.load(vorbereitet, workspace);
+    ladeMitErhaltenemZustand(vorbereitet, workspace);
   } catch (error) {
-    Blockly.serialization.workspaces.load(vorher, workspace);
+    ladeMitErhaltenemZustand(vorher, workspace);
     throw error;
   } finally {
     Blockly.Events.enable();
