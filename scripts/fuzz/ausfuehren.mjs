@@ -567,7 +567,10 @@ function rundungsUnterschied(x, y, grenze, grenzTexte) {
   const staerkste = (arten) => (arten.includes('genau') ? 'genau' : arten.length ? 'ungenau' : null);
   const verschieden = nurRundung(x, y);
   if (verschieden) {
-    return { tie: staerkste(verschieden.map((t) => grenzTexte?.get(t)).filter(Boolean)) ?? grenze ?? 'ungenau' };
+    // Nur wenn im Lauf wirklich eine Zahl nahe einer halben vierten Stelle vorkam. Sonst wäre jede Verschiebung um 0.0001
+    // „Rundung“, auch ein Fehler, der Kommazahlen um genau diesen Betrag verfälscht.
+    const tie = staerkste(verschieden.map((t) => grenzTexte?.get(t)).filter(Boolean)) ?? grenze;
+    return tie ? { tie } : null;
   }
   if (!/[[\]]/.test(x) && sorteGleich(x, y)) {
     const arten = [...(grenzTexte ?? [])].filter(([text]) => y.includes(text) && !x.includes(text)).map(([, art]) => art);

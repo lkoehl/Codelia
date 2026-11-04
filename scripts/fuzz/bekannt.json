@@ -44,11 +44,43 @@
     {
       "id": "liste-kommazahl-schreibweise",
       "status": "hingenommen",
-      "warum": "Kommazahlen in einer Liste schreibt das Board mit bis zu sieben Stellen und ab 1e-5 mit Exponent (0.3333333, 5e-05), ganzzahlige Kommazahlen als 1.0. Der Simulator schreibt jetzt ebenfalls sieben Stellen und den Exponenten, aber 1 statt 1.0, weil JavaScript zwischen 1 und 1.0 nicht unterscheidet. Der Prüfer (CPython) schreibt 0.3333333333333333 und kann den Fall nur ungefähr zeigen.",
+      "warum": "Kommazahlen in einer Liste schreibt das Board mit bis zu sieben Stellen und ab 1e-5 mit Exponent (0.3333333, 5e-05), ganzzahlige Kommazahlen als 1.0. Der Simulator schreibt jetzt ebenfalls sieben Stellen und den Exponenten, aber 1 statt 1.0, weil JavaScript zwischen 1 und 1.0 nicht unterscheidet. Der Prüfer (CPython) schreibt 0.3333333333333333 und kann den Fall nur ungefähr zeigen. Der Eintrag passt nur, wenn beide Zeilen nach dem Glätten der Zahlen (sieben gültige Stellen, ohne .0) gleich sind (Regel gleichNachZahlen); jede andere Abweichung in derselben Zeile, etwa Anführungszeichen oder Reihenfolge, bleibt neu.",
       "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, Punkt „Kommazahlen in Listen“",
       "art": "ereignis",
       "python": "\\[[^\\]]*(\\d\\.\\d|\\de-\\d)",
+      "gleichNachZahlen": true,
       "beispiel": "beim Start: ausgabe([(1 / 1)])   Python [1.0], Simulator [1]"
+    },
+    {
+      "id": "liste-als-bedingung",
+      "status": "hingenommen",
+      "warum": "Eine leere Liste (oder NaN) als Bedingung: Python wertet [] als falsch und NaN als wahr, der Simulator (JavaScript) umgekehrt. Nur über ein Listenelement ohne festen Typ erreichbar, das in einem Wahrheitswert-Eingang steckt (eine Liste in einer Liste, ein Listenelement in „wenn“ oder „nicht“); ein Zahlen-, Text- oder Wahrheitswertblock geht dort nicht hinein, und 0, leerer Text und falsch zählen in beiden Sprachen als falsch. Richtig gebaut: „Länge der Liste > 0“ statt der Liste selbst als Bedingung. Grenze des Eintrags: Er prüft nur die Art der Abweichung und die Marke «als Wahrheitswert» im verkleinerten Programm, nicht die Ursache im Einzelnen; eine zweite, andere Abweichung im selben Programm würde mit hingenommen. Die Verkleinerung lässt die Marke nur stehen, solange sie für die Abweichung nötig ist, das macht den Fall unwahrscheinlich, schließt ihn aber nicht aus.",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, Punkt „Eine leere Liste als Bedingung“",
+      "art": ["ereignis", "zusatz-sim", "zusatz-python"],
+      "programm": "«als Wahrheitswert»",
+      "beispiel": "beim Start: wenn ([[]][0] «als Wahrheitswert»): zeige_zahl(1)   Board nichts, Simulator 1"
+    },
+    {
+      "id": "rechnen-mit-text-oder-liste",
+      "status": "hingenommen",
+      "warum": "Rechnen mit einem Text oder einer Liste aus einem Listenelement ohne festen Typ: Das Board verkettet („a“ + „b“ ist „ab“, „ab“ * 2 ist „abab“, [1] + [2] ist [1, 2]), der Simulator bricht mit „Zum Rechnen werden zwei Zahlen benötigt“ ab. Das hilft mehr als das stille Ergebnis. Der Eintrag gilt nur, wenn der Simulator mit genau dieser Meldung abbricht und das Programm ein Listenelement in einem Zahleneingang hat.",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, Punkt „Rechnen mit Text oder Liste“",
+      "art": "sim-bricht-ab",
+      "fehlerSim": "Zum Rechnen werden zwei Zahlen benötigt",
+      "programm": "«als Zahl»",
+      "beispiel": "beim Start: zeige_zahl((['a'][0] «als Zahl» + ['b'][0] «als Zahl»))   Board ab, Simulator Fehler „Zum Rechnen werden zwei Zahlen benötigt“"
+    },
+    {
+      "id": "ganzzahlige-kommazahl-im-texteingang",
+      "status": "hingenommen",
+      "warum": "Eine ganzzahlige Kommazahl, die als Listenelement in einem Texteingang steckt (zeige Text): Das Board zeigt „2.0“, der Simulator „2“, weil JavaScript zwischen 2 und 2.0 nicht unterscheidet. Der Eintrag gilt nur, wenn sich die beiden Zeilen allein durch das „.0“ unterscheiden (gleichNachZahlen). Die Stellenzahl bei Kommazahlen ab fünf Nachkommastellen steht in kommazahl-im-texteingang.",
+      "quelle": "docs/DATENTYPEN.md, Abschnitt „Bekannte Abweichungen zwischen Board und Simulator“, Punkt „Eine ganzzahlige Kommazahl als Listenelement in einem Texteingang“",
+      "art": "ereignis",
+      "python": "^text:-?\\d+\\.0$",
+      "sim": "^text:-?\\d+$",
+      "gleichNachZahlen": true,
+      "programm": "«als Text»",
+      "beispiel": "beim Start: zeige_text([(4 / 2)][0] «als Text»)   Board 2.0, Simulator 2"
     },
     {
       "id": "farbe-in-text",

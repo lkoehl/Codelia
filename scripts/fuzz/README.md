@@ -88,7 +88,7 @@ Der Vergleich meldet die **erste harte** Abweichung eines Programms:
 | `ereignis` | An derselben Stelle steht auf jeder Seite etwas anderes. |
 | `zusatz-sim`, `zusatz-python` | Eine Seite macht etwas mehr (eine Einfügung); die andere endet dort ohne Fehler. |
 | `python-bricht-ab`, `sim-bricht-ab` | Nur eine Seite endet an dieser Stelle mit einem Fehler, die andere macht weiter. |
-| `rundung` | Die Zahlen unterscheiden sich um eine Einheit der vierten Nachkommastelle. Feld `tie`: `genau` (ungerades Vielfaches von 1/32, etwa 0.03125) oder `ungenau` (2.00005). |
+| `rundung` | Die Zahlen unterscheiden sich um eine Einheit der vierten Nachkommastelle, **und** im Lauf kommt eine Zahl vor, bei der die Rundung kippt. Feld `tie`: `genau` (ungerades Vielfaches von 1/32, etwa 0.03125) oder `ungenau` (2.00005). Ohne solche Zahl ist ein Unterschied um 0.0001 keine Rundung, sondern ein `ereignis`: Sonst bliebe ein Fehler unbemerkt, der Kommazahlen um genau diesen Betrag verfälscht. |
 | `funk-gekuerzt` | Das Board hat eine Funknachricht nach 29 Bytes abgeschnitten, der Simulator sendet sie ganz. |
 | `zeit` | Nur eine Seite läuft zu lange (Schrittgrenze im Simulator, Zeitgrenze in Python). |
 | `generator` | Ein Generator wirft. |
@@ -125,12 +125,14 @@ Format 2: `{ "format": 2, "eintraege": [ … ] }`. Die Reihenfolge zählt, der *
   `docs/DATENTYPEN.md` es nennt) und `beispiel` (das kleinste Programm, nur zum Lesen);
 - **Regeln**, die alle passen müssen: `art` (auch eine Liste), `tie`, `python` und `sim` (regulärer Ausdruck für den ersten
   abweichenden Protokolleintrag), `fehlerPython` und `fehlerSim` (für die Fehlermeldung), `enthaelt` und `enthaeltNicht`
-  (Blocktypen im kleinsten Programm), `programm` (regulärer Ausdruck für den Programmtext);
+  (Blocktypen im kleinsten Programm), `programm` (regulärer Ausdruck für den Programmtext) und `gleichNachZahlen`
+  (`true`: beide Protokolleinträge sind gleich, wenn man jede Zahl auf sieben gültige Stellen rundet und ohne „.0“ schreibt;
+  so deckt ein Eintrag nur die Schreibweise der Zahlen ab, nicht jede andere Abweichung in derselben Zeile);
 - oder statt der Regeln eine genaue `signatur` (so schreibt es `--schreibe-baseline`, dazu `beispiel`, `beispielPython` und `beispielSim` zum Lesen).
 
-Im Programmtext stehen vier Markierungen, auf die sich `programm`-Regeln stützen können:
-`«als Zahl»` (ein Listenelement ohne festen Typ steckt in einem Eingang mit Typ; im Vergleich zählt der Typ des anderen
-Eingangs), `«Liste»` und `«Farbe»` (hinter dem Vergleichszeichen: Listen oder Farben werden verglichen) und
+Im Programmtext stehen Markierungen, auf die sich `programm`-Regeln stützen können:
+`«als Zahl»`, `«als Text»`, `«als Wahrheitswert»` (ein Listenelement ohne festen Typ steckt in einem Eingang mit diesem Typ;
+im Vergleich zählt der Typ des anderen Eingangs), `«Liste»` und `«Farbe»` (hinter dem Vergleichszeichen: Listen oder Farben werden verglichen) und
 `«noch ohne Wert»` (ein Startwert liest eine Variable, die noch keinen Wert hat).
 
 **Neue Gruppe aufnehmen:** erst klären, ob es ein Fehler im Produkt ist. Wenn ja, beheben (der Eintrag kommt nie in die Datei).

@@ -81,6 +81,28 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
   Kommazahlen als `1.0`. Der Simulator schreibt sieben Stellen und den Exponenten, aber `1` statt `1.0`
   (JavaScript kennt den Unterschied nicht). Eine Kommazahl, die als Listenelement in einem Texteingang
   steckt (zeige Text), zeigt das Board mit bis zu sieben Stellen, der Simulator mit vier.
+- Eine ganzzahlige Kommazahl, die als Listenelement in einem Texteingang steckt (zeige Text), zeigt das
+  Board mit „.0“ („2.0“), der Simulator ohne („2“): JavaScript kennt den Unterschied nicht. Beispiel:
+  `zeige Text` mit dem ersten Element der Liste `[4 / 2]`. Richtig gebaut: die Zahl zuerst mit „Text
+  aus Zahl“ umwandeln; das zeigt auf beiden Seiten „2“. Der Zufallsprüfer führt es als
+  `ganzzahlige-kommazahl-im-texteingang`; die Stellenzahl ab fünf Nachkommastellen steht in
+  `kommazahl-im-texteingang`.
+- Eine leere Liste als Bedingung (nur über ein Listenelement ohne festen Typ erreichbar, etwa das erste
+  Element einer Liste von Listen): Python wertet `[]` als falsch, der Simulator (JavaScript) als wahr;
+  bei „nan“ ist es umgekehrt. Beispiel: Bei `Liste = [[]]` tut `wenn Liste[0]` auf dem Board nichts,
+  im Simulator läuft der Zweig. Richtig gebaut: `wenn Länge der Liste > 0` statt der Liste selbst als
+  Bedingung. Zahlen (außer „nan“), Text und Wahrheitswerte sind nicht betroffen (0, leerer Text und falsch gelten
+  in beiden als falsch). Der Zufallsprüfer führt es als `liste-als-bedingung`.
+- Rechnen mit Text oder Liste (wieder nur über ein Listenelement ohne festen Typ): Das Board verkettet
+  („a“ + „b“ ist „ab“, „ab“ · 2 ist „abab“, `[1] + [2]` ist `[1, 2]`), der Simulator bricht mit
+  „Zum Rechnen werden zwei Zahlen benötigt“ ab. Das ist gewollt, die Meldung hilft mehr als ein stilles
+  Ergebnis. Richtig gebaut: erst mit „Zahl aus Text“ umwandeln, oder die Zahlen gar nicht erst in eine
+  gemischte Liste legen. Der Zufallsprüfer führt es als `rechnen-mit-text-oder-liste`.
+- Der Block „runden“ rechnet auf dem Board mit der Hilfsfunktion `runde(x) = int(x + 0.5)`. Ganze Zahlen
+  über 2^24 (16 777 216) werden dort vermutlich über 32-Bit-Kommazahlen gerechnet und können sich
+  dabei ändern (16 777 217 würde 16 777 216); der Simulator lässt sie unverändert. Am Gerät nicht
+  geprüft; CPython löst es nicht aus, darum gibt es dafür keinen Eintrag in `bekannt.json`. Ganze
+  Zahlen muss man nicht runden: bei so großen Zahlen den Block weglassen.
 - Eine negative Zahl hoch einer Kommazahl (`-3 ** 1.5`) ist auf dem Board eine komplexe Zahl, im
   Simulator „nan“.
 - Farben im Vergleich (`=`) und Farben in „Text verbinden“: das Board kennt Tripel `(r, g, b)`,

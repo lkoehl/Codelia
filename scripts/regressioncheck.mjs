@@ -439,13 +439,17 @@ await pruefung('Alle Blockgrundfarben erreichen mindestens 4,5:1', () => {
 // Calliope-Ausgabeattrappe und derselbe Simulatorcode mit seiner echten Maschine.
 // Das prüft Sprachverhalten, ersetzt aber keine MicroPython-/Hardware-Abnahme.
 const pythonRunner = `
-import json, sys, types
+import json, os, sys, types
 # Pixel, Ton, ServoBoard und analoge Pins: Die Attrappen tun nichts und nehmen nur ganze Zahlen (ein Fehler sonst; am Gerät nicht geprüft).
 def ganz(wert):
     if type(wert) is not int: raise TypeError('ganze Zahl erwartet')
 result=[]
 board=types.ModuleType('calliopemini')
-board.display=types.SimpleNamespace(scroll=lambda value: result.append(str(value)), on=lambda:None, clear=lambda:None, set_pixel=lambda x, y, hell: (ganz(x), ganz(y)))
+# display.scroll nimmt Text und Zahlen; eine Liste ist auf dem Board ein TypeError (wie in scripts/fuzz/ausfuehren.mjs).
+def scroll(value):
+    if not isinstance(value, (str, int, float)): raise TypeError('scroll: Text oder Zahl erwartet')
+    result.append(str(value))
+board.display=types.SimpleNamespace(scroll=scroll, on=lambda:None, clear=lambda:None, set_pixel=lambda x, y, hell: (ganz(x), ganz(y)))
 board.pin_RGB=None
 board.pin_M0_SPEED=board.pin_M1_SPEED=types.SimpleNamespace(write_digital=lambda value:None)
 neopixel=types.ModuleType('neopixel')
@@ -456,8 +460,17 @@ sys.modules['servoboard']=types.SimpleNamespace(angle=lambda port, winkel: (ganz
 board.pin0=types.SimpleNamespace(write_analog=lambda wert: ganz(wert))
 board.sleep=lambda value: None
 board.temperature=lambda: 24
-board.button_a=types.SimpleNamespace(is_pressed=lambda: True, was_pressed=lambda: True)
-board.button_b=types.SimpleNamespace(is_pressed=lambda: False, was_pressed=lambda: False)
+# Welche Tasten gedrückt sind, steht in CODELIA_TASTEN ("a", "b", "ab" oder leer). was_pressed gilt einmal und wird beim Abfragen verbraucht.
+class Taste:
+    def __init__(self, gedrueckt): self.an = gedrueckt; self.seit = gedrueckt
+    def is_pressed(self): return self.an
+    def was_pressed(self):
+        gedrueckt = self.seit
+        self.seit = False
+        return gedrueckt
+tasten=os.environ.get('CODELIA_TASTEN', 'a')
+board.button_a=Taste('a' in tasten)
+board.button_b=Taste('b' in tasten)
 sys.modules['calliopemini']=board
 error=None
 try: exec(sys.stdin.read(), {})
@@ -523,6 +536,9 @@ const warteMit = block => ({ type: 'codelia_wait', inputs: { TIME: inp(block) } 
 const restVon = (a, b) => ({ type: 'math_modulo', inputs: { DIVIDEND: inp(num(a)), DIVISOR: inp(num(b)) } });
 const runde = (art, x) => ({ type: 'math_round', fields: { OP: art }, inputs: { NUM: inp(num(x)) } });
 const tasteBlock = (taste, modus = 'is_pressed') => ({ type: 'codelia_button_pressed', fields: { BUTTON: taste, MODE: modus } });
+// Ein Listenelement hat keinen festen Typ und passt deshalb auch in Eingänge für Zahlen, Text und Bedingungen.
+const ersterVon = block => listeGet({ type: 'lists_create_with', extraState: { itemCount: 1 }, inputs: { ADD0: inp(block) } }, num(0));
+const wahrBlock = () => ({ type: 'logic_boolean', fields: { BOOL: 'TRUE' } });
 const ohneWert = () => ({ type: 'codelia_var_number_get', fields: { VAR: { id: 'va' } } });
 const mitLeererVariable = (...blocks) => mitVariable({ name: 'a', id: 'va', type: 'Zahl' },
   { type: 'codelia_var_number_declare', fields: { VAR: { id: 'va' } }, inputs: { VALUE: inp(ohneWert()) } }, ...blocks);
@@ -566,6 +582,52 @@ const ERWARTET = {
   'Pin analog: Zahltext aus einer Liste': ['1'], 'Pin analog: Kommazahl wird abgeschnitten': ['1'],
   'Listenposition: Zahltext aus einer Liste': ['8'],
   'Liste ohne Wert: „ist leer“ läuft weiter': ['1'],
+  'Rest: Wahrheitswert zählt als 1': ['1'], 'Runden: Wahrheitswert zählt als 1': ['1'],
+  'Aufrunden: Wahrheitswert zählt als 1': ['1'], 'Abrunden: Wahrheitswert zählt als 1': ['1'],
+  'Taste A+B: beide gedrückt': ['1'], 'Taste A+B: nur B gedrückt': [], 'Taste A+B: weder A noch B gedrückt': [],
+  'Taste A+B: wurde gedrückt, beide': ['1'], 'Taste A+B: wurde gedrückt, nur B': [], 'Taste A+B: wurde gedrückt, als Text': ['Wert: True'],
+  'Taste A+B: wurde gedrückt verbraucht auch B, wenn A fehlt': [], 'Taste A+B: wurde gedrückt verbraucht auch A, wenn B fehlt': [],
+};
+// Die Art jedes Fehlerfalls: Klasse des Fehlers in CPython (MicroPython kann abweichen, am Gerät nicht geprüft) und ein Kernsatz der
+// deutschen Meldung im Simulator. Beide Seiten brechen nicht nur ab, sie brechen aus demselben Grund ab. Fehlt ein Fall hier, scheitert er.
+const KEINE_ZAHL = ['ValueError', /ist keine Zahl/];
+const KEINE_GANZE_ZAHL = ['ValueError', /ist keine ganze Zahl/];
+const DURCH_NULL = ['ZeroDivisionError', /Durch 0/];
+const AUSSERHALB = ['IndexError', /außerhalb der Liste/];
+const OHNE_WERT = ['TypeError', /noch keinen Wert/];
+const NAN_UNENDLICH = /„nan“ und „unendlich“ gehen nicht/;
+const FEHLERARTEN = {
+  'Funktion ruft sich endlos selbst auf': ['RecursionError', /immer wieder selbst auf/],
+  'Ungültiger Text als Zahl': KEINE_ZAHL,
+  'Division durch null': DURCH_NULL, 'Rest durch null ist ein Fehler': DURCH_NULL,
+  'Listenende überschritten': AUSSERHALB, 'Ungültigen Listenplatz setzen': AUSSERHALB, 'Ungültigen Listenplatz löschen': AUSSERHALB,
+  'Leere Liste lesen': ['IndexError', /Die Liste ist leer/],
+  'Zahl mit Text ordnen ist ein Fehler': ['TypeError', /der Größe nach vergleichen/],
+  'Wartezeit „nan“ ist ein Fehler': ['ValueError', NAN_UNENDLICH],
+  'Wartezeit „inf“ ist ein Fehler': ['OverflowError', NAN_UNENDLICH],
+  'Wartezeit aus leerem Text einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Variable ohne Wert beim Warten': OHNE_WERT, 'Variable ohne Wert in einer Rechnung': OHNE_WERT, 'Variable ohne Wert im Vergleich': OHNE_WERT,
+  'Zufall: „abc“ als untere Grenze ist ein Fehler': KEINE_GANZE_ZAHL, 'Zufall: „1.5“ als obere Grenze ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Zufall: Variable ohne Wert als Grenze ist ein Fehler': OHNE_WERT,
+  'Pixel: „1.5“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL, 'Pixel: „0x1“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Pixel: leerer Text aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL, 'Pixel: „1e0“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Pixel: Variable ohne Wert ist ein Fehler': OHNE_WERT,
+  'Ton: „1.5“ aus einer Liste als Tonhöhe ist ein Fehler': KEINE_GANZE_ZAHL, 'Ton: leerer Text aus einer Liste als Tonhöhe ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Ton: „1.5“ aus einer Liste als Dauer ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Servo: „1.5“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL, 'Servo: „0x1“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Pin analog: „1.5“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL, 'Pin analog: „1e0“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Listenposition: „1.5“ aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL, 'Listenposition: leerer Text aus einer Liste ist ein Fehler': KEINE_GANZE_ZAHL,
+  'Liste ohne Wert: Länge ist ein Fehler': OHNE_WERT, 'Liste ohne Wert: anhängen ist ein Fehler': ['AttributeError', /noch keinen Wert/],
+  'Liste ohne Wert: eine Position lesen ist ein Fehler': OHNE_WERT, 'Liste ohne Wert: eine Position setzen ist ein Fehler': OHNE_WERT,
+  'Liste ohne Wert: eine Position entfernen ist ein Fehler': ['AttributeError', /noch keinen Wert/],
+  'Zeige Text mit einer Liste ist ein Fehler': ['TypeError', /lässt sich nicht als Text anzeigen/],
+  'Länge einer Zahl aus einer Liste ist ein Fehler': ['TypeError', /braucht eine Liste/],
+  'Wartezeit aus einer Liste ist ein Fehler': ['TypeError', /Hier wird eine Zahl gebraucht\.$/],
+  'Rest: Variable ohne Wert ist ein Fehler': OHNE_WERT, 'Runden: Variable ohne Wert ist ein Fehler': OHNE_WERT,
+  'Rest: Text aus einer Liste ist ein Fehler': ['TypeError', /Für den Rest wird eine Zahl benötigt/],
+  'Runden: Text aus einer Liste ist ein Fehler': ['TypeError', /Zum Runden wird eine Zahl benötigt/],
+  'Runden: „inf“ ist ein Fehler': ['OverflowError', /lassen sich nicht runden/], 'Runden: „nan“ ist ein Fehler': ['ValueError', /lassen sich nicht runden/],
+  'Wiederholung mit Text „1.5“ ist ein Fehler': KEINE_GANZE_ZAHL, 'Zählschleife mit Text „1.5“ ist ein Fehler': KEINE_GANZE_ZAHL,
 };
 const runtimeCases = [
   ['Funktion ändert eine Variable', zaehlerFunktion],
@@ -634,6 +696,34 @@ const runtimeCases = [
   ['Taste B allein', program(wennZeige(tasteBlock('b')))],
   ['Taste A+B: nur A gedrückt', program(wennZeige(tasteBlock('ab')))],
   ['Taste A+B: wurde gedrückt, nur A', program(wennZeige(tasteBlock('ab', 'was_pressed')))],
+  // Taste A+B mit allen Zuständen beider Tasten (drittes Element: welche Tasten gedrückt sind, im Python-Lauf wie im Simulator).
+  ['Taste A+B: beide gedrückt', program(wennZeige(tasteBlock('ab'))), 'ab'],
+  ['Taste A+B: nur B gedrückt', program(wennZeige(tasteBlock('ab'))), 'b'],
+  ['Taste A+B: weder A noch B gedrückt', program(wennZeige(tasteBlock('ab'))), ''],
+  ['Taste A+B: wurde gedrückt, beide', program(wennZeige(tasteBlock('ab', 'was_pressed'))), 'ab'],
+  ['Taste A+B: wurde gedrückt, nur B', program(wennZeige(tasteBlock('ab', 'was_pressed'))), 'b'],
+  ['Taste A+B: wurde gedrückt, als Text', program(zeigeText({ type: 'text_join', extraState: { itemCount: 2 }, inputs: { ADD0: inp(textBlock('Wert: ')), ADD1: inp(tasteBlock('ab', 'was_pressed')) } })), 'ab'],
+  // Ein Kurzschluss (and statt &) ließe die zweite Taste ungefragt: Ihr „wurde gedrückt“ bliebe für das nächste „wenn“ stehen.
+  ['Taste A+B: wurde gedrückt verbraucht auch B, wenn A fehlt', program(wennZeige(tasteBlock('ab', 'was_pressed'), 1), wennZeige(tasteBlock('b', 'was_pressed'), 2)), 'b'],
+  ['Taste A+B: wurde gedrückt verbraucht auch A, wenn B fehlt', program(wennZeige(tasteBlock('ab', 'was_pressed'), 1), wennZeige(tasteBlock('a', 'was_pressed'), 2)), 'a'],
+  // Rest, Runden, „zeige Text“ und Schleifen bekommen über ein Listenelement Werte, die der Zahleneingang nicht vorsieht.
+  ['Rest: Wahrheitswert zählt als 1', program(show({ type: 'math_modulo', inputs: { DIVIDEND: inp(ersterVon(wahrBlock())), DIVISOR: inp(num(2)) } }))],
+  ['Runden: Wahrheitswert zählt als 1', program(show({ type: 'math_round', fields: { OP: 'ROUND' }, inputs: { NUM: inp(ersterVon(wahrBlock())) } }))],
+  ['Aufrunden: Wahrheitswert zählt als 1', program(show({ type: 'math_round', fields: { OP: 'ROUNDUP' }, inputs: { NUM: inp(ersterVon(wahrBlock())) } }))],
+  ['Abrunden: Wahrheitswert zählt als 1', program(show({ type: 'math_round', fields: { OP: 'ROUNDDOWN' }, inputs: { NUM: inp(ersterVon(wahrBlock())) } }))],
+  ['Zeige Text mit einer Liste ist ein Fehler', program(zeigeText(ersterVon(list(1, 2))), show(num(1)))],
+  ['Länge einer Zahl aus einer Liste ist ein Fehler', program(show({ type: 'codelia_list_length', inputs: { LISTE: inp(ersterVon(num(5))) } }))],
+  ['Wartezeit aus einer Liste ist ein Fehler', program(warteMit(ersterVon(list(1))), show(num(1)))],
+  ['Rest: Variable ohne Wert ist ein Fehler', mitLeererVariable(show({ type: 'math_modulo', inputs: { DIVIDEND: inp(ohneWert()), DIVISOR: inp(num(2)) } }))],
+  ['Rest: Text aus einer Liste ist ein Fehler', program(show({ type: 'math_modulo', inputs: { DIVIDEND: inp(ersterText('a')), DIVISOR: inp(num(2)) } }))],
+  ['Runden: Variable ohne Wert ist ein Fehler', mitLeererVariable(show({ type: 'math_round', fields: { OP: 'ROUND' }, inputs: { NUM: inp(ohneWert()) } }))],
+  ['Runden: Text aus einer Liste ist ein Fehler', program(show({ type: 'math_round', fields: { OP: 'ROUND' }, inputs: { NUM: inp(ersterText('a')) } }))],
+  ['Runden: „inf“ ist ein Fehler', program(show({ type: 'math_round', fields: { OP: 'ROUND' }, inputs: { NUM: inp(zuZahl('inf')) } }))],
+  ['Runden: „nan“ ist ein Fehler', program(show({ type: 'math_round', fields: { OP: 'ROUND' }, inputs: { NUM: inp(zuZahl('nan')) } }))],
+  ['Wiederholung mit Text „1.5“ ist ein Fehler', program({ type: 'controls_repeat_ext', inputs: { TIMES: inp(ersterText('1.5')), DO: inp(show(num(7))) } })],
+  ['Zählschleife mit Text „1.5“ ist ein Fehler', mitVariable({ name: 'Zahl', id: 'z1', type: 'Zahl' },
+    { type: 'codelia_var_number_declare', fields: { VAR: { id: 'z1' } }, inputs: { VALUE: inp(num(0)) } },
+    { type: 'codelia_for', fields: { VAR: { id: 'z1' } }, inputs: { VON: inp(ersterText('1.5')), BIS: inp(num(3)), SCHRITT: inp(num(1)), DO: inp(show(num(7))) } })],
   // Phase 5: „Rest“ und „runden“ (kaufmännisch: 2,5 wird 3, nicht wie Pythons round() 2).
   ['Rest: 7 durch 2', program(show(restVon(7, 2)))],
   ['Rest: negative Zahl wie in Python', program(show(restVon(-7, 3)))],
@@ -700,22 +790,29 @@ const runtimeCases = [
 globalThis.window = {clearTimeout, setTimeout};
 globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
-for (const [name, p] of runtimeCases) {
+for (const [name, p, tasten = 'a'] of runtimeCases) {
   await pruefung(`Python und Simulator: ${name}`, async () => {
     const ws = arbeitsraum(p);
-    const python = JSON.parse(execFileSync('python3',['-c',pythonRunner],{input:generatePython(ws),encoding:'utf8',timeout:5000}));
+    const python = JSON.parse(execFileSync('python3',['-c',pythonRunner],{input:generatePython(ws),encoding:'utf8',timeout:5000,env:{...process.env,CODELIA_TASTEN:tasten}}));
     const m = new Maschine();
     const result = [];
     m.laufschrift = async value => {result.push(String(value));};
     m.atme = async () => {};
-    m.taster.a = true;
+    m.taster.a = tasten.includes('a');
+    m.taster.b = tasten.includes('b');
     let error = null;
     m.zuruecksetzen(); // wie beim echten Start: erst jetzt gilt das Programm als laufend
     try { await new AsyncFunction('m',generateSimJs(ws))(m); } catch(e) { error=e; }
     assert.deepEqual(result, python.result);
     if (ERWARTET[name]) assert.deepEqual(python.result, ERWARTET[name]);
     assert.equal(!!error, !!python.error);
-    if (error) assert.ok(error instanceof SimFehler, String(error));
+    if (error) {
+      assert.ok(error instanceof SimFehler, String(error));
+      const art = FEHLERARTEN[name];
+      assert.ok(art, 'Fehlerfall ohne Eintrag in FEHLERARTEN');
+      assert.equal(python.error, art[0], 'Fehlerklasse in Python');
+      assert.match(error.message, art[1], 'Meldung im Simulator');
+    }
     m.ausFunknetzEntfernen(); ws.dispose();
   });
 }

@@ -137,7 +137,7 @@ export function pruefeBaseline(daten, pfad = 'bekannt.json') {
         try { new RegExp(e[schluessel], 's'); } catch (fehler) { throw new Error(`${wo}: "${schluessel}" ist kein gültiger regulärer Ausdruck (${fehler.message}).`); }
       }
     }
-    const regeln = ['art', 'tie', 'python', 'sim', 'fehlerPython', 'fehlerSim', 'enthaelt', 'enthaeltNicht', 'programm'].filter((s) => e[s] !== undefined);
+    const regeln = ['art', 'tie', 'python', 'sim', 'fehlerPython', 'fehlerSim', 'enthaelt', 'enthaeltNicht', 'programm', 'gleichNachZahlen'].filter((s) => e[s] !== undefined);
     if (!e.signatur && !regeln.length) throw new Error(`${wo}: weder "signatur" noch eine Regel (art, python, sim, programm …).`);
   }
   return daten;
@@ -152,6 +152,11 @@ function liesBaseline(pfad) {
 
 function alsListe(wert) { return wert === undefined ? null : [].concat(wert); }
 
+/** Zahlen in einem Protokolleintrag auf sieben gültige Stellen und ohne „.0“, wie das Board eine Kommazahl in einer Liste schreibt. */
+function zahlenGeglaettet(zeile) {
+  return zeile.replace(/(?<![\w.])-?\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.])/g, (t) => String(Number(Number(t).toPrecision(7))));
+}
+
 /**
  * Passt ein Baseline-Eintrag auf diese Gruppe? Eine Regel besteht aus beliebig vielen Teilen, alle müssen passen:
  *  art              ereignis, rundung, funk-gekuerzt, zusatz-sim, zusatz-python, python-bricht-ab, sim-bricht-ab, zeit, generator (auch eine Liste)
@@ -160,6 +165,8 @@ function alsListe(wert) { return wert === undefined ? null : [].concat(wert); }
  *  fehlerPython, fehlerSim   regulärer Ausdruck für die Fehlermeldung
  *  enthaelt, enthaeltNicht   Blocktypen im kleinsten Programm
  *  programm         regulärer Ausdruck für den Programmtext (alsText)
+ *  gleichNachZahlen true: beide Einträge sind gleich, wenn man jede Zahl auf sieben gültige Stellen rundet und ohne „.0“
+ *                   schreibt (1.0 gegen 1, 0.3333333333333333 gegen 0.3333333). Jede andere Abweichung in der Zeile passt nicht.
  * Alternativ `signatur`: genau eine Gruppe (so schreibt --schreibe-baseline).
  */
 export function passtEintrag(eintrag, gruppe) {
@@ -181,6 +188,10 @@ export function passtEintrag(eintrag, gruppe) {
   if (nicht) { pruefungen++; if (nicht.some((t) => gruppe.typen.has(t))) return false; }
   const text = eintrag.programm;
   if (text !== undefined) { pruefungen++; if (!new RegExp(text, 's').test(gruppe.programmText)) return false; }
+  if (eintrag.gleichNachZahlen) {
+    pruefungen++;
+    if (typeof a.python !== 'string' || typeof a.sim !== 'string' || zahlenGeglaettet(a.python) !== zahlenGeglaettet(a.sim)) return false;
+  }
   return pruefungen > 0;
 }
 
@@ -637,6 +648,73 @@ async function selbsttest() {
     try { pruefeBaseline({ eintraege: [kaputtEintrag] }); } catch { abgelehnt++; }
   }
   pruefung('Baseline: Einträge ohne Status, Begründung, Regel oder mit kaputtem Muster werden abgelehnt', abgelehnt === 4, `${abgelehnt} von 4`);
+
+  // Die Einträge dürfen nur die dokumentierte Abweichung schlucken, nicht jede andere in derselben Zeile.
+  const abweichungZeile = (python, sim, art = 'ereignis') => ({ signatur: 'x', typen: new Set(), programmText: '', abweichung: { art, python, sim, fehlerPython: null, fehlerSim: null, index: 0 } });
+  const listeEintrag = mitgeliefert.eintraege.find((e) => e.id === 'liste-kommazahl-schreibweise');
+  pruefung('Baseline: liste-kommazahl-schreibweise nimmt nur Stellenzahl und 1.0 gegen 1 hin, keine andere Abweichung in der Zeile',
+    !!listeEintrag
+    && passtEintrag(listeEintrag, abweichungZeile('ausgabe:[1.0]', 'ausgabe:[1]'))
+    && passtEintrag(listeEintrag, abweichungZeile('ausgabe:[0.3333333333333333, 1.5]', 'ausgabe:[0.3333333, 1.5]'))
+    && !passtEintrag(listeEintrag, abweichungZeile("ausgabe:['a', 1.5]", 'ausgabe:["a", 1.5]'))
+    && !passtEintrag(listeEintrag, abweichungZeile('ausgabe:[1.5]', 'ausgabe:[1.5, 2]'))
+    && !passtEintrag(listeEintrag, abweichungZeile('ausgabe:[1.5, True]', 'ausgabe:[1.5, true]'))
+    && !passtEintrag(listeEintrag, abweichungZeile('ausgabe:[1.5, 2]', 'ausgabe:[2, 1.5]')));
+
+  // Hingenommene Abweichungen durch ein Listenelement ohne festen Typ: Jede trifft ihr Beispiel (aus einem echten Lauf) und nur dieses.
+  const nr = (n) => ({ type: 'math_number', fields: { NUM: n } });
+  const einBlock = (b) => ({ block: b });
+  const liste1 = (b) => ({ type: 'lists_create_with', extraState: { itemCount: 1 }, inputs: { ADD0: einBlock(b) } });
+  const erstes = (l) => ({ type: 'codelia_list_get', inputs: { LISTE: einBlock(l), INDEX: einBlock(nr(0)) } });
+  const rechneMit = (op, a, b) => ({ type: 'math_arithmetic', fields: { OP: op }, inputs: { A: einBlock(a), B: einBlock(b) } });
+  const zeigeZahl = (b) => ({ type: 'codelia_display_number', inputs: { NUM: einBlock(b) } });
+  const textBlock = (t) => ({ type: 'text', fields: { TEXT: t } });
+  const leereListe = erstes(liste1({ type: 'lists_create_empty' }));
+  const trefferVon = async (programmJson) => {
+    const lauf = await fuehreAus(programmJson);
+    const gruppe = { signatur: 'x', typen: blockTypen(programmJson), programmText: alsText(programmJson), abweichung: lauf.abweichung };
+    return { lauf, id: lauf.abweichung ? (mitgeliefert.eintraege.find((e) => passtEintrag(e, gruppe))?.id ?? null) : null };
+  };
+  const bedingung = trefferVon(programm({ type: 'controls_if', inputs: { IF0: einBlock(leereListe), DO0: einBlock(zeigeZahl(nr(1))) } }));
+  const verneint = trefferVon(programm({ type: 'controls_if', inputs: { IF0: einBlock({ type: 'logic_negate', inputs: { BOOL: einBlock(leereListe) } }), DO0: einBlock(zeigeZahl(nr(1))) } }));
+  const malText = trefferVon(programm(zeigeZahl(rechneMit('MULTIPLY', erstes(liste1(textBlock('ab'))), nr(2)))));
+  const plusListen = trefferVon(programm(zeigeZahl(rechneMit('ADD', erstes(liste1(liste1(nr(1)))), erstes(liste1(liste1(nr(2))))))));
+  const ganzeKommazahl = trefferVon(programm({ type: 'codelia_display_text', inputs: { TEXT: einBlock(erstes(liste1(rechneMit('DIVIDE', nr(4), nr(2))))) } }));
+  const [cBedingung, cVerneint, cMalText, cPlusListen, cKommazahl] = await Promise.all([bedingung, verneint, malText, plusListen, ganzeKommazahl]);
+  pruefung('Baseline: eine leere Liste als Bedingung (auch mit „nicht“) ist „liste-als-bedingung“',
+    cBedingung.id === 'liste-als-bedingung' && cVerneint.id === 'liste-als-bedingung', JSON.stringify([cBedingung.id, cBedingung.lauf.abweichung, cVerneint.id, cVerneint.lauf.abweichung]));
+  pruefung('Baseline: Rechnen mit Text oder Liste aus einem Listenelement ist „rechnen-mit-text-oder-liste“',
+    cMalText.id === 'rechnen-mit-text-oder-liste' && cPlusListen.id === 'rechnen-mit-text-oder-liste', JSON.stringify([cMalText.id, cMalText.lauf.abweichung, cPlusListen.id, cPlusListen.lauf.abweichung]));
+  pruefung('Baseline: eine ganzzahlige Kommazahl im Texteingang (2.0 gegen 2) ist „ganzzahlige-kommazahl-im-texteingang“',
+    cKommazahl.id === 'ganzzahlige-kommazahl-im-texteingang', JSON.stringify([cKommazahl.id, cKommazahl.lauf.abweichung]));
+  const synthetisch = (id, programmText, art, python, sim, fehlerSim = null) => passtEintrag(mitgeliefert.eintraege.find((e) => e.id === id),
+    { signatur: 'x', typen: new Set(), programmText, abweichung: { art, python, sim, fehlerPython: null, fehlerSim, index: 0 } });
+  pruefung('Baseline: die drei Einträge schlucken nichts anderes (andere Meldung, anderer Unterschied, andere Art)',
+    !synthetisch('liste-als-bedingung', 'wenn L[0] «als Wahrheitswert»:', 'sim-bricht-ab', 'text:1', null)
+    && !synthetisch('liste-als-bedingung', 'zeige_zahl(1)', 'ereignis', 'text:1', 'text:2')
+    && !synthetisch('rechnen-mit-text-oder-liste', 'zeige_zahl((L[0] «als Zahl» + 1))', 'sim-bricht-ab', 'text:ab', null, 'SimFehler: Eine Variable hat noch keinen Wert.')
+    && !synthetisch('rechnen-mit-text-oder-liste', 'zeige_zahl((1 + 2))', 'sim-bricht-ab', 'text:3', null, 'SimFehler: Zum Rechnen werden zwei Zahlen benötigt.')
+    && !synthetisch('ganzzahlige-kommazahl-im-texteingang', 'zeige_text(L[0] «als Text»)', 'ereignis', 'text:2.0', 'text:3')
+    && !synthetisch('ganzzahlige-kommazahl-im-texteingang', 'zeige_text(L[0] «als Text»)', 'ereignis', 'text:2.0', 'text:2.5')
+    && !synthetisch('ganzzahlige-kommazahl-im-texteingang', 'zeige_text(1)', 'ereignis', 'text:2.0', 'text:2'));
+
+  // Rundung: Eine Abweichung um 0,0001 gilt nur dann als hingenommen, wenn im Lauf eine Zahl nahe einer halben vierten Stelle vorkommt.
+  const drittel = { type: 'math_arithmetic', id: 'd', fields: { OP: 'DIVIDE' }, inputs: { A: { block: num(1) }, B: { block: num(3) } } };
+  const verschiebung = { maschine: (m) => {
+    const alt = m.text.bind(m);
+    m.text = (w) => { const t = alt(w); return typeof w === 'number' && w > 0 && w < 1 ? String((Math.round(Number(t) * 1e4) + 1) / 1e4) : t; };
+  } };
+  const verschoben = await fuehreAus(programm(zeige(drittel, 'z1')), verschiebung);
+  const nichtBekannt = (abweichung) => !mitgeliefert.eintraege.some((e) => passtEintrag(e, { signatur: 'x', typen: new Set(), programmText: '', abweichung }));
+  pruefung('Rundung: ein Simulator, der Kommazahlen zwischen 0 und 1 um 0,0001 verschiebt, fällt auf und ist nicht „hingenommen“',
+    !verschoben.gleich && verschoben.abweichung?.art === 'ereignis' && nichtBekannt(verschoben.abweichung), JSON.stringify(verschoben.abweichung));
+  // 0.00005 liegt nur im Dezimalen auf einer halben vierten Stelle: CPython rundet auf 0.0001, der Simulator auf 0 (bekannt.json, rundung-ungenau-binaerdarstellung).
+  const halbeStelle = await fuehreAus(programm(zeige({ type: 'math_number', id: 'h', fields: { NUM: 0.00005 } }, 'z1')));
+  pruefung('Rundung: 0.00005 (nur dezimal auf einer halben Stelle) bleibt als „ungenau“ hingenommen',
+    halbeStelle.abweichung?.art === 'rundung' && halbeStelle.abweichung.tie === 'ungenau' && !nichtBekannt(halbeStelle.abweichung), JSON.stringify(halbeStelle.abweichung));
+  pruefung('Rundung: ohne Zahl nahe einer halben Stelle ist ein Unterschied von 0,0001 keine Rundung',
+    vergleiche(prot(['text:0.3333']), prot(['text:0.3334'], null, [null]))?.art === 'ereignis'
+    && vergleiche(prot(['text:2']), prot(['text:2.0001'], null, ['ungenau']))?.tie === 'ungenau');
 
   // 7. Reproduzierbarkeit: derselbe Lauf zweimal ergibt dieselben Gruppen und Zahlen
   const probe = { seeds: [1], anzahl: 70, programm: null, generator: {}, grenze: STANDARD_GRENZEN.grenze, verkleinern: true, versuche: 150, zeit: 600, stichproben: 1, ohneBaseline: true, befehl: '' };
