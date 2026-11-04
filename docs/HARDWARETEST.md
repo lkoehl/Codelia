@@ -49,7 +49,7 @@ Was das Ergebnis von 1.4 bedeutet:
 | 2.1 | Während einer Übertragung das Kabel ziehen | Deutsche Meldung („wurde abgezogen“), Status „getrennt“; nach Anstecken und „Calliope verbinden“ geht es wieder, auch wenn man schon nach einer Sekunde neu verbindet (**Übertragen** wird nicht stumm ignoriert, und es erscheint keine zweite Meldung) | | |
 | 2.2 | WLAN aus, Seite neu laden, Programm 1 öffnen, im Simulator ausprobieren | Läuft ohne Internet | | |
 | 2.3 | Chrome oder Edge: Codelia **installieren** (Symbol in der Adressleiste oder „Über“), als App starten, WLAN aus | Eigenes Fenster, läuft ohne Internet | | |
-| 2.4 | **Projekte → Ordner wählen** (zum Beispiel auf dem Schullaufwerk), etwas ändern | Im Ordner liegt eine Datei mit dem Projekt | | |
+| 2.4 | **Projekte → Ordner wählen** (zum Beispiel auf dem Schullaufwerk), etwas ändern | Im Ordner liegt je Projekt eine Datei (beim Wählen alle Projekte, danach jede Änderung); eine schon vorhandene Datei eines anderen Projekts bleibt unberührt | | |
 | 2.5 | Chrome ganz beenden und neu starten, Projekt öffnen | Chrome fragt kurz nach der Erlaubnis („Ordner freigeben“), danach geht es weiter | | |
 | 2.6 | Dieselbe Aufgabe oder dasselbe Projekt in zwei Fenstern öffnen | Das zweite Fenster arbeitet an einer Kopie oder öffnet das nächste freie Projekt | | |
 | 2.7 | Eine Aufgabe speichern (Projekte → Für Lehrkräfte), auf einem zweiten Gerät öffnen | Aufgabenkarte erscheint, Schritte stimmen | | |
@@ -82,7 +82,7 @@ Was das Ergebnis von 1.4 bedeutet:
 | --- | --- | --- | --- | --- |
 | C.1 | **Über Codelia → Gerät prüfen → Bericht kopieren** | Zeigt, was die Verwaltung erlaubt (USB, Speicher, Ordner) | | |
 | C.2 | **Calliope verbinden** | Entweder verbunden, oder eine verständliche Meldung (bei gesperrtem USB: „… sperrt die Verwaltung (Schule oder Gerät) den USB-Zugriff“); sonst bleibt die .hex-Datei | | USB gesperrt? |
-| C.3 | Ordner „Projekte“ auf dem Schullaufwerk | Datei erscheint; nach Neustart „freigeben“ | | |
+| C.3 | Ordner „Projekte“ auf dem Schullaufwerk | Je Projekt eine Datei; nach Neustart „freigeben“ | | |
 | C.4 | Abmelden und neu anmelden, Codelia öffnen | Projekte sind noch da, oder (bei zurückgesetztem Profil) weg; dann ist die Sicherung im Ordner oder als Datei die einzige Rettung | | Profil bleibt erhalten? |
 
 ## Weiteres (wenn möglich)
