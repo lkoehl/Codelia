@@ -3,15 +3,22 @@
 Diese Schritte sichern einen reproduzierbaren Codelia-Release. Sie gelten für
 jede veröffentlichte Version.
 
-1. Versionsnummer in `package.json` und `src/release.ts` erhöhen und den
-   Eintrag in `CHANGELOG.md` ergänzen.
-2. `npm ci` mit der gelockten Abhängigkeitsversion ausführen, dann
-   `npm run check:blocks`, `npm run check:hex`, `npm run check:regressions`
-   und `npm run build`.
+1. Versionsnummer erhöhen: in `package.json`, `package-lock.json` (am
+   einfachsten mit `npm version <neue Nummer> --no-git-tag-version`) und in
+   `src/release.ts`. Im `CHANGELOG.md` den Abschnitt „Unveröffentlicht“ unter
+   der neuen Nummer mit Datum abschließen und darüber einen leeren Abschnitt
+   „Unveröffentlicht“ stehen lassen.
+2. Mit der gelockten Abhängigkeitsversion prüfen: `npm ci`, `npx tsc --noEmit`,
+   `npm run check` (alle Prüfungen ohne Browser, rund eine Minute) und
+   `npm run test:e2e` (alle Browser-Tests, rund vier Minuten; der Rechner darf
+   dabei nicht einschlafen, sonst ist der Lauf wertlos). Danach `npm run build`.
 3. Den Inhalt von `dist/` mit einem frischen Browserprofil prüfen: Start,
    Projektspeichern, Einzel- und Sammlungssicherung, Import, Simulator,
-   Download sowie Offline-Neustart.
-4. Am echten Calliope mini 3 prüfen: Download auf `MINI`; in Chrome oder Edge
+   Download sowie Offline-Neustart. Die Bilder der Galerie
+   (`tests/e2e/galerie/`, entstehen bei den Browser-Tests) für Handy, Tablet,
+   Laptop und Beamer ansehen.
+4. Am echten Calliope mini 3 prüfen (Protokollbogen in
+   [HARDWARETEST.md](HARDWARETEST.md)): Download auf `MINI`; in Chrome oder Edge
    zusätzlich WebUSB, serielle Ausgabe und Funk mit zwei Boards.
 5. Auf dem iPad Safari die Touch-Bedienung und den Dateitransfer auf `MINI`
    durchspielen.
@@ -39,8 +46,9 @@ Bereinigung braucht eine getrennte Aufbewahrungsregel für alte Releases.
 - Die Vorschauangaben (`canonical`, Open Graph) kommen aus der Umgebungsvariable
   `CODELIA_SITE_URL` beim Bauen. Ohne Angabe gilt `https://codelia.lukaskoehl.de/`. Ein leerer Wert
   (`CODELIA_SITE_URL="" npm run build`) lässt diese Zeilen ganz weg, das passt für eine
-  Schulinstanz. `public/sitemap.xml` und `public/robots.txt` nennen die Adresse noch fest; für
-  eine eigene Adresse dort anpassen oder löschen.
+  Schulinstanz. `robots.txt` und `sitemap.xml` entstehen beim Bauen aus dieser Adresse (in `public/`
+  liegen sie nicht): Mit leerem Wert gibt es nur eine `robots.txt`, die alles sperrt, und keine
+  `sitemap.xml`.
 - Neue Versionen übernimmt Codelia nur auf Nachfrage („Jetzt aktualisieren“) oder, sobald alle
   Codelia-Fenster einmal geschlossen waren, nie mitten in der Stunde. Geräte, die noch die Fassung
   0.3.0 mit stillem Update haben, brauchen für den Wechsel einmal ein Schließen aller Codelia-Fenster.

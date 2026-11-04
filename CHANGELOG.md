@@ -5,6 +5,8 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 
 ## Unveröffentlicht
 
+## 0.4.0 — 2026-11-04
+
 - Projekte: Ordner „Projekte“ (Chrome, Edge, Chromebook) als zusätzliche Dateiablage, ein Projekt gehört
   immer nur einem Fenster, Versionsnummer gegen stilles Überschreiben, Import behält die Kennung
   und fragt bei Doppelungen, Migrationstabelle, gekürzte Kopie bei unbekannten Blöcken.

@@ -1,7 +1,7 @@
 {
   "name": "codelia-editor",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Blockly-Editor für den Calliope mini 3 — Blöcke zu Python zu einer fertigen .hex, ohne Server.",
   "scripts": {

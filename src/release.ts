@@ -1,5 +1,5 @@
 /** Sichtbarer Produktstand; bei jedem veröffentlichten Paket mit CHANGELOG abgleichen. */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 export const DATENHINWEIS = [
   "Codelia hat keine Konten, keine Cloud und kein Tracking.",
