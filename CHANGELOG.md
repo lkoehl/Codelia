@@ -73,6 +73,11 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   vertauschten Grenzen, `int()` bei Pixel, Ton, Servo, Pin und Listenposition, Listenvariable ohne Wert, „A+B“ als Wahrheitswert.
   Blöcke und Oberfläche: leere Listenfelder ohne Platzhalterblöcke (Zahnrad, Rückgängig und Wiederholen wirken auf echte Blöcke),
   eine Namensliste für die Hilfsfunktionen, am Handy ein Werkzeugkasten ohne abgeschnittene Namen, „Weiter“ überdeckt nichts.
+- Schulbau: `npm run build:schule` erzeugt einen fertigen Ordner `Codelia-0.4.0-Schule` samt ZIP-Datei und Anleitung
+  (`LIESMICH.txt`) ohne feste Internetadresse, ohne Node und ohne Anfragen an fremde Server. `npm run check:schulbau` prüft den
+  Ordner (mit Selbsttest), `npm run test:schulbau` startet ihn im Browser unter einem Unterordner und offline neu. Dabei fielen zwei
+  Fehler auf, die behoben sind: Blockly holte Papierkorb und Mauszeiger von einem fremden Server (auch auf der Hauptseite; jetzt
+  gehören die Dateien zum Bau und zum Vorrat für den Betrieb ohne Internet), und im Schulbau blieben Zeilen der Vorschaukarte stehen.
 - Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator, mit Selbsttest),
   Testklasse (184 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und

@@ -103,9 +103,17 @@ Ergebnis (4. November 2026); die Tabelle aller Befunde mit ihrer Behandlung steh
 
 ## Phase 8 — Release vorbereiten (S)
 
-- [ ] Version 0.4.0, Changelog-Abschnitt, `docs/release.md` abgleichen
-- [ ] Schulbau (`CODELIA_SITE_URL=""`) als fertiger Ordner mit Anleitung
-- [ ] Abnahmelauf: `npm run check`, alle Browser-Tests, Galerie ansehen, Barrierefreiheit
+- [x] Version 0.4.0, Changelog-Abschnitt, `docs/release.md` abgleichen
+- [x] Schulbau (`CODELIA_SITE_URL=""`) als fertiger Ordner mit Anleitung
+- [x] Abnahmelauf: `npm run check`, alle Browser-Tests, Galerie ansehen, Barrierefreiheit
+
+Ergebnis (4. November 2026):
+
+- Version 0.4.0 steht in `package.json`, `package-lock.json` und `src/release.ts`; der Changelog schließt „0.4.0 — 2026-11-04“ ab (das Datum beim Veröffentlichen prüfen); `docs/release.md` nennt die heutigen Prüfungen und beschreibt den Schulbau.
+- Schulbau: `npm run build:schule` baut `dist-schule/Codelia-0.4.0-Schule/` (38 Dateien, 2,9 MB) und eine ZIP-Datei (1,1 MB) mit `LIESMICH.txt`, der Anleitung für Lehrkraft und IT (Schulserver, eigener Rechner, Synology, Apache, nginx, IIS, Aktualisieren, Rückfall, Datenschutz). `npm run check:schulbau` prüft den Ordner mit neun Regeln und einem Selbsttest mit eingepflanzten Fehlern; `npm run test:schulbau` startet ihn unter `/codelia/` im Browser (9 Tests: keine Anfrage an einen fremden Server, Service Worker mit Umfang `/codelia/`, Neustart ohne Netz, Version im Fenster „Über“, `robots.txt` sperrt alles, die Wurzel gibt 404). Beides läuft auch in der CI (`tests.yml`; dort noch nie gelaufen).
+- Der Browser-Test fand zwei Fehler im Produkt, beide behoben und mit Test belegt: Blockly holte Papierkorb und Mauszeiger von einem fremden Server (`blockly-demo.appspot.com`), auch auf der Hauptseite, und ohne Netz fehlten sie; die Dateien liegen jetzt in `public/blockly-media/` und im Vorrat des Service Workers. Und im Schulbau blieben Zeilen der Vorschaukarte (`og:`) stehen.
+- Abnahme: `npx tsc --noEmit` und `npm run check` grün (292 Regressionen, 77 Übertragungsprüfungen, 36 zum Ordner, 184 Dateien und 25 Prüfungen der Testklasse, Zufallsprüfer mit Selbsttest), alle 370 Browser-Tests und die 9 des Schulbaus grün, `npm audit` für die Laufzeit ohne Funde (die 10 Funde der Bauwerkzeug-Kette von vite-plugin-pwa bleiben, siehe Phase 1), die Bilder der Galerie für Handy, Tablet und Laptop angesehen (unverändert), axe ohne Verstoß in allen 12 Zuständen. Den fertigen Ordner habe ich mit `python3 -m http.server` im Browser geöffnet: Nur Anfragen an die eigene Adresse, richtige Dateitypen.
+- Nicht geprüft: Der Service Worker läuft im eingebauten Browserfenster dieser Umgebung nicht (in Chrome über Playwright schon); die Anleitung unter Windows, Synology, Apache, nginx und IIS; die neuen Schritte in der GitHub-CI; alles am Gerät (siehe unten).
 
 ## Mit der Lehrkraft (nicht ohne Gerät oder Entscheidung)
 
