@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { beobachteFehler, projekteOeffnen, projektName, startApp } from "./helfer";
+import { beobachteFehler, neuLaden, projekteOeffnen, projektName, startApp, zustand } from "./helfer";
 
 test("Ein zweites Fenster öffnet nicht dasselbe Projekt, sondern ein anderes", async ({ context }) => {
   const eins = await context.newPage();
@@ -107,4 +107,72 @@ test("Löscht man das offene Projekt, wechselt das Fenster nicht zu einem, das e
   await expect(projektName(eins)).not.toHaveValue(imZweiten);
   await expect(projektName(zwei)).toHaveValue(imZweiten);
   expect(await gespeicherteProjekte(eins)).toBe(2);
+});
+
+/**
+ * Startet und lädt neu: Danach ist das Projekt gespeichert und unberührt. Es gibt dann keinen Autosave, der eine Warnung
+ * wegräumt (er speichert und löscht den Konflikt) oder auslöst (er stößt auf die fremde Änderung). Was in den Tests unten
+ * an der Leiste zu sehen ist, kommt also allein vom Hören auf den Browserspeicher.
+ */
+async function unberuehrtNeuLaden(page: Page): Promise<string> {
+  await startApp(page);
+  await expect.poll(async () => (await zustand(page)).ungesichert).toBe(false);
+  await neuLaden(page);
+  const { projektId, ungesichert } = await zustand(page);
+  expect(ungesichert).toBe(false);
+  return projektId;
+}
+
+test("Legt ein anderes Fenster ein Projekt an, erscheint es in der offenen Liste, ohne das Fenster zu schließen", async ({ context }) => {
+  const eins = await context.newPage();
+  const f = beobachteFehler(eins);
+  await unberuehrtNeuLaden(eins);
+  const dialog = await projekteOeffnen(eins);
+  await expect(dialog).not.toContainText("Aus dem anderen Fenster");
+
+  // Das zweite Fenster ist hier simuliert: Es schreibt ein Projekt in den gemeinsamen Browserspeicher.
+  const zwei = await context.newPage();
+  await zwei.goto("./");
+  await zwei.evaluate(() => {
+    const vorhandene = Object.keys(localStorage).filter((k) => k.startsWith("codelia.projekt."));
+    const kopie = JSON.parse(localStorage.getItem(vorhandene[0]) as string);
+    kopie.id = "fremdes-projekt";
+    kopie.name = "Aus dem anderen Fenster";
+    kopie.rev = (kopie.rev ?? 0) + 5; // andere Versionsnummer als das offene Projekt: Die Warnung darf trotzdem nicht kommen
+    localStorage.setItem("codelia.projekt.fremdes-projekt", JSON.stringify(kopie));
+  });
+
+  await expect(dialog).toContainText("Aus dem anderen Fenster");
+  await expect(dialog).toBeVisible();
+  // Ein fremdes Projekt ist keine Warnung für das offene.
+  await eins.waitForTimeout(500); // Dass etwas nicht erscheint, lässt sich nur nach einer Wartezeit sagen.
+  await expect(eins.locator(".save-recovery")).toHaveCount(0);
+  expect(f.fehler).toEqual([]);
+});
+
+test("Wird das offene Projekt in einem anderen Fenster gelöscht, warnt die Leiste sofort, auch ohne eigene Änderung", async ({ context }) => {
+  const eins = await context.newPage();
+  const f = beobachteFehler(eins);
+  const projektId = await unberuehrtNeuLaden(eins);
+  const zwei = await context.newPage();
+  await zwei.goto("./");
+  await zwei.evaluate((id) => localStorage.removeItem(`codelia.projekt.${id}`), projektId);
+  await expect(eins.getByRole("alert").filter({ hasText: "in einem anderen Fenster gelöscht" })).toBeVisible();
+  expect(f.fehler).toEqual([]);
+});
+
+test("Erhöht ein anderes Fenster die Versionsnummer des offenen Projekts, warnt die Leiste sofort, auch ohne eigene Änderung", async ({ context }) => {
+  const eins = await context.newPage();
+  const f = beobachteFehler(eins);
+  const projektId = await unberuehrtNeuLaden(eins);
+  const zwei = await context.newPage();
+  await zwei.goto("./");
+  await zwei.evaluate((id) => {
+    const schluessel = `codelia.projekt.${id}`;
+    const projekt = JSON.parse(localStorage.getItem(schluessel) as string);
+    projekt.rev = (projekt.rev ?? 0) + 5;
+    localStorage.setItem(schluessel, JSON.stringify(projekt));
+  }, projektId);
+  await expect(eins.getByRole("alert").filter({ hasText: "in einem anderen Fenster geändert" })).toBeVisible();
+  expect(f.fehler).toEqual([]);
 });

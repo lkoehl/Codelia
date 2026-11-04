@@ -202,3 +202,34 @@ test("Speicherfehler: „Neues Projekt“ wird verweigert, das offene Projekt bl
   await dialog.getByRole("button", { name: "Schließen" }).click();
   await expect(projektName(page)).toHaveValue(name);
 });
+
+test("Speicherfehler: Die Warnung bleibt stehen, wenn man weiterarbeitet, bis das Speichern wieder klappt", async ({ page }) => {
+  await startApp(page);
+  const { projektId } = await zustand(page);
+  await page.evaluate(() => {
+    const echt = Storage.prototype.setItem;
+    (window as unknown as { __speicherFrei: () => void }).__speicherFrei = () => { Storage.prototype.setItem = echt; };
+    Storage.prototype.setItem = function (schluessel: string, wert: string) {
+      if (schluessel.startsWith("codelia.projekt.")) throw new DOMException("voll", "QuotaExceededError");
+      return echt.call(this, schluessel, wert);
+    };
+  });
+  await setzeAnzeigetext(page, "Erster Versuch");
+  const leiste = page.getByRole("alert").filter({ hasText: "noch nicht gesichert" });
+  await expect(leiste).toBeVisible();
+
+  // Die nächste Eingabe plant den Autosave neu. Bis er läuft (1,2 s), darf die Warnung nicht verschwinden, sonst hielte
+  // sich das Kind für gesichert, obwohl der letzte Versuch scheiterte.
+  await setzeAnzeigetext(page, "Zweiter Versuch");
+  await page.waitForTimeout(600);
+  // Bewusst ohne Wiederholung: `expect(...).toBeVisible()` wartete bis zum nächsten gescheiterten Versuch und fiele nicht auf.
+  expect(await leiste.isVisible(), "die Warnung steht noch, bevor der nächste Versuch läuft").toBe(true);
+  expect((await zustand(page)).ungesichert).toBe(true);
+  expect((await imSpeicher(page, projektId))?.text).toBe("Hallo!");
+
+  // Läuft der Speicher wieder, schreibt der Autosave ohne weiteres Zutun und die Warnung geht.
+  await page.evaluate(() => (window as unknown as { __speicherFrei: () => void }).__speicherFrei());
+  await setzeAnzeigetext(page, "Dritter Versuch");
+  await expect.poll(async () => (await imSpeicher(page, projektId))?.text, { message: "der Autosave schreibt wieder" }).toBe("Dritter Versuch");
+  await expect(leiste).toBeHidden();
+});

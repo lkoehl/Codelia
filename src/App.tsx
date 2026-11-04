@@ -25,8 +25,6 @@ import { codeliaTheme, gitterFarbe } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
-import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
-import { aktiveBloecke } from "./blocks/program";
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
 import { entferneUnbekannteBloecke, ladeArbeitsraumSicher, pruefeArbeitsraum, UnbekannteBloeckeFehler, verlustSatz } from "./project/workspace";
@@ -42,9 +40,7 @@ import {
   merkeAktuelleId,
   neueId,
   oeffneStartprojekt,
-  speichereProjekt,
   speichereNeueProjekte,
-  SpeicherKonflikt,
   type Projekt,
 } from "./project/storage";
 import {
@@ -60,7 +56,6 @@ import {
   type SammlungsOptionen,
   type UebersprungenesProjekt,
 } from "./project/file";
-import { bittePersistenz, PROJEKT_PRAEFIX } from "./project/speicher";
 import { useOrdner } from "./project/useOrdner";
 import { ordnerSicherungMeldung } from "./project/ordner";
 import { leseKuerzel, leseStandardStufe, letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
@@ -94,7 +89,6 @@ import { useInstallation } from "./pwa/useInstallation";
 import { initialisiereBlockly } from "./editor/blocklyInit";
 import { START_BLOCK_TYPE, sichereStartblock, zeigeProgrammAnfang } from "./editor/startblock";
 import { ladeHexBuilder, useHexVorladen } from "./hex/ladeHex";
-import { leerlaufApi } from "./ui/leerlauf";
 import { HerzMatrix } from "./ui/HerzMatrix";
 import { Seitenleiste } from "./ui/Seitenleiste";
 import { useSeitenleiste } from "./ui/useSeitenleiste";
@@ -103,11 +97,12 @@ import { useAnsicht, useBeamer, useSchmalerBildschirm } from "./ui/useAnsicht";
 import { useGeraeteFehler, useMeldung, useMeldungsFrist, useOfflineHinweis } from "./ui/hinweise";
 import { Meldung } from "./ui/Meldung";
 import { useProjektStand } from "./project/useProjektStand";
+import { useCodeVorschau } from "./editor/useCodeVorschau";
+import { useAutospeichern } from "./project/useAutospeichern";
+import { useFremdaenderungen, useSicherungsTipp, useSpeichernBeimVerlassen } from "./project/speicherWirkungen";
 
 initialisiereBlockly();
 
-const CODE_REFRESH_DELAY_MS = 180;
-const AUTOSAVE_DELAY_MS = 1200;
 
 /** Die Variablentypen im Werkzeugkasten und im Anlegen-Fenster, in dieser Reihenfolge. */
 const VARIABLEN_ABSCHNITTE = [
@@ -122,11 +117,7 @@ type EinfacherTyp = (typeof VARIABLEN_ABSCHNITTE)[number]["typ"];
 export default function App() {
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
-  const refreshTimerRef = useRef<number | undefined>(undefined);
-  const saveTimerRef = useRef<number | undefined>(undefined);
-  const saveIdleRef = useRef<number | undefined>(undefined);
   const orphanFrameRef = useRef<number | undefined>(undefined);
-  const sicherungsTippGezeigtRef = useRef(false);
   const startFallbackLaeuftRef = useRef(false);
 
   const stand = useProjektStand();
@@ -148,18 +139,12 @@ export default function App() {
   const [aufgabeDialogOffen, setAufgabeDialogOffen] = useState(false);
   const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
-  /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
-  const [simCode, setSimCode] = useState<string | null>(null);
-  const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
   const [importFrage, setImportFrage] = useState<Projekt | null>(null);
   const [unbekanntFrage, setUnbekanntFrage] = useState<{ anzahl: number; mitverloren: number; weiter: () => void } | null>(null);
   /** Die Aufgabendatei hat eine Kennung, die es schon gibt, aber einen anderen Inhalt. */
   const [fassungFrage, setFassungFrage] = useState<{ neu: Projekt; bisheriges: string } | null>(null);
   /** Frage bei der Wiederherstellung einer Sicherung (beschädigte Projekte, unbekannte Blöcke). */
   const [sammlungFrage, setSammlungFrage] = useState<{ titel: string; zeilen: string[]; knopf: string; weiter: () => void } | null>(null);
-  const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
-  const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
-  const [isEmpty, setIsEmpty] = useState(false);
   const { toast, setToast } = useMeldung();
   const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
   const aktualisierung = useAktualisierung();
@@ -171,134 +156,17 @@ export default function App() {
       return new URLSearchParams(window.location.search).has("bluetooth") || localStorage.getItem("codelia.bluetooth") === "1";
     } catch { return false; }
   }, []);
-  const ordnerSpiegelRef = useRef(ordner.spiegle);
-  ordnerSpiegelRef.current = ordner.spiegle;
   const mini = useCalliope();
+  const bluetooth = useCalliopeBluetooth();
+
+  const { simCode, eingaben, isEmpty, refresh, scheduleCodeRefresh, bricheVorschauAb } = useCodeVorschau(workspaceRef, wechseltRef);
+  const {
+    konflikt, setKonflikt, speicherstatus, speichereAktuell, speichereWennNeu, brichGeplantesSpeichernAb, scheduleAutosave,
+  } = useAutospeichern({ workspaceRef, stand, ordnerSpiegle: ordner.spiegle, setToast });
   const sicherungZeit = letzteSicherung();
   const speicherTitel = speicherstatus === "fehler"
     ? "Nicht gespeichert · bitte als Datei sichern"
     : `Auf diesem Gerät gespeichert. ${sicherungZeit ? `Zuletzt als Datei gesichert: ${vorZeit(sicherungZeit)}.` : "Noch nicht als Datei gesichert."}`;
-  const bluetooth = useCalliopeBluetooth();
-
-  const refresh = useCallback(() => {
-    const ws = workspaceRef.current;
-    if (!ws) return;
-    // Der Simulator erhält seinen eigenen, vom unsichtbaren Python-Export
-    // unabhängigen Programmstand.
-    try {
-      setSimCode(generateSimJs(ws));
-    } catch {
-      setSimCode(null);
-    }
-    setIsEmpty(aktiveBloecke(ws).length === 0);
-    const neueEingaben = simulatorEingaben(ws);
-    setEingaben((vorher) => JSON.stringify(vorher) === JSON.stringify(neueEingaben) ? vorher : neueEingaben);
-  }, []);
-
-  const speichereAktuell = useCallback((optionen: { ueberschreiben?: boolean } = {}) => {
-    const ws = workspaceRef.current;
-    const { id, name: aktuellerName } = aktuellRef.current;
-    if (!ws || !id) return false;
-    let projekt: Projekt | undefined;
-    try {
-      projekt = {
-        id,
-        formatVersion: FORMAT_VERSION,
-        name: aktuellerName,
-        workspace: Blockly.serialization.workspaces.save(ws),
-        geaendertAm: new Date().toISOString(),
-        rev: revRef.current,
-        stufe: stufeRef.current,
-        ...(aufgabeRef.current ? { aufgabe: aufgabeRef.current } : {}),
-        ...bereicheRef.current,
-      };
-      revRef.current = speichereProjekt(projekt, optionen);
-      ordnerSpiegelRef.current({ ...projekt, rev: revRef.current });
-      dirtyRef.current = false;
-      setKonflikt(null);
-      setSpeicherstatus("gespeichert");
-      void bittePersistenz();
-      return true;
-    } catch (fehler) {
-      setSpeicherstatus("fehler");
-      if (fehler instanceof SpeicherKonflikt) {
-        setKonflikt(fehler.grund);
-        return false;
-      }
-      // Ist der Browserspeicher voll, ist der Ordner „Projekte“ genau die Sicherung für diesen Fall.
-      if (projekt) ordnerSpiegelRef.current({ ...projekt, rev: revRef.current });
-      setToast({
-        kind: "error",
-        text:
-          "Dein Projekt konnte nicht gespeichert werden. Der Browserspeicher ist voll oder nicht verfügbar. Sichere dein Projekt als Datei.",
-      });
-      return false;
-    }
-  }, []);
-
-  /** Beim bloßen Öffnen eines vorhandenen Projekts wird nichts neu geschrieben. */
-  const speichereWennNeu = useCallback(() => {
-    if (ladeProjekt(aktuellRef.current.id)) setSpeicherstatus("gespeichert");
-    else speichereAktuell();
-  }, [speichereAktuell]);
-
-  const scheduleCodeRefresh = useCallback(() => {
-    window.clearTimeout(refreshTimerRef.current);
-    const aktualisierenWennFrei = () => {
-      const ws = workspaceRef.current;
-      if (!ws || wechseltRef.current) return;
-      // Ein Timer kann genau dann fällig werden, wenn der Nutzer den nächsten
-      // Block schon in der Hand hat. Während eines Drags hat Responsiveness
-      // Vorrang vor der nur informativen Codevorschau.
-      if (ws.isDragging()) {
-        refreshTimerRef.current = window.setTimeout(aktualisierenWennFrei, 100);
-        return;
-      }
-      refresh();
-    };
-    refreshTimerRef.current = window.setTimeout(
-      aktualisierenWennFrei,
-      CODE_REFRESH_DELAY_MS,
-    );
-  }, [refresh]);
-
-  const brichGeplantesSpeichernAb = useCallback(() => {
-    window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = undefined;
-    const leerlauf = leerlaufApi();
-    if (saveIdleRef.current !== undefined && leerlauf.cancelIdleCallback) {
-      leerlauf.cancelIdleCallback(saveIdleRef.current);
-      saveIdleRef.current = undefined;
-    }
-  }, []);
-
-  const scheduleAutosave = useCallback(() => {
-    dirtyRef.current = true;
-    bearbeitetRef.current = true;
-    setSpeicherstatus((vorher) => vorher === "fehler" ? vorher : "offen");
-    brichGeplantesSpeichernAb();
-    saveTimerRef.current = window.setTimeout(() => {
-      const speichernWennFrei = () => {
-        saveIdleRef.current = undefined;
-        const ws = workspaceRef.current;
-        if (!ws || wechseltRef.current) return;
-        if (ws.isDragging()) {
-          saveTimerRef.current = window.setTimeout(speichernWennFrei, 250);
-          return;
-        }
-        speichereAktuell();
-      };
-
-      const leerlauf = leerlaufApi();
-      if (leerlauf.requestIdleCallback) {
-        saveIdleRef.current = leerlauf.requestIdleCallback(speichernWennFrei, {
-          timeout: 2000,
-        });
-      } else {
-        saveTimerRef.current = window.setTimeout(speichernWennFrei, 0);
-      }
-    }, AUTOSAVE_DELAY_MS);
-  }, [brichGeplantesSpeichernAb, speichereAktuell]);
 
   const scheduleWorkspaceUpdate = useCallback(() => {
     scheduleCodeRefresh();
@@ -574,7 +442,7 @@ export default function App() {
 
     return () => {
       resizeObserver.disconnect();
-      window.clearTimeout(refreshTimerRef.current);
+      bricheVorschauAb();
       brichGeplantesSpeichernAb();
       if (orphanFrameRef.current !== undefined) {
         window.cancelAnimationFrame(orphanFrameRef.current);
@@ -615,54 +483,11 @@ export default function App() {
 
   useHexVorladen();
 
-  // Einmal pro Sitzung ein leiser Tipp, wenn lange nichts als Datei gesichert wurde.
-  useEffect(() => {
-    const pruefe = window.setInterval(() => {
-      if (sicherungsTippGezeigtRef.current || !bearbeitetRef.current) return;
-      const zuletzt = letzteSicherung();
-      if (zuletzt && Date.now() - zuletzt.getTime() < 30 * 60_000) return;
-      sicherungsTippGezeigtRef.current = true;
-      setToast({ kind: "ok", text: "Tipp: Sichere dein Projekt auch als Datei (Projekte → Projektdatei sichern)." });
-    }, 5 * 60_000);
-    return () => window.clearInterval(pruefe);
-  }, []);
+  useSicherungsTipp(bearbeitetRef, setToast);
 
-  // Andere Fenster schreiben in denselben Browserspeicher: Liste auffrischen
-  // und merken, wenn das offene Projekt dort geändert oder gelöscht wurde.
-  useEffect(() => {
-    const beiAenderung = (event: StorageEvent) => {
-      if (!event.key?.startsWith(PROJEKT_PRAEFIX)) return;
-      setEintraege(listeProjekte());
-      if (event.key !== PROJEKT_PRAEFIX + aktuellRef.current.id) return;
-      if (event.newValue === null) {
-        setKonflikt("geloescht");
-        return;
-      }
-      try {
-        const rev = (JSON.parse(event.newValue) as { rev?: unknown }).rev;
-        if (rev !== revRef.current) setKonflikt("geaendert");
-      } catch { /* beschädigter Eintrag: der nächste Speicherversuch meldet es */ }
-    };
-    window.addEventListener("storage", beiAenderung);
-    return () => window.removeEventListener("storage", beiAenderung);
-  }, []);
+  useFremdaenderungen(stand, setKonflikt);
 
-  // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen. Am iPad kann der Wechsel in eine andere App enden,
-  // ohne dass pagehide kommt; dort ist das Verstecken der Seite das einzige Zeichen, und es kommt rechtzeitig.
-  useEffect(() => {
-    const beimVerlassenSpeichern = () => {
-      if (!wechseltRef.current && dirtyRef.current) speichereAktuell();
-    };
-    const beiSichtbarkeit = () => {
-      if (document.visibilityState === "hidden") beimVerlassenSpeichern();
-    };
-    window.addEventListener("pagehide", beimVerlassenSpeichern);
-    document.addEventListener("visibilitychange", beiSichtbarkeit);
-    return () => {
-      window.removeEventListener("pagehide", beimVerlassenSpeichern);
-      document.removeEventListener("visibilitychange", beiSichtbarkeit);
-    };
-  }, [speichereAktuell]);
+  useSpeichernBeimVerlassen(wechseltRef, dirtyRef, speichereAktuell);
 
   useGeraeteFehler(mini, bluetooth, setToast);
 
@@ -685,7 +510,7 @@ export default function App() {
         setToast({ kind: "error", text: "Deine letzten Änderungen sind noch nicht gesichert. Schau auf die Meldung oben." });
         return false;
       }
-      window.clearTimeout(refreshTimerRef.current);
+      bricheVorschauAb();
       brichGeplantesSpeichernAb();
       wechseltRef.current = true;
       try {
