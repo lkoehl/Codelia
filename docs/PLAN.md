@@ -199,6 +199,9 @@ Die Schleife wird jetzt ohne `await` angestoßen; bricht sie ab, meldet ein
 die REPL liegt eine kurze Pause, weil DAPLink nur wenig puffert, und ein
 gescheiterter REPL-Weg wird für diese Verbindung nicht erneut versucht — bis ein
 Vollflash gelungen ist, denn danach läuft sicher unsere Firmware auf dem Board.
+Schweigt die REPL auch danach (oder scheitert sie zweimal hintereinander, gleich aus welchem
+Grund), bleibt sie nach dem zweiten Fehlschlag in Folge bis
+zum neuen Verbinden gesperrt (sonst kostete jede Übertragung die Wartezeit zusätzlich).
 
 🔸 **REPL-Übertragungsweg: einmal von Hand am Gerät beobachtet (11.09.2026, Stand
 `fbc3e5d`).** Laut diesem Plan kam `main.py` damals über die REPL an. Ein Protokoll

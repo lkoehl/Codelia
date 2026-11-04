@@ -202,9 +202,20 @@ export class CalliopeVerbindung {
    * Hat der schnelle Weg nicht funktioniert (die REPL schweigt, das Board meldet einen Fehler), wird er nicht
    * erneut versucht — sonst kostet jede Übertragung erst wieder die Wartezeit auf eine REPL, die nicht antwortet.
    * Das gilt bis zum nächsten gelungenen Vollflash: Danach läuft sicher unsere Firmware, und der schnelle Weg
-   * darf wieder zeigen, was er kann. Neues Verbinden löscht den Merker ebenfalls.
+   * darf wieder zeigen, was er kann — aber nur, solange das nicht schon zweimal in Folge schiefging (replFehlschlaege).
+   * Neues Verbinden löscht den Merker ebenfalls.
    */
   private replUnbrauchbar = false;
+  /**
+   * Wie oft der schnelle Weg in Folge gescheitert ist, ohne dass dazwischen einer gelang — gleich aus welchem Grund: Zwei
+   * verschiedene einmalige Fehler hintereinander (erst fremde Firmware, dann ein volles Dateisystem) zählen zusammen.
+   * Ein hängender USB-Zugriff zählt nicht, er hat mit der REPL nichts zu tun. Schweigt die REPL auch auf
+   * unserer eigenen Firmware (etwa weil die Baudrate das Flashen nicht überlebt), löschte jeder Vollflash den Merker,
+   * und jede Übertragung kostete die Wartezeit auf die REPL zusätzlich zum Flashen. Ab dem zweiten Fehlschlag in Folge
+   * bleibt der Merker deshalb nach dem Vollflash stehen. Ein gelungener Weg über die REPL und neues Verbinden setzen
+   * den Zähler zurück; ein einzelner Fehler (volles Dateisystem) sperrt also weiterhin nichts auf Dauer.
+   */
+  private replFehlschlaege = 0;
   /** Läuft gerade eine Übertragung (oder die Probe)? Dann wird jede weitere abgewiesen. */
   private uebertragungLaeuft = false;
   /**
@@ -359,6 +370,7 @@ export class CalliopeVerbindung {
     this.beendeSitzung();
     this.link = link;
     this.replUnbrauchbar = false;
+    this.replFehlschlaege = 0;
     // Neue Sitzung: Was auf dem Board liegt, weiß niemand, bis wieder übertragen wurde.
     this.letzteDateien = {};
     this.callbacks.onStatus("verbunden");
@@ -474,6 +486,7 @@ export class CalliopeVerbindung {
         if (!this.gilt(lauf)) return false;
         this.log("über die REPL übertragen");
         this.log("Dauer:", Date.now() - start, "ms");
+        this.replFehlschlaege = 0;
         this.letzteDateien = groessen;
         this.callbacks.onFortschritt(1);
         this.callbacks.onStatus("verbunden");
@@ -492,6 +505,7 @@ export class CalliopeVerbindung {
           return false;
         }
         this.replUnbrauchbar = true;
+        this.replFehlschlaege++;
         this.log("REPL-Weg nicht möglich, flashe vollständig:", fehler);
       }
     } else {
@@ -503,9 +517,9 @@ export class CalliopeVerbindung {
     this.letzteDateien = groessen;
     this.callbacks.onStatus("verbunden");
     // Jetzt läuft sicher unsere Firmware: Was den schnellen Weg gesperrt hat (fremde Firmware, ein einmaliger Fehler
-    // wie ein volles Dateisystem), ist beseitigt. Schweigt die REPL trotzdem, kostet jeder weitere Versuch die
-    // 2,5 Sekunden Wartezeit mehr — der Merker wird dann wieder gesetzt, und der Vollflash löscht ihn erneut.
-    this.replUnbrauchbar = false;
+    // wie ein volles Dateisystem), ist beseitigt. Schweigt die REPL trotzdem, kostet jeder Versuch die 2,5 Sekunden
+    // Wartezeit zusätzlich zum Flashen: Nach dem zweiten Fehlschlag in Folge bleibt der Merker darum stehen.
+    if (this.replFehlschlaege < 2) this.replUnbrauchbar = false;
     this.log("Dauer:", Date.now() - start, "ms");
     return "vollstaendig";
   }
@@ -566,8 +580,11 @@ export class CalliopeVerbindung {
         // späterer Versuch auf einem sauberen Zustand aufsetzen.
         try {
           await this.sende(lauf, ROH_AUS);
-        } catch {
-          /* Verbindung ist ohnehin hin. */
+        } catch (aufraeumFehler) {
+          // Hängt schon das Aufräumen, steht die USB-Verbindung: Das darf der Aufrufer nicht als gewöhnlichen Fehler der
+          // REPL lesen und über dieselbe Leitung flashen. Der Wurf ersetzt den ursprünglichen Fehler.
+          if (aufraeumFehler instanceof Zeitueberschreitung) throw aufraeumFehler;
+          /* Sonst ist die Verbindung ohnehin hin. */
         }
       }
     }
@@ -786,8 +803,8 @@ export function uebersetzeFehler(fehler: unknown): string {
   }
   if (/SecurityError|NotAllowedError|permission/i.test(suche)) {
     return (
-      "Der Browser darf nicht auf den Calliope mini zugreifen. Vermutlich sperrt die Verwaltung (Schule oder Gerät) " +
-      `den USB-Zugriff. Übertragen geht trotzdem: Klicke auf „${HEX_SYMBOL}“ ` +
+      "Der Browser darf nicht auf den Calliope mini zugreifen (oft sperrt die Verwaltung von Schule oder Gerät " +
+      `den USB-Zugriff). Übertragen geht trotzdem: Klicke auf „${HEX_SYMBOL}“ ` +
       "und kopiere die Datei auf das Laufwerk „MINI“."
     );
   }

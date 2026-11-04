@@ -31,9 +31,9 @@ Zu jedem ✗ bitte einen Bericht, direkt danach kopiert. Bei einer Fehlermeldung
 
 Was nach 1.2 bis 1.5 im Bericht stehen soll:
 
-- **Zeile „dateien“**: nur `main.py` (und die Treiber, die das Programm braucht, etwa `scd40.py`). Jede andere Datei steht als `'…'` da, ohne Namen: Ein `'…'` ist eine Datei, die nicht von Codelia stammt. Reste vom Flashen, ein `'…'` auf einem frisch geflashten Calliope oder zwei `main.py` wären ein Befund: bitte den Bericht schicken.
+- **Zeile „dateien“**: Sie stammt aus der Probe von Schritt 1.4 (`os.listdir` in `boardProbe.ts`); die Schritte 1.2, 1.3 und 1.5 führen die Probe nicht aus. Im Bericht steht die Zeile also erst, nachdem **Calliope prüfen** gelaufen ist. Um Reste vom Flash zu sehen, die Prüfung deshalb nach 1.2 einmal zusätzlich ausführen (ohne neu zu verbinden und vor 1.3) und danach den Bericht kopieren. Erwartet: nur `main.py` (und die Treiber, die das Programm braucht, etwa `scd40.py`). Jede andere Datei steht als `'…'` da, ohne Namen: Ein `'…'` ist eine Datei, die nicht von Codelia stammt. Reste vom Flashen, ein `'…'` auf einem frisch geflashten Calliope oder zwei `main.py` wären ein Befund: bitte den Bericht schicken.
 - **Braucht 1.3 trotz gelungenem 1.2 wieder rund 10 Sekunden** (im Bericht „schneller Weg übersprungen“ oder „REPL-Weg nicht möglich“): nicht neu verbinden, sondern sofort den Bericht kopieren und schicken. Ein Neuverbinden würde den Zustand verwischen, den wir sehen wollen.
-- **Baudrate nach dem Flash** (noch ungeklärt, nur am Gerät zu klären): Die App stellt 115200 Baud beim Verbinden ein, danach wird geflasht. Ob die serielle Leitung nach dem Flashen noch so läuft, zeigt 1.3. Geht 1.3 nicht schnell, bitte gleich danach (ohne neu zu verbinden) ein Programm mit „Gib aus“ übertragen und notieren, ob der Text in „Ausgabe vom Calliope“ erscheint (und lesbar ist oder wirr).
+- **Baudrate nach dem Flash** (noch ungeklärt, nur am Gerät zu klären): Die App stellt 115200 Baud beim Verbinden ein, danach wird geflasht. Ob die serielle Leitung nach dem Flashen noch so läuft, zeigt 1.3. Geht 1.3 nicht schnell, bitte gleich danach (ohne neu zu verbinden) ein Programm mit „Gib aus“ übertragen und notieren, ob der Text in „Ausgabe vom Calliope“ erscheint (und lesbar ist oder wirr). Schweigt die REPL auch nach dem Vollflash, wartet die App sie zweimal in Folge je 2,5 Sekunden ab (jede dieser Übertragungen dauert dann rund 12 Sekunden: Warten plus Flashen) und überspringt sie ab der dritten Übertragung, bis neu verbunden wird; im Bericht steht dann bei jeder weiteren Übertragung „schneller Weg übersprungen: in dieser Verbindung schon gescheitert“. Das ist am Fakeboard geprüft (Szenario `stumm`), am Gerät nicht.
 
 Was das Ergebnis von 1.4 bedeutet:
 
@@ -81,7 +81,7 @@ Was das Ergebnis von 1.4 bedeutet:
 | Nr | Schritt | Erwartung | Ergebnis | Notiz |
 | --- | --- | --- | --- | --- |
 | C.1 | **Über Codelia → Gerät prüfen → Bericht kopieren** | Zeigt, was die Verwaltung erlaubt (USB, Speicher, Ordner) | | |
-| C.2 | **Calliope verbinden** | Entweder verbunden, oder eine verständliche Meldung (bei gesperrtem USB: „… sperrt die Verwaltung (Schule oder Gerät) den USB-Zugriff“); sonst bleibt die .hex-Datei | | USB gesperrt? |
+| C.2 | **Calliope verbinden** | Entweder verbunden, oder eine verständliche Meldung (bei gesperrtem USB: „Der Browser darf nicht auf den Calliope mini zugreifen (oft sperrt die Verwaltung von Schule oder Gerät den USB-Zugriff) …“); sonst bleibt die .hex-Datei | | USB gesperrt? |
 | C.3 | Ordner „Projekte“ auf dem Schullaufwerk | Je Projekt eine Datei; nach Neustart „freigeben“ | | |
 | C.4 | Abmelden und neu anmelden, Codelia öffnen | Projekte sind noch da, oder (bei zurückgesetztem Profil) weg; dann ist die Sicherung im Ordner oder als Datei die einzige Rettung | | Profil bleibt erhalten? |
 
