@@ -220,6 +220,24 @@ test("Eine Fehlermeldung zur Aufgabe wird nicht von „läuft jetzt auch ohne In
   expect(page.url()).toContain("aufgabe="); // erst nach einem erfolgreichen Laden wird die Adresse aufgeräumt
 });
 
+test("Auch eine Meldung mit gutem Ausgang wird nicht von „läuft jetzt auch ohne Internet“ überschrieben, der Hinweis kommt danach", async ({ page, context }) => {
+  // Der Service Worker wird zurückgehalten, bis die andere Meldung steht: So kommt sein Hinweis sicher danach (im Betrieb
+  // kam er manchmal im selben Zug wie das Ergebnis einer Wiederherstellung, und das Ergebnis war nie zu sehen).
+  // Den Abruf des Skripts sieht nur der Kontext, nicht die Seite.
+  let freigeben = () => {};
+  const frei = new Promise<void>((weiter) => { freigeben = weiter; });
+  await context.route("**/sw.js", async (route) => { await frei; await route.continue(); });
+  await startApp(page);
+  await lernreiheOeffnen(page, 4);
+  await expect(page.locator(".toast")).toContainText("ist bereit");
+  freigeben();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.waitForTimeout(1500); // der Hinweis käme sofort, sobald der Service Worker bereit ist
+  await expect(page.locator(".toast")).toContainText("ist bereit");
+  // Die Meldung verschwindet nach acht Sekunden; erst dann ist Platz für den Hinweis, und er geht nicht verloren.
+  await expect(page.locator(".toast")).toContainText("läuft jetzt auch ohne Internet", { timeout: 15_000 });
+});
+
 test.describe("Schmale Ansicht (iPad hochkant)", () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 

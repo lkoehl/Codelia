@@ -110,8 +110,9 @@ export function zustand(page: Page): Promise<Projektzustand> {
 }
 
 /**
- * Merkt sich jeden Hinweis (`.toast`), der erscheint. Der Hinweis „läuft jetzt auch ohne Internet“ des Service Workers
- * kann einen anderen überdecken: Wer einen Hinweis prüft, fragt darum diese Liste und nicht die Anzeige.
+ * Merkt sich jeden Hinweis (`.toast`), der erscheint. Es steht immer nur einer da, ein neuer löst den alten ab (nur der
+ * Hinweis „läuft jetzt auch ohne Internet“ des Service Workers wartet, bis keiner mehr steht): Wer einen Hinweis prüft,
+ * fragt darum diese Liste und nicht die Anzeige.
  * Muss vor `startApp` aufgerufen werden.
  */
 export async function merkeHinweise(page: Page): Promise<() => Promise<string[]>> {

@@ -746,12 +746,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!aktualisierung.offlineBereit) return;
-    // Eine Fehlermeldung (zum Beispiel „Aufgabe nicht gefunden“) bleibt stehen: Sie ist wichtiger als das Lob.
-    setToast((bisher) => (bisher?.kind === "error" ? bisher : { kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." }));
+    // Der Hinweis ist nie wichtiger als eine Meldung, die gerade steht (Fehler, aber auch das Ergebnis einer Wiederherstellung):
+    // Er wartet, bis keine mehr da ist. Früher löste er jede „ok“-Meldung ab, und ein Ergebnis, das im selben Zug fertig wurde,
+    // kam nie auf den Bildschirm.
+    if (!aktualisierung.offlineBereit || toast) return;
+    // Hat sich im selben Zug doch eine Meldung eingereiht, gewinnt sie.
+    setToast((bisher) => bisher ?? { kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." });
     aktualisierung.offlineQuittieren();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktualisierung.offlineBereit]);
+  }, [aktualisierung.offlineBereit, toast]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("beamer", beamer);
