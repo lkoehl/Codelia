@@ -132,3 +132,54 @@ export async function erwarteHinweis(hinweise: () => Promise<string[]>, muster: 
   const passt = (t: string) => (typeof muster === "string" ? t.includes(muster) : muster.test(t));
   await expect.poll(async () => (await hinweise()).some(passt), { message: `kein Hinweis passt zu ${muster}` }).toBe(true);
 }
+
+interface Anzeigebloecke {
+  workspace: {
+    getAllBlocks(sortiert: boolean): {
+      type: string;
+      getInputTargetBlock(name: string): { getFieldValue(feld: string): string; setFieldValue(wert: string, feld: string): void } | null;
+    }[];
+  };
+}
+const anzeigeblock = (w: Anzeigebloecke) =>
+  w.workspace.getAllBlocks(false).find((b) => b.type === "codelia_display_text")!.getInputTargetBlock("TEXT")!;
+
+/** Ändert den Text im ersten Block „zeige Text“ (im Startprogramm „Hallo!“) wie eine Eingabe im Block. */
+export function setzeAnzeigetext(page: Page, text: string): Promise<void> {
+  return page.evaluate(`((t) => (${anzeigeblock.toString()})(window.__codelia).setFieldValue(t, "TEXT"))(${JSON.stringify(text)})`) as Promise<void>;
+}
+
+/** Der Text im ersten Block „zeige Text“, wie er gerade im Arbeitsraum steht. */
+export function anzeigetext(page: Page): Promise<string> {
+  return page.evaluate(`(${anzeigeblock.toString()})(window.__codelia).getFieldValue("TEXT")`) as Promise<string>;
+}
+
+/**
+ * Das Projekt so, wie es im localStorage steht (nicht wie es im Arbeitsraum aussieht): Name, Versionsnummer und der Text
+ * im ersten Block „zeige Text“. `null`, wenn es keinen Eintrag gibt.
+ */
+export function imSpeicher(page: Page, id: string): Promise<{ name: string; rev: number | null; text: string | null } | null> {
+  return page.evaluate((projektId) => {
+    const roh = localStorage.getItem(`codelia.projekt.${projektId}`);
+    if (roh === null) return null;
+    const projekt = JSON.parse(roh) as { name: string; rev?: number; workspace: unknown };
+    const suche = (knoten: unknown): string | null => {
+      if (!knoten || typeof knoten !== "object") return null;
+      const k = knoten as { type?: string; inputs?: { TEXT?: { shadow?: { fields?: { TEXT?: string } }; block?: { fields?: { TEXT?: string } } } } };
+      if (k.type === "codelia_display_text") return k.inputs?.TEXT?.shadow?.fields?.TEXT ?? k.inputs?.TEXT?.block?.fields?.TEXT ?? null;
+      for (const kind of Object.values(knoten)) {
+        const fund = suche(kind);
+        if (fund !== null) return fund;
+      }
+      return null;
+    };
+    return { name: projekt.name, rev: projekt.rev ?? null, text: suche(projekt.workspace) };
+  }, id);
+}
+
+/** Lädt die Seite neu und wartet, bis der Editor wieder bereit ist. */
+export async function neuLaden(page: Page): Promise<void> {
+  await page.reload();
+  await page.getByLabel("Projektname").waitFor();
+  await page.waitForFunction(() => Boolean((window as unknown as { __codelia?: { workspace?: unknown } }).__codelia?.workspace));
+}

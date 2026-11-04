@@ -129,7 +129,7 @@ export async function importiereDatei(
     return { projekt: projektAusAufgabe(liesAufgabeDatei(wert, optionen)), ausAufgabendatei: true, hinweise };
   }
   if ((wert as { typ?: unknown } | null)?.typ === SAMMLUNG_FORMAT) {
-    throw new Error("Das ist eine Projektsicherung mit mehreren Projekten. Öffne sie im Fenster „Projekte“ mit „Sicherung wiederherstellen“.");
+    throw new Error("Das ist eine Projektsicherung mit mehreren Projekten. Öffne sie im Fenster „Projekte“: Klappe „Alle Projekte sichern“ auf und wähle „Sicherung wiederherstellen“.");
   }
   return { projekt: projektAusWert(wert, true, { ...optionen, hinweise }), ausAufgabendatei: false, hinweise };
 }

@@ -132,8 +132,7 @@ for (const e of erwartung.filter((x) => !x.importierbar)) {
       if (await frage.count()) await frage.getByRole("button", { name: "Abbrechen" }).click();
       expect((await zustand(page)).projekte).toBe(vorher); // nichts wurde angelegt
     }
-    // Beim Prüfen kaputter Blöcke meldet Blockly selbst etwas in die Konsole (englisch); davon abgesehen bleibt sie leer.
-    expect(f.fehler.filter((t) => !/blockly|The block|missing/i.test(t))).toEqual([]);
+    expect(f.fehler).toEqual([]);
   });
 }
 

@@ -86,6 +86,8 @@ test("Sicherung als einzelnes Projekt geöffnet: Die Meldung sagt, was zu tun is
   const dialog = await projekteOeffnen(page);
   await dateiFeld(dialog).setInputFiles(datei("projekte/sammlung-als-einzelprojekt.codelia.json"));
   await erwarteHinweis(hinweise, "Sicherung wiederherstellen");
+  // Der Knopf liegt im zugeklappten Abschnitt; ohne diesen Hinweis sucht ein Kind ihn vergeblich.
+  await erwarteHinweis(hinweise, "Alle Projekte sichern");
 });
 
 test("Beschädigte Aufgabe in einem gesicherten Projekt: Das Projekt öffnet, und die App sagt, dass die Aufgabe fehlt", async ({ page }) => {
@@ -235,4 +237,67 @@ test("Lernreihe nach einem Update: Der Aufgabentext folgt der App, das Programm 
   await expect(karte).not.toContainText("Ein alter Schritt");
   await expect(karte).toContainText("Klicke auf „Ausprobieren“");
   expect((await zustand(page)).projektId).toBe(id);
+});
+
+// ---------- Die sichtbaren Knöpfe ----------
+// Die Tests oben schreiben die Dateien direkt in die versteckten Felder. Ob die Knöpfe, die ein Kind sieht, das Feld
+// auch öffnen (und der Abschnitt „Alle Projekte sichern“ sich aufklappen lässt), prüfen die folgenden mit der echten Dateiauswahl.
+
+/** Der zugeklappte Abschnitt „Alle Projekte sichern“ im Fenster „Projekte“. */
+const sicherungsAbschnitt = (dialog: Locator) =>
+  dialog.locator("details.projekt-sicherung", { has: dialog.page().locator("summary", { hasText: "Alle Projekte sichern" }) });
+
+test("Sicherung wiederherstellen über die sichtbaren Knöpfe: aufklappen, Dateiauswahl, Projekte sind da", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startApp(page);
+  const vorher = (await zustand(page)).projekte;
+  const dialog = await projekteOeffnen(page);
+  const abschnitt = sicherungsAbschnitt(dialog);
+  const knopf = abschnitt.getByRole("button", { name: "Sicherung wiederherstellen" });
+  await expect(knopf).toBeHidden(); // zugeklappt
+  await abschnitt.locator("summary").click();
+  await expect(knopf).toBeVisible();
+
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), knopf.click()]);
+  expect(auswahl.isMultiple()).toBe(false);
+  await auswahl.setFiles(datei("sammlungen/gueltig-format-3.codelia-sammlung.json"));
+  // Der Zustand zählt, nicht der Hinweis: Der Service Worker kann ihn mit seinem eigenen überdecken.
+  await expect.poll(async () => (await zustand(page)).projekte).toBe(vorher + 2);
+  await expect(dialog).toBeHidden();
+  expect(f.fehler).toEqual([]);
+});
+
+test("Datei öffnen über den sichtbaren Knopf: Dateiauswahl, das Projekt ist offen", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startApp(page);
+  const vorher = (await zustand(page)).projekte;
+  const dialog = await projekteOeffnen(page);
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), dialog.getByRole("button", { name: "Datei öffnen" }).click()]);
+  await auswahl.setFiles(datei("projekte/bom-utf8.codelia.json"));
+  await expect(dialog).toBeHidden();
+  await expect(projektName(page)).toHaveValue("Hallo");
+  expect((await zustand(page)).projekte).toBe(vorher + 1);
+  expect(f.fehler).toEqual([]);
+});
+
+test("Alle Projekte sichern über den sichtbaren Knopf: Die Datei heißt nach dem Kürzel und enthält alle Projekte", async ({ page }) => {
+  const f = beobachteFehler(page);
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  await lernreiheOeffnen(page, 1);
+  const { projekte, projektId, name } = await zustand(page);
+  expect(projekte).toBe(2);
+  const dialog = await projekteOeffnen(page);
+  await dialog.locator(".projekt-kuerzel input").fill("MIA");
+  const abschnitt = sicherungsAbschnitt(dialog);
+  await abschnitt.locator("summary").click();
+
+  const [download] = await Promise.all([page.waitForEvent("download"), abschnitt.getByRole("button", { name: "Alle Projekte sichern" }).click()]);
+  expect(download.suggestedFilename()).toBe("MIA-codelia-sicherung.codelia-sammlung.json");
+  const inhalt = JSON.parse(readFileSync((await download.path())!, "utf8")) as { typ: string; projekte: { id: string; name: string }[] };
+  expect(inhalt.typ).toBe("codelia-projektsammlung");
+  expect(inhalt.projekte).toHaveLength(projekte);
+  expect(inhalt.projekte.find((p) => p.id === projektId)?.name).toBe(name);
+  await erwarteHinweis(hinweise, "2 Projekte wurden als Datei gesichert");
+  expect(f.fehler).toEqual([]);
 });

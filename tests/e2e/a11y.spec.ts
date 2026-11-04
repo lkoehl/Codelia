@@ -3,7 +3,7 @@
 // mit Tastatur und Screenreader. Blockly selbst (Arbeitsfläche, Werkzeugkasten) ist Fremdcode und wird
 // hier nicht bewertet.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { ausprobieren, lernreiheOeffnen, projekteOeffnen, startApp } from "./helfer";
 
@@ -106,4 +106,52 @@ test("Dialog „Über Codelia“: Bericht zum Markieren, wenn das Kopieren verwe
   await dialog.getByRole("button", { name: "Bericht kopieren" }).click();
   await expect(dialog.getByRole("textbox", { name: "Bericht" })).toBeVisible();
   await pruefe(page, "ueber-bericht");
+});
+
+// ---------- Tastatur: Fokusführung der Fenster ----------
+
+/** Liegt der Fokus gerade im Fenster? (Tab darf nie hinter das Fenster auf Blöcke und Knöpfe fallen, die man nicht sieht.) */
+const fokusImFenster = (fenster: Locator) => fenster.evaluate((d) => d.contains(document.activeElement));
+
+test("Fenster „Über Codelia“ mit der Tastatur: Fokus im Fenster, Tab bleibt darin, Escape gibt den Fokus an „Über“ zurück", async ({ page }) => {
+  await startApp(page);
+  const ausloeser = page.getByRole("button", { name: /Über Codelia/ });
+  await ausloeser.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /Über Codelia/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Schließen" })).toBeFocused();
+
+  // Weiter als die Zahl der bedienbaren Elemente: Der Fokus muss im Kreis laufen und nie hinter das Fenster fallen.
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Tab");
+    expect(await fokusImFenster(dialog), `Tab Nr. ${i + 1} landete hinter dem Fenster`).toBe(true);
+  }
+  await dialog.getByRole("button", { name: "Schließen" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await fokusImFenster(dialog), "Umschalt+Tab vom ersten Element landete hinter dem Fenster").toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(ausloeser).toBeFocused();
+});
+
+test("Fenster „Neue Variable“ mit der Tastatur: Tab bleibt im Fenster, Escape schließt es", async ({ page }) => {
+  await startApp(page);
+  await page.locator(".blocklyTreeRow", { hasText: "Variablen" }).first().click();
+  await page.locator(".blocklyFlyoutButton", { hasText: "Neue Variable anlegen" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Neue Variable" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Name")).toBeFocused();
+
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    expect(await fokusImFenster(dialog), `Tab Nr. ${i + 1} landete hinter dem Fenster`).toBe(true);
+  }
+  await dialog.getByLabel("Name").focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await fokusImFenster(dialog), "Umschalt+Tab vom ersten Element landete hinter dem Fenster").toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });

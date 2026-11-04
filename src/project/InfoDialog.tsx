@@ -1,7 +1,7 @@
-import { useEffect } from "react";
 import { SchliessenIcon } from "../icons";
 import { GeraeteCheck, type BoardZugriff } from "../pwa/GeraeteCheck";
 import { DATENHINWEIS, LIZENZEN, VERSION } from "../release";
+import { useDialogFokus } from "../ui/useDialogFokus";
 
 interface Props {
   onSchliessen: () => void;
@@ -15,17 +15,12 @@ interface Props {
 
 /** Die rechtlichen und Release-Informationen bleiben offline mit der PWA verfügbar. */
 export function InfoDialog({ onSchliessen, installieren, zeigeAppleHinweis, board }: Props) {
-  useEffect(() => {
-    const beiTaste = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onSchliessen();
-    };
-    window.addEventListener("keydown", beiTaste);
-    return () => window.removeEventListener("keydown", beiTaste);
-  }, [onSchliessen]);
+  const verweis = useDialogFokus<HTMLElement>(onSchliessen);
 
   return (
     <div className="dialog-hintergrund" onClick={onSchliessen}>
       <section
+        ref={verweis}
         className="dialog info-dialog"
         role="dialog"
         aria-modal="true"

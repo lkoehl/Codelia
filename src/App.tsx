@@ -70,6 +70,7 @@ import { leseKuerzel, leseStandardStufe, letzteSicherung, speichereStandardStufe
 import { belegeProjekt, gibAlleFreiAusser, istAnderswoOffen } from "./project/sperre";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
+import { VariablenDialog } from "./project/VariablenDialog";
 import { defaultProgram } from "./project/defaultProgram";
 import { aufgabeAusBeispiel, type Beispielprogramm } from "./project/examples";
 import { HEX_KNOPF, HEX_SYMBOL } from "./device/bezeichnungen";
@@ -845,13 +846,21 @@ export default function App() {
     return () => window.removeEventListener("storage", beiAenderung);
   }, []);
 
-  // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen.
+  // Der verzögerte Autosave wird beim Verlassen zuverlässig vorgezogen. Am iPad kann der Wechsel in eine andere App enden,
+  // ohne dass pagehide kommt; dort ist das Verstecken der Seite das einzige Zeichen, und es kommt rechtzeitig.
   useEffect(() => {
     const beimVerlassenSpeichern = () => {
       if (!wechseltRef.current && dirtyRef.current) speichereAktuell();
     };
+    const beiSichtbarkeit = () => {
+      if (document.visibilityState === "hidden") beimVerlassenSpeichern();
+    };
     window.addEventListener("pagehide", beimVerlassenSpeichern);
-    return () => window.removeEventListener("pagehide", beimVerlassenSpeichern);
+    document.addEventListener("visibilitychange", beiSichtbarkeit);
+    return () => {
+      window.removeEventListener("pagehide", beimVerlassenSpeichern);
+      document.removeEventListener("visibilitychange", beiSichtbarkeit);
+    };
   }, [speichereAktuell]);
 
   useEffect(() => {
@@ -2128,67 +2137,17 @@ export default function App() {
       )}
 
       {variablenDialogOffen && (
-        <div className="dialog-hintergrund" role="presentation">
-          <form
-            className="dialog variablen-dialog"
-            onSubmit={handleVariableErstellen}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="variablen-dialog-titel"
-          >
-            <div className="dialog-kopf">
-              <h2 id="variablen-dialog-titel">
-                {variablenArt === "liste" ? "Neue Liste" : "Neue Variable"}
-              </h2>
-            </div>
-            <label className="form-label" htmlFor="variablen-name">
-              Name
-            </label>
-            <input
-              id="variablen-name"
-              className="form-input"
-              value={variablenName}
-              onChange={(e) => {
-                setVariablenName(e.target.value);
-                setVariablenFehler(null);
-              }}
-              placeholder={variablenArt === "liste" ? "z. B. Messwerte" : "z. B. Punkte"}
-              autoFocus
-            />
-            {variablenArt === "variable" && (
-              <fieldset className="variablen-typwahl">
-                <legend className="form-label">
-                  Typ{" "}
-                  <InfoIcon thema="Typen von Variablen">
-                    <p><strong>Zahl</strong> zum Rechnen, <strong>Text</strong> für Wörter, <strong>Wahrheitswert</strong> für wahr oder falsch, <strong>Farbe</strong> für LEDs.</p>
-                    <p>Den Startwert änderst du später im Variablenbereich von „Beim Start“.</p>
-                  </InfoIcon>
-                </legend>
-                {VARIABLEN_ABSCHNITTE.map((abschnitt) => (
-                  <label key={abschnitt.typ}>
-                    <input type="radio" name="variablen-typ" value={abschnitt.typ}
-                      checked={variablenTyp === abschnitt.typ}
-                      onChange={() => setVariablenTyp(abschnitt.typ)} />
-                    {abschnitt.typ}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            {variablenFehler && <p className="form-fehler" role="alert">{variablenFehler}</p>}
-            <div className="dialog-aktionen dialog-aktionen-rechts">
-              <button
-                className="btn-secondary"
-                type="button"
-                onClick={() => setVariablenDialogOffen(false)}
-              >
-                Abbrechen
-              </button>
-              <button className="btn-primary" type="submit">
-                {variablenArt === "liste" ? "Liste erstellen" : "Variable erstellen"}
-              </button>
-            </div>
-          </form>
-        </div>
+        <VariablenDialog
+          art={variablenArt}
+          typen={VARIABLEN_ABSCHNITTE.map((abschnitt) => abschnitt.typ)}
+          typ={variablenTyp}
+          name={variablenName}
+          fehler={variablenFehler}
+          onName={(neu) => { setVariablenName(neu); setVariablenFehler(null); }}
+          onTyp={setVariablenTyp}
+          onAnlegen={handleVariableErstellen}
+          onAbbrechen={() => setVariablenDialogOffen(false)}
+        />
       )}
 
       {toast && (
