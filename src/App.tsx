@@ -1,8 +1,6 @@
 import {
   type CSSProperties,
   type FormEvent,
-  type KeyboardEvent,
-  type PointerEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -10,8 +8,6 @@ import {
   useState,
 } from "react";
 import * as Blockly from "blockly";
-import { setzeDeutscheMeldungen } from "./blocks/meldungen";
-import { blockDefinitions } from "./blocks/definitions";
 import {
   baueWerkzeugkasten,
   STUFEN,
@@ -31,7 +27,7 @@ import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
 import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
 import { aktiveBloecke } from "./blocks/program";
-import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
+import { aktualisiereVariablenbereich, fuegeDeklarationHinzu } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
 import { entferneUnbekannteBloecke, ladeArbeitsraumSicher, pruefeArbeitsraum, UnbekannteBloeckeFehler, verlustSatz } from "./project/workspace";
 import { loescheMitWechsel } from "./project/actions";
@@ -81,7 +77,7 @@ import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
 import { FrageDialog } from "./ui/FrageDialog";
-import { beiBildschirmwechsel, kleinerBildschirm, schmalerBildschirm } from "./ui/bildschirm";
+import { kleinerBildschirm } from "./ui/bildschirm";
 import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
@@ -96,124 +92,20 @@ import {
 import { SerialMonitor } from "./device/SerialMonitor";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
+import { initialisiereBlockly } from "./editor/blocklyInit";
+import { START_BLOCK_TYPE, sichereStartblock, zeigeProgrammAnfang } from "./editor/startblock";
+import { ladeHexBuilder, vergissHexBuilder } from "./hex/ladeHex";
+import { leerlaufApi } from "./ui/leerlauf";
+import { HerzMatrix } from "./ui/HerzMatrix";
+import { Seitenleiste } from "./ui/Seitenleiste";
+import { useSeitenleiste } from "./ui/useSeitenleiste";
+import { AnsichtUmschalter } from "./ui/AnsichtUmschalter";
+import { useAnsicht, useBeamer, useSchmalerBildschirm } from "./ui/useAnsicht";
 
-setzeDeutscheMeldungen();
-Blockly.defineBlocksWithJsonArray(blockDefinitions as never[]);
-// Die Erstellen-Knöpfe in Variablen und Listen sind kompakt und gut zu treffen.
-Blockly.FlyoutButton.TEXT_MARGIN_X = 7;
-Blockly.FlyoutButton.TEXT_MARGIN_Y = 17;
-Blockly.FlyoutButton.BORDER_RADIUS = 12;
+initialisiereBlockly();
 
-const HEART = [
-  [0, 1, 0, 1, 0],
-  [1, 1, 1, 1, 1],
-  [1, 1, 1, 1, 1],
-  [0, 1, 1, 1, 0],
-  [0, 0, 1, 0, 0],
-];
-
-const START_BLOCK_TYPE = "codelia_on_start";
 const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
-const SEITENLEISTE_BREITE_SPEICHER = "codelia-seitenleiste-breite-v1";
-const SEITENLEISTE_OFFEN_SPEICHER = "codelia-seitenleiste-offen-v1";
-const SEITENLEISTE_MIN_BREITE = 288;
-const SEITENLEISTE_MAX_BREITE = 960;
-const ARBEITSFLAECHE_MIN_BREITE = 416;
-
-function leseEinstellung(schluessel: string): string | null {
-  try { return localStorage.getItem(schluessel); } catch { return null; }
-}
-
-function ladeSeitenleistenBreite(): number {
-  const gespeichert = Number(leseEinstellung(SEITENLEISTE_BREITE_SPEICHER));
-  return Number.isFinite(gespeichert) && gespeichert >= SEITENLEISTE_MIN_BREITE &&
-    gespeichert <= SEITENLEISTE_MAX_BREITE ? gespeichert : 400;
-}
-
-function ladeSeitenleisteOffen(): boolean {
-  return leseEinstellung(SEITENLEISTE_OFFEN_SPEICHER) !== "false";
-}
-
-// Firmware und Hex-Bibliothek machen fast das gesamte bisherige Start-Bundle
-// aus. Erst im Leerlauf laden; bei einem sehr frühen Klick wartet der Handler
-// auf dieselbe Promise, statt das Modul doppelt anzufordern.
-let hexBuilderPromise: Promise<typeof import("./hex/buildHex")> | null = null;
-
-function ladeHexBuilder() {
-  hexBuilderPromise ??= import("./hex/buildHex");
-  return hexBuilderPromise;
-}
-
-// requestIdleCallback fehlt vor allem in älteren Safari-Versionen. Die DOM-
-// Typen führen es als immer vorhanden; für den echten Laufzeit-Fallback
-// betrachten wir die beiden Methoden deshalb bewusst als optional.
-function leerlaufApi() {
-  return window as unknown as {
-    requestIdleCallback?: (
-      callback: IdleRequestCallback,
-      options?: IdleRequestOptions,
-    ) => number;
-    cancelIdleCallback?: (id: number) => void;
-  };
-}
-
-/**
- * Jeder Arbeitsraum hat genau einen festen Einstiegspunkt. Der Block wird
- * bewusst nicht im Werkzeugkasten angeboten: Ein neues oder importiertes
- * Programm beginnt immer an derselben, verlässlichen Stelle.
- */
-function sichereStartblock(workspace: Blockly.WorkspaceSvg) {
-  let start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
-  if (!start) {
-    const neuerStart = workspace.newBlock(START_BLOCK_TYPE) as Blockly.BlockSvg;
-    neuerStart.initSvg();
-    neuerStart.moveBy(40, 40);
-    neuerStart.render();
-    start = neuerStart;
-  }
-  start.setDeletable(false);
-  start.setMovable(false);
-  sichereDeklarationen(workspace, start);
-  aktualisiereVariablenbereich(workspace, start);
-}
-
-/**
- * Schiebt ein frisch geladenes Programm nach rechts, wenn es teilweise hinter dem
- * Werkzeugkasten beginnt. Blockly lässt die Ansicht nicht weit genug scrollen, deshalb
- * bewegt sich das ganze Programm (alle Blöcke gemeinsam, ohne eine Änderung zu melden).
- */
-function zeigeProgrammAnfang(workspace: Blockly.WorkspaceSvg) {
-  const werkzeugkasten = document.querySelector(".blocklyToolboxDiv");
-  const oben = workspace.getTopBlocks(false) as Blockly.BlockSvg[];
-  if (!werkzeugkasten || !oben.length) return;
-  const rechterRand = werkzeugkasten.getBoundingClientRect().right;
-  const linkeKante = Math.min(...oben.map((block) => block.getSvgRoot().getBoundingClientRect().left));
-  if (!Number.isFinite(linkeKante) || linkeKante >= rechterRand) return;
-  const verschiebung = (rechterRand + 24 - linkeKante) / workspace.scale;
-  Blockly.Events.disable();
-  try {
-    for (const block of oben) block.moveBy(verschiebung, 0);
-  } finally {
-    Blockly.Events.enable();
-  }
-}
-
-function HeartMatrix() {
-  return (
-    <svg className="logo" viewBox="0 0 50 50" aria-hidden="true">
-      {HEART.map((row, y) =>
-        row.map((lit, x) =>
-          lit ? (
-            <circle key={`${x}-${y}`} cx={x * 10 + 5} cy={y * 10 + 5} r={3.4} />
-          ) : (
-            <circle key={`${x}-${y}`} cx={x * 10 + 5} cy={y * 10 + 5} r={1.4} className="dim" />
-          ),
-        ),
-      )}
-    </svg>
-  );
-}
 
 interface Toast {
   kind: "ok" | "error";
@@ -231,7 +123,6 @@ const VARIABLEN_ABSCHNITTE = [
 type EinfacherTyp = (typeof VARIABLEN_ABSCHNITTE)[number]["typ"];
 
 export default function App() {
-  const mainRef = useRef<HTMLElement>(null);
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
   const refreshTimerRef = useRef<number | undefined>(undefined);
@@ -266,17 +157,7 @@ export default function App() {
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
   const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
-  // Auf schmalen Bildschirmen zeigt die Seite entweder die Blöcke oder den Simulator.
-  const [ansicht, setAnsicht] = useState<"editor" | "simulator">("editor");
-  // Der Simulator im Schritt-Tempo: Auf schmalen Bildschirmen steht „Weiter“ auch im Reiter „Blöcke“.
-  const [schritt, setSchritt] = useState<{ wartet: boolean; weiter: () => void } | null>(null);
-  // Beamer-Ansicht: größere Oberfläche und Blöcke für die Projektion im Klassenraum.
-  const [beamer, setBeamer] = useState(() => {
-    try { return localStorage.getItem("codelia.beamer") === "1"; } catch { return false; }
-  });
-  // Auf schmalen Bildschirmen ist der Simulator im Editor-Reiter unsichtbar und soll dann ruhen.
-  const [schmal, setSchmal] = useState(schmalerBildschirm);
-  useEffect(() => beiBildschirmwechsel(() => setSchmal(schmalerBildschirm())), []);
+  const schmal = useSchmalerBildschirm();
   const [stufe, setStufe] = useState<Stufe>("standard");
   const stufeRef = useRef<Stufe>("standard");
   stufeRef.current = stufe;
@@ -287,9 +168,6 @@ export default function App() {
   const [aufgabeOffen, setAufgabeOffen] = useState(false);
   const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
   const [aufgabeDialogOffen, setAufgabeDialogOffen] = useState(false);
-  const [seitenleisteOffen, setSeitenleisteOffen] = useState(ladeSeitenleisteOffen);
-  const [seitenleistenBreite, setSeitenleistenBreite] = useState(ladeSeitenleistenBreite);
-  const [seitenleistenResizeAktiv, setSeitenleistenResizeAktiv] = useState(false);
   const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
   // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
@@ -760,21 +638,8 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aktualisierung.offlineBereit, toast]);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("beamer", beamer);
-    try { localStorage.setItem("codelia.beamer", beamer ? "1" : "0"); } catch { /* nur Komfort */ }
-    const workspace = workspaceRef.current;
-    if (workspace) {
-      workspace.setScale(beamer ? 1.35 : 0.95);
-      Blockly.svgResize(workspace);
-    }
-  }, [beamer]);
-
-  // Nach dem Umschalten der schmalen Ansicht braucht Blockly die neue Größe.
-  useEffect(() => {
-    const workspace = workspaceRef.current;
-    if (workspace) window.requestAnimationFrame(() => Blockly.svgResize(workspace));
-  }, [ansicht]);
+  const [beamer, setBeamer] = useBeamer(workspaceRef);
+  const { ansicht, setAnsicht, schritt, setSchritt } = useAnsicht(workspaceRef);
 
   // Die Werkzeugauswahl gehört zum Projekt, auch beim Import auf einem anderen Gerät.
   useEffect(() => {
@@ -796,14 +661,7 @@ export default function App() {
     // Projekts. Geändert wird die Auswahl nur in den Handlern unten.
   }, [erweiterungen, zusatzbereiche, stufe, aufgabe]);
 
-  // Die Arbeitsansicht ist eine persönliche Einstellung: Wer viel Platz für
-  // Blöcke braucht, soll die Entscheidung nicht bei jedem Besuch neu treffen.
-  useEffect(() => {
-    try {
-      localStorage.setItem(SEITENLEISTE_BREITE_SPEICHER, String(seitenleistenBreite));
-      localStorage.setItem(SEITENLEISTE_OFFEN_SPEICHER, String(seitenleisteOffen));
-    } catch { /* Die aktuelle Ansicht funktioniert auch ohne gespeicherte Präferenzen. */ }
-  }, [seitenleistenBreite, seitenleisteOffen]);
+  const seitenleiste = useSeitenleiste();
 
   // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
   // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
@@ -811,12 +669,12 @@ export default function App() {
   useEffect(() => {
     const leerlauf = leerlaufApi();
     if (leerlauf.requestIdleCallback) {
-      const id = leerlauf.requestIdleCallback(() => { void ladeHexBuilder().catch(() => { hexBuilderPromise = null; }); }, {
+      const id = leerlauf.requestIdleCallback(() => { void ladeHexBuilder().catch(() => { vergissHexBuilder(); }); }, {
         timeout: 5000,
       });
       return () => leerlauf.cancelIdleCallback?.(id);
     }
-    const id = window.setTimeout(() => { void ladeHexBuilder().catch(() => { hexBuilderPromise = null; }); }, 2000);
+    const id = window.setTimeout(() => { void ladeHexBuilder().catch(() => { vergissHexBuilder(); }); }, 2000);
     return () => window.clearTimeout(id);
   }, []);
 
@@ -1587,55 +1445,12 @@ export default function App() {
     }
   }
 
-  function begrenzeSeitenleistenBreite(breite: number) {
-    const verfuegbar = mainRef.current?.clientWidth;
-    const obereGrenze = verfuegbar
-      ? Math.min(SEITENLEISTE_MAX_BREITE, verfuegbar - ARBEITSFLAECHE_MIN_BREITE)
-      : SEITENLEISTE_MAX_BREITE;
-    return Math.round(Math.min(Math.max(breite, SEITENLEISTE_MIN_BREITE), obereGrenze));
-  }
-
-  function starteSeitenleistenResize(event: PointerEvent<HTMLDivElement>) {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startBreite = seitenleistenBreite;
-    setSeitenleistenResizeAktiv(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    const beimBewegen = (bewegung: globalThis.PointerEvent) => {
-      // Die Leiste liegt rechts: Ziehen nach links vergrößert sie.
-      setSeitenleistenBreite(
-        begrenzeSeitenleistenBreite(startBreite + startX - bewegung.clientX),
-      );
-    };
-    const beimLoslassen = () => {
-      setSeitenleistenResizeAktiv(false);
-      window.removeEventListener("pointermove", beimBewegen);
-      window.removeEventListener("pointerup", beimLoslassen);
-    };
-
-    window.addEventListener("pointermove", beimBewegen);
-    window.addEventListener("pointerup", beimLoslassen, { once: true });
-  }
-
-  function passeSeitenleistenBreitePerTastaturAn(event: KeyboardEvent<HTMLDivElement>) {
-    const schritt = event.shiftKey ? 64 : 24;
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      setSeitenleistenBreite((breite) => begrenzeSeitenleistenBreite(breite + schritt));
-    }
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      setSeitenleistenBreite((breite) => begrenzeSeitenleistenBreite(breite - schritt));
-    }
-  }
-
   return (
     <div className="app">
       <header className="topbar">
         <div className="topbar-project">
           <div className="brand">
-            <HeartMatrix />
+            <HerzMatrix />
             <span className="brand-name">Codelia</span>
           </div>
           <div className="project-heading">
@@ -1746,11 +1561,11 @@ export default function App() {
             </select>
             <button
               className="icon-btn sidebar-toggle"
-              title={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
-              aria-label={seitenleisteOffen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+              title={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+              aria-label={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
               aria-controls="arbeits-seitenleiste"
-              aria-expanded={seitenleisteOffen}
-              onClick={() => setSeitenleisteOffen((offen) => !offen)}
+              aria-expanded={seitenleiste.offen}
+              onClick={() => seitenleiste.setOffen((offen) => !offen)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -1924,28 +1739,13 @@ export default function App() {
         <button className="text-btn" onClick={() => speichereAktuell()}>Erneut speichern</button>
       </div>}
 
-      <div className="ansicht-umschalter" role="group" aria-label="Ansicht">
-        <button
-          aria-pressed={ansicht === "editor"}
-          className={ansicht === "editor" ? "ist-aktiv" : undefined}
-          onClick={() => setAnsicht("editor")}
-        >
-          Blöcke
-        </button>
-        <button
-          aria-pressed={ansicht === "simulator"}
-          className={ansicht === "simulator" ? "ist-aktiv" : undefined}
-          onClick={() => setAnsicht("simulator")}
-        >
-          Simulator
-        </button>
-      </div>
+      <AnsichtUmschalter ansicht={ansicht} setAnsicht={setAnsicht} />
 
       <main
-        ref={mainRef}
+        ref={seitenleiste.mainRef}
         data-ansicht={ansicht}
-        className={`main${seitenleistenResizeAktiv ? " ist-am-resizen" : ""}`}
-        style={{ "--seitenleisten-breite": `${seitenleistenBreite}px` } as CSSProperties}
+        className={`main${seitenleiste.resizeAktiv ? " ist-am-resizen" : ""}`}
+        style={{ "--seitenleisten-breite": `${seitenleiste.breite}px` } as CSSProperties}
       >
         <div className="workspace-pane">
           <div ref={blocklyDivRef} className="blockly-div" />
@@ -1981,22 +1781,7 @@ export default function App() {
           )}
         </div>
 
-        {seitenleisteOffen && (
-          <div
-            className="seitenleisten-griff"
-            role="separator"
-            aria-label="Breite der Seitenleiste ändern"
-            aria-orientation="vertical"
-            aria-valuemin={SEITENLEISTE_MIN_BREITE}
-            aria-valuemax={SEITENLEISTE_MAX_BREITE}
-            aria-valuenow={seitenleistenBreite}
-            tabIndex={0}
-            onPointerDown={starteSeitenleistenResize}
-            onKeyDown={passeSeitenleistenBreitePerTastaturAn}
-          />
-        )}
-
-        <aside id="arbeits-seitenleiste" className="side" hidden={!seitenleisteOffen}>
+        <Seitenleiste steuerung={seitenleiste}>
           {eingaben && <Simulator key={projektId} code={simCode} leer={isEmpty} eingaben={eingaben} pausiert={schmal && ansicht === "editor"} onBlock={beiSimulatorBlockStabil} onSchritt={setSchritt} />}
 
           {mini.unterstuetzt && (mini.status === "verbunden" || mini.status === "uebertraegt") && (
@@ -2008,7 +1793,7 @@ export default function App() {
             />
           )}
 
-        </aside>
+        </Seitenleiste>
       </main>
 
       {dialogOffen && (

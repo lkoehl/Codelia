@@ -139,7 +139,7 @@ function oeffne(workspaceJson) {
   Blockly.Events.disable();
   try {
     Blockly.serialization.workspaces.load(structuredClone(workspaceJson), ws);
-    // Wie sichereStartblock in App.tsx: Ein Arbeitsraum ohne Startblock bekommt einen.
+    // Wie sichereStartblock in src/editor/startblock.ts: Ein Arbeitsraum ohne Startblock bekommt einen.
     let start = ws.getBlocksByType("codelia_on_start", false)[0];
     if (!start) {
       start = ws.newBlock("codelia_on_start", "kl-start");
