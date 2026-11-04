@@ -55,16 +55,16 @@ Ergebnis (3. November 2026):
 - Von elf offenen Gruppen sind sieben behoben (Rundung genau auf halber Stelle, Listen vergleichen, Listen als Text mit Anführungszeichen, Variable ohne Wert, Zahl aus Text mit Unterstrich, „nan“ und unendlich als Zahl, Funk über 29 Bytes) und die Listenelemente im falschen Eingang zu einem Rest verkleinert; vier bleiben bewusst hingenommen und stehen mit Begründung in `docs/DATENTYPEN.md`: Ganzzahlen über 9 · 10¹⁵, negative Zahl hoch Kommazahl, `1.0` und Kommazahlen in Listen, Kommazahl als Listenelement in einem Texteingang.
 - Die Prüfung des Zufallsprüfers umging an drei Stellen die echten Regeln des Simulators (Warten, Funk, „zeige Text“): Sie ruft jetzt dieselben Funktionen auf. Das war der Grund, warum „wartet NaN“ dort nie auffiel.
 - Neu im Simulator: Vergleiche (`vergleiche`) und int()-Regeln (`ganzeZahl`) nach Python, Farben nur als Farben, „ändere um“ nur mit Zahlen. Ein Fehler zeigt jetzt den betroffenen Block und sagt auf Deutsch, was fehlt („Eine Variable hat noch keinen Wert. Gib ihr zuerst einen Wert.“).
-- Geprüft: 34 neue Fälle in `check:regressions` (zusammen 159; 27 davon laufen gegen CPython), `check:fuzz` mit `--streng` (Seeds 1 bis 3 fest, zusätzlich Seeds 1 bis 14 mit je 300 Programmen ohne Neues), 23 eingepflanzte Fehler ließen jeweils die zuständige Prüfung rot werden.
+- Geprüft: 34 neue Fälle in `check:regressions` (zusammen 159; 27 davon laufen gegen CPython), `check:fuzz` mit `--streng` (Seeds 1 bis 3 fest, zusätzlich Seeds 1 bis 14 mit je 300 Programmen ohne Neues, mit den Standardoptionen; `--gemischt` und `--exotisch` finden mehr, siehe `scripts/fuzz/README.md`), 23 eingepflanzte Fehler ließen jeweils die zuständige Prüfung rot werden.
 
 ## Phase 5 — Bedienung und Lernreihe (L)
 
 - [x] Schmale Bildschirme: Werkzeugkasten mit Symbol und kleinem Namen (Handy hochkant: etwa ein Fünftel der Breite statt zwei Drittel), Aufgabenkarte auf kleinen Bildschirmen zugeklappt („Aufgabe lesen“)
 - [x] Schmale Bildschirme: „Weiter“ im Schritt-Tempo steht jetzt auch im Reiter „Blöcke“ (schwebender Knopf unten in der Mitte), die Kopfleiste braucht eine Zeile weniger
 - [x] Simulator: Taste „A+B“ (Block und Knopf im Bild), schnellerer Textlauf („Text schnell“, nur Simulator), Fehlerblock mit eigener roter Markierung
-- [x] Blöcke: neue Listenfelder mit Platzhalter statt „None“; Zählschleife nimmt eine freie Variable („runden“ und „Rest“ sind neu)
+- [x] Blöcke: neue Listenfelder ohne „None“ (zuerst mit Platzhalterblöcken gelöst, in Phase 6 durch eine Regel der Erzeuger ersetzt: ein leeres Feld ergibt 0 oder einen leeren Text); Zählschleife nimmt eine freie Variable („runden“ und „Rest“ sind neu)
 - [ ] „Typ ändern“ im Variablenmenü (heute: neue Variable anlegen)
-- [ ] Lernreihe: Reihenfolge der Begriffe, kürzere Texte, Aufgabendateien und QR-Links zum Verteilen: eine Frage des Unterrichts, nicht der Technik; gehört zu „Mit der Lehrkraft“. Geändert ist nur Programm 9 (Orakel), weil das neue Listenfeld einen Platzhalter mitbringt
+- [ ] Lernreihe: Reihenfolge der Begriffe, kürzere Texte, Aufgabendateien und QR-Links zum Verteilen: eine Frage des Unterrichts, nicht der Technik; gehört zu „Mit der Lehrkraft“. Geändert ist nur Programm 9 (Orakel): Seine Karte sagt wieder, dass ein Textblock in das neue Feld gezogen wird (Phase 6)
 - [ ] Tastaturbedienung der Blöcke mit Test der Tab-Reihenfolge: Blockly 11 bringt dafür kein fertiges Modul mit, das Plugin gehört zum Blockly-Wechsel in Phase 7
 - [x] Jede Oberflächenänderung mit Galerie-Bildern: Handy-Bilder vorher und nachher angesehen (`tests/e2e/galerie`)
 
@@ -73,16 +73,31 @@ Ergebnis (3. November 2026):
 - Neue Blöcke „Rest von a ÷ b“ (mit dem Vorzeichen des Teilers wie in Python, Division durch 0 ist ein Fehler) und „runden“, „aufrunden“, „abrunden“ (kaufmännisch: 2,5 wird 3, nicht wie Pythons `round()` 2); im Werkzeugkasten ab Stufe Standard. Der Zufallsprüfer kennt sie (60 Blocktypen).
 - „Taste A+B“ als dritte Auswahl im Tastenblock; der Python-Text nimmt bei „wurde gedrückt“ `&` statt `and`, damit beide Tasten abgefragt werden. Im Bild liegt der Knopf „A+B“ über der Matrix.
 - Fehlerblock: Die Markierung ist jetzt rot und bleibt nach dem Fehler stehen. Vorher hat der Aufräumschritt des Simulators nach einem Fehler die Hervorhebung wieder gelöscht (nur die Auswahl blieb); der Test prüfte bisher nur den Zustand der Maschine, nicht das Bild.
-- Zählschleife und Listenfelder: Eine neue Schleife nimmt eine unbenutzte Zahl-Variable oder legt „i“, „j“ … an, statt „Punkte“ zu überschreiben; ein neues Feld im Block „erzeuge Liste mit“ bringt einen Platzhalter vom Typ der anderen Felder mit (Text oder 0), die Vorlage im Werkzeugkasten drei Zahlen statt dreier leerer Felder.
+- Zählschleife und Listenfelder: Eine neue Schleife nimmt eine unbenutzte Zahl-Variable oder legt „i“, „j“ … an, statt „Punkte“ zu überschreiben; ein neues Feld im Block „erzeuge Liste mit“ bekam einen Platzhalterblock vom Typ der anderen Felder (Text oder 0), die Vorlage im Werkzeugkasten drei Zahlen statt dreier leerer Felder. Die Platzhalterblöcke stören Blocklys Zahnrad, Rückgängig und Wiederholen und sind in Phase 6 wieder ausgebaut.
 - Geprüft: 24 neue Fälle in `check:regressions` (zusammen 183), 10 neue Browser-Tests (zusammen 295: schmal, eingaben, bloecke, Text schnell, Fehlerblock und „Weiter“ im Editor), axe unverändert grün; 22 eingepflanzte Fehler ließen jeweils die zuständige Prüfung rot werden (bei den Rest- und Rundenblöcken 9, bei A+B, Tempo, Fehlerblock, Listenfeldern, Zählschleife, schmalem Bildschirm und „Weiter“ 13).
 
 ## Phase 6 — Unabhängige Durchsicht (M, einmal)
 
-- [ ] Frische, nur lesende Prüfer über alles aus Phase 2 bis 5 und über `fakeBoard.ts` (1224 Zeilen, bisher nur vom Autor gelesen); Zweitprüfer versuchen, Befunde zu widerlegen; was bleibt, wird Test, dann Korrektur
+- [x] Frische, nur lesende Prüfer über alles aus Phase 2 bis 5 und über `fakeBoard.ts` (1224 Zeilen, bisher nur vom Autor gelesen); Zweitprüfer versuchen, Befunde zu widerlegen; was bleibt, wird Test, dann Korrektur
+- [x] Jeder bestätigte Befund in Paketen umgesetzt: Test zuerst rot, Korrektur, Gegenprobe, danach ein weiterer frischer Prüfer; zum Schluss alle Prüfungen und die Galerie-Bilder angesehen
+- [ ] Schneller USB-Weg liest `main.py` zurück (aus Phase 2 und 3): wartet weiter auf Schritt 1.4 des Hardwaretests
+
+Ergebnis (4. November 2026); die Tabelle aller Befunde mit ihrer Behandlung steht in [DURCHSICHT-PHASE-6.md](DURCHSICHT-PHASE-6.md):
+
+- Vier Prüfer (Daten und Klassenbetrieb, Übertragung, Simulator gleich Board, Oberfläche und Blockly) meldeten 55 Befunde, zwei weitere Prüfer je Befund versuchten, ihn zu widerlegen: 53 blieben, 2 fielen (C6d, C6e; C6e wurde in enger Form trotzdem umgesetzt).
+- Daten: Der Ordner „Projekte“ sichert alle Projekte (auch eine wiederhergestellte Sicherung), überschreibt nie fremde Dateien und verwechselt „Test“ und „test“ nicht mehr; Sicherungen bis 64 MB; das Kürzel gilt ohne Groß-/Kleinschreibung und Leerzeichen; unlesbare Aufgabenkarten und mit verlorene Blöcke werden genannt; das Zeichen U+FFFD ist kein Kodierungsfehler mehr; ungesicherte Änderungen rettet auch `visibilitychange`; feindliche Dateien kosten keine Sekunden mehr.
+- Übertragung: Jedes USB-Schreiben hat eine Frist (5 s, Trennen 3 s); eine beendete Sitzung setzt nach dem Neuverbinden nichts mehr; der schnelle Weg ist nach einem Vollflash wieder frei (nach zwei stummen Antworten in Folge nicht mehr); Fehler werden mit Name und Text übersetzt; Namen fremder Dateien stehen nicht im Bericht.
+- Simulator gleich Board: Zufallszahl, `int()`-Regeln (Pixel, Ton, Servo, Pin, Listenposition), Listenvariable ohne Wert, „A+B“ als Wahrheitswert; vier Abweichungen bleiben hingenommen und dokumentiert (leere Liste und `nan` als Bedingung, Rechnen mit Text oder Liste, ganzzahlige Kommazahl im Texteingang, `runden` über 2²⁴).
+- Oberfläche: Die Platzhalterblöcke in Listenfeldern sind ausgebaut (leere Felder ergeben 0 oder einen leeren Text; Zahnrad, Rückgängig und Wiederholen wirken auf echte Blöcke); die Namen der Hilfsfunktionen stehen in einer Liste; „klein“ und „schmal“ sind an einer Stelle festgelegt; der Werkzeugkasten am Handy schneidet keine Namen mehr ab; „Weiter“ überdeckt nichts mehr.
+- Aus dem Abschluss: „Rückgängig“ blieb nach einer abgelehnten Projektdatei bis zum Neuladen tot (Blockly lässt nach einem Ladefehler die Aufzeichnung aus); der Hinweis „läuft jetzt auch ohne Internet“ ersetzte gelegentlich das Ergebnis einer Wiederherstellung (daher das Flackern von „Dieselbe Sicherung zweimal“); der Selbsttest des Zufallsprüfers war rot und stand nicht in `check`; ein axe-Test maß mitten im Einblenden einer Meldung. Alle vier sind behoben, mit Test.
+- Geprüft: `npm run check` (292 Regressionen, 77 Board-Prüfungen, 36 zum Ordner, 184 Dateien und 25 Prüfungen der Testklasse, Zufallsprüfer mit Selbsttest), 370 Browser-Tests, Galerie-Bilder angesehen. Die Umsetzer pflanzten 155 Fehler ein; bis auf einen machte jeder die zuständige Prüfung rot (der Zufallsprüfer sieht eine gemeinsame falsche Regel beider Seiten nicht, dafür steht `check:regressions`). Die Prüfer pflanzten je Paket mindestens fünf eigene.
+- Nicht am Gerät geprüft: die Fristen von 5 und 3 Sekunden, das Warten auf „>>> “ (1,5 s), ob die REPL nach dem Flash antwortet, die Chrome-Texte bei verweigertem Zugriff, die MicroPython-Seite von `zufall()`, `int()` und „A+B“, ob ein Flashen nach dem Trennen noch gelingt (Annahme über DAPLink) und der echte Ordnerdialog.
+- Unter extremer Last (viele Hintergrundprozesse) fielen ein Browser-Test (`pagehide`) und ein Fakeboard-Test (Eingabeaufforderung) je einmal durch; nachstellen ließ sich beides nicht. Sie bleiben unter Beobachtung.
 
 ## Phase 7 — Wartbarkeit (L)
 
 - [ ] `App.tsx` (rund 2000 Zeilen) in Hooks aufteilen: Arbeitsraum, Projektsitzung, Aufgabe, Übertragung, Seitenleiste; nach jedem Schritt alle Tests
+- [ ] Das Fenster „Projekte“ (`ProjektDialog.tsx`) auf `useDialogFokus` umstellen (heute eigene Tab-Führung; aus Phase 6)
 - [ ] Ein Block gleich eine Datei (Definition, Werkzeugkasten, Python, Simulator, Info-Text)
 - [ ] Blockly 11 → 13, Vite, TypeScript, React in einem eigenen Zweig; nur übernehmen, wenn alle Tests und die Galerie unverändert sind
 
@@ -96,4 +111,5 @@ Ergebnis (3. November 2026):
 
 - Hardware: Calliope mini 3 (USB schnell und voll, `.hex` auf MINI, Absturzmeldung, Offline-Neustart), iPad, Chromebook oder Schulrechner (USB-Sperre, Ordner „Projekte“), Screenreader, Funk mit zwei Geräten
 - Entscheidungen: Umfang der Lernreihe und Bewertung, dunkles Design ja oder nein, Bluetooth freischalten, Push mit CI-Lauf auf GitHub und Deploy, Pilotklasse
+- Entscheidungen aus Phase 6: Handy quer (667×375): Die Blockfläche ist mit Aufgabenzeile nur rund 137 Pixel hoch; Abhilfe wäre, die Reiter in die Kopfleiste zu ziehen. Die Regel „niedrig“ (Fensterhöhe bis 640 Pixel) trifft auch Laptops und Tablets quer und Geräte mit Bildschirmtastatur; sie auf höchstens 52 rem Breite zu begrenzen wäre eine Entscheidung, ein Android-Tablet mit Tastatur ist ungeprüft. Die Schwelle von zwei stummen REPL-Antworten in Folge, bevor der schnelle Weg bis zum Neuverbinden ruht, ist eine Vorgabe.
 - Alles, was am Gerät nicht geprüft ist, bleibt in den Texten als „nicht am Gerät geprüft“ gekennzeichnet.

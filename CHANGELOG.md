@@ -53,16 +53,26 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
   auf der Leitung würde so sichtbar); „Bericht kopieren“ legt Gerätecheck, Antworten des Calliope und ein
   Übertragungsprotokoll mit Uhrzeiten in die Zwischenablage (ohne Projekte). Protokollbogen: docs/HARDWARETEST.md.
 - Neue Blöcke „Rest von a ÷ b“, „runden“, „aufrunden“, „abrunden“ und die Auswahl „A+B“ im Tastenblock (Knopf „A+B“ im
-  Simulator-Bild); Tempo „Text schnell“ für die Laufschrift im Simulator; der Fehlerblock bleibt rot markiert. Neue
-  Felder im Block „erzeuge Liste mit“ bringen einen Platzhalter mit statt None, eine neue Zählschleife nimmt eine freie
+  Simulator-Bild); Tempo „Text schnell“ für die Laufschrift im Simulator; der Fehlerblock bleibt rot markiert. Leere
+  Felder im Block „erzeuge Liste mit“ ergeben 0 oder einen leeren Text statt None, eine neue Zählschleife nimmt eine freie
   Variable. Auf dem Handy braucht der Werkzeugkasten ein Fünftel der Breite, und eine neue Aufgabe ist zugeklappt.
 - Simulator gleich Board: Vergleiche mit den Regeln von Python (Listen nach Inhalt, `1 = "1"` ist falsch, Zahl mit Text lässt
   sich nicht ordnen), „ändere um“, Warten, Wiederholen, Funkgruppe und Farben nur mit passenden Werten (sonst ein
   deutscher Fehlersatz am Block, etwa „Eine Variable hat noch keinen Wert“), genau halbe vierte Stellen runden zur
   geraden Ziffer, `1_000` ist eine Zahl, Listen als Text mit Anführungszeichen und Kommazahlen wie in Python, Funk
   sendet nur Text und höchstens 29 Bytes. Der Zufallsprüfer läuft in der CI mit `--streng`.
-- Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator),
-  Testklasse (182 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
+- Unabhängige Durchsicht (Phase 6, 55 Befunde, Einzelheiten in docs/DURCHSICHT-PHASE-6.md): Der Ordner „Projekte“ sichert alle
+  Projekte, auch eine wiederhergestellte Sicherung, und überschreibt nie fremde Dateien; Sicherungen bis 64 MB; das Kürzel gilt
+  ohne Groß-/Kleinschreibung; verlorene Blöcke, unlesbare Aufgabenkarten und mehrere betroffene Projekte werden genannt; das Zeichen
+  U+FFFD ist kein Kodierungsfehler mehr; ungesicherte Änderungen rettet auch das Verstecken der Seite; „Rückgängig“ bleibt nach einer
+  abgelehnten Datei nutzbar; der Hinweis „läuft jetzt auch ohne Internet“ ersetzt keine andere Meldung mehr. Übertragung: Frist für
+  jedes USB-Schreiben, eine beendete Sitzung setzt nach dem Neuverbinden nichts mehr, bessere Fehlertexte, keine Dateinamen vom Board
+  im Bericht, eine auch nach dem Flash stumme REPL bremst nur zweimal. Simulator gleich Board: Zufallszahl mit `int()` und
+  vertauschten Grenzen, `int()` bei Pixel, Ton, Servo, Pin und Listenposition, Listenvariable ohne Wert, „A+B“ als Wahrheitswert.
+  Blöcke und Oberfläche: leere Listenfelder ohne Platzhalterblöcke (Zahnrad, Rückgängig und Wiederholen wirken auf echte Blöcke),
+  eine Namensliste für die Hilfsfunktionen, am Handy ein Werkzeugkasten ohne abgeschnittene Namen, „Weiter“ überdeckt nichts.
+- Prüfungen: Fakeboard (Übertragung ohne Calliope, `?fakeboard`), Zufallsprüfer (Python gegen Simulator, mit Selbsttest),
+  Testklasse (184 Dateien, 25 Kinder), Textprüfung der Lernreihe, `npm run check`; Browser-Tests mit Playwright (Lernreihe, Aufgaben, mehrere Fenster, Schrittmodus, Offline,
   Barrierefreiheit mit axe, Bildergalerie in vier Größen), `check:regressions` zeigt alle Fehlschläge und
   kennt `NUR="Muster"`. Siehe docs/TESTEN.md.
 
