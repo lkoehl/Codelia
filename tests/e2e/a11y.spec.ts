@@ -201,6 +201,78 @@ test("Fenster „Über Codelia“ mit der Tastatur: Fokus im Fenster, Tab bleibt
   await expect(ausloeser).toBeFocused();
 });
 
+/** Die Elemente, auf die Tab im Fenster wirklich trifft: sichtbar und nicht per tabindex="-1" ausgenommen (Reiter, die gerade nicht gewählt sind). */
+const tabfolge = (fenster: Locator) =>
+  fenster.evaluate((d) =>
+    Array.from(d.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), summary, [tabindex]"))
+      .filter((e) => e.tabIndex >= 0 && e.getClientRects().length > 0)
+      .map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim() ?? e.tagName),
+  );
+const aktivesElement = (fenster: Locator) =>
+  fenster.evaluate((d) => {
+    const e = document.activeElement;
+    return d.contains(e) ? (e?.getAttribute("aria-label") ?? e?.textContent?.trim() ?? e?.tagName ?? null) : "außerhalb";
+  });
+
+test("Fenster „Projekte“ mit der Tastatur: Anfangsfokus auf dem ersten Reiter, Tab und Umschalt+Tab im Kreis, Escape gibt den Fokus zurück", async ({ page }) => {
+  await startApp(page);
+  const ausloeser = page.getByRole("button", { name: "Projekte", exact: true });
+  await ausloeser.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Projekte" });
+  await expect(dialog).toBeVisible();
+  // Nicht das „i“ und nicht „Schließen“ (beide stehen davor), sondern der Reiter: Dort geht es weiter.
+  await expect(dialog.getByRole("tab", { name: "Meine Projekte" })).toBeFocused();
+
+  for (const reiter of ["Meine Projekte", "Beispiele"]) {
+    await dialog.getByRole("tab", { name: reiter }).click();
+    const folge = await tabfolge(dialog);
+    const erstes = folge[0];
+    const letztes = folge[folge.length - 1];
+    expect(folge.length, `Reiter ${reiter}: zu wenige bedienbare Elemente`).toBeGreaterThan(3);
+
+    // Vom letzten Element springt Tab zum ersten, vom ersten Umschalt+Tab zum letzten.
+    await dialog.evaluate((d) => {
+      const alle = Array.from(d.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), summary, [tabindex]"))
+        .filter((e) => e.tabIndex >= 0 && e.getClientRects().length > 0);
+      alle[alle.length - 1].focus();
+    });
+    expect(await aktivesElement(dialog)).toBe(letztes);
+    await page.keyboard.press("Tab");
+    expect(await aktivesElement(dialog), `Reiter ${reiter}: Tab vom letzten Element`).toBe(erstes);
+    await page.keyboard.press("Shift+Tab");
+    expect(await aktivesElement(dialog), `Reiter ${reiter}: Umschalt+Tab vom ersten Element`).toBe(letztes);
+
+    // Weiter als die Zahl der Elemente: Der Fokus darf nie hinter das Fenster fallen.
+    for (let i = 0; i < folge.length + 6; i++) {
+      await page.keyboard.press("Tab");
+      expect(await fokusImFenster(dialog), `Reiter ${reiter}: Tab Nr. ${i + 1} landete hinter dem Fenster`).toBe(true);
+    }
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(ausloeser).toBeFocused();
+});
+
+test("Escape in einer Rückfrage über dem Fenster „Projekte“ schließt beide", async ({ page }) => {
+  // Eigenheit von heute, die der Umbau auf den gemeinsamen Fokus-Hook nicht verschieben darf.
+  await startApp(page);
+  const dialog = await projekteOeffnen(page);
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Projektdatei sichern" }).click();
+  const teile: Buffer[] = [];
+  for await (const teil of await (await download).createReadStream()) teile.push(teil as Buffer);
+  const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), dialog.getByRole("button", { name: "Datei öffnen" }).click()]);
+  await auswahl.setFiles({ name: "projekt.codelia.json", mimeType: "application/json", buffer: Buffer.concat(teile) });
+  const frage = page.getByRole("alertdialog");
+  await expect(frage).toContainText("gibt es schon");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(frage).toBeHidden();
+  await expect(dialog).toBeHidden();
+});
+
 test("Fenster „Neue Variable“ mit der Tastatur: Tab bleibt im Fenster, Escape schließt es", async ({ page }) => {
   await startApp(page);
   await page.locator(".blocklyTreeRow", { hasText: "Variablen" }).first().click();

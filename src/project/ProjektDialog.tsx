@@ -3,6 +3,9 @@
 //
 // Bewusst ein Fenster und kein Aufklappmenü: Auf dem iPad sind Menüs mit
 // vielen kleinen Einträgen mühsam zu treffen.
+//
+// Den Tastaturfokus (Anfang, Tab im Kreis, Rückgabe beim Schließen) führt der gemeinsame Hook
+// useDialogFokus. Im Fenster bleiben die Pfeiltasten zwischen den Reitern und Escape.
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { DATEIENDUNG, SAMMLUNG_DATEIENDUNG } from "./file";
 import { AUFGABE_DATEIENDUNG } from "./aufgabe";
@@ -13,6 +16,7 @@ import { liesOrdnerDatei, listeOrdnerDateien, ORDNERNAME, type OrdnerDatei, type
 import { leseKuerzel, letzteSicherung, speichereKuerzel, vorZeit } from "./sicherung";
 import { SchliessenIcon } from "../icons";
 import { InfoIcon } from "../ui/InfoIcon";
+import { useDialogFokus } from "../ui/useDialogFokus";
 
 interface Props {
   eintraege: ProjektEintrag[];
@@ -68,8 +72,10 @@ export function ProjektDialog(props: Props) {
     onSchliessen,
   } = props;
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const reiterRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Ohne Schließen-Funktion: Escape bleibt unten im Fenster (siehe dort). Der Anfangsfokus gehört auf den ersten
+  // Reiter und nicht auf das „i“ davor, damit die Pfeiltasten gleich den Reiter wechseln.
+  const dialogRef = useDialogFokus<HTMLDivElement>(undefined, () => reiterRefs.current[0]);
   const [reiter, setReiter] = useState(0);
   const aktuellesProjekt = eintraege.find((eintrag) => eintrag.id === aktuelleId);
   const dateiRef = useRef<HTMLInputElement>(null);
@@ -111,14 +117,6 @@ export function ProjektDialog(props: Props) {
     setOrdnerMeldung(null);
   }, [ordner.verbunden, ordner.bereit]);
 
-  useEffect(() => {
-    const vorherigerFokus = document.activeElement;
-    reiterRefs.current[0]?.focus();
-    return () => {
-      if (vorherigerFokus instanceof HTMLElement) vorherigerFokus.focus();
-    };
-  }, []);
-
   function wechsleReiter(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     let naechster: number;
     switch (event.key) {
@@ -141,23 +139,9 @@ export function ProjektDialog(props: Props) {
     reiterRefs.current[naechster]?.focus();
   }
 
-  function halteFokusImDialog(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Tab") return;
-    const elemente = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]',
-    ) ?? []).filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
-    const erstes = elemente[0];
-    const letztes = elemente[elemente.length - 1];
-    if (event.shiftKey && document.activeElement === erstes) {
-      event.preventDefault();
-      letztes?.focus();
-    } else if (!event.shiftKey && document.activeElement === letztes) {
-      event.preventDefault();
-      erstes?.focus();
-    }
-  }
-
-  // Escape schließt — erwartetes Verhalten für ein Fenster dieser Art.
+  // Escape schließt — erwartetes Verhalten für ein Fenster dieser Art. Bewusst nicht über den Fokus-Hook:
+  // Der reagiert nur im obersten Fenster, doch Escape in einer Rückfrage über diesem Fenster (Datei gibt es
+  // schon) schloss bisher auch das Fenster „Projekte“ und soll es weiter tun.
   useEffect(() => {
     function beiTaste(e: KeyboardEvent) {
       if (e.key === "Escape") onSchliessen();
@@ -171,7 +155,6 @@ export function ProjektDialog(props: Props) {
       <div
         ref={dialogRef}
         className="dialog projekt-dialog"
-        onKeyDown={halteFokusImDialog}
         role="dialog"
         aria-modal="true"
         aria-label="Projekte"
