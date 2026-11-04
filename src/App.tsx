@@ -474,6 +474,10 @@ export default function App() {
       },
       trashcan: true,
       sounds: false,
+      // Eigener Medienordner (public/blockly-media): Blockly holt Papierkorb, Löschsymbol und Mauszeiger
+      // sonst von blockly-demo.appspot.com, einem fremden Server. Relativ zur Seite, damit es auch im
+      // Unterordner einer Schule gilt.
+      media: "./blockly-media/",
       grid: { spacing: 28, length: 3, colour: gitterFarbe(), snap: true },
     });
     workspaceRef.current = workspace;

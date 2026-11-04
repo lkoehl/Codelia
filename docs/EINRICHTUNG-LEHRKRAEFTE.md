@@ -10,8 +10,8 @@ Eine Seite für Lehrkräfte: Was Sie brauchen, wie Sie Codelia bereitstellen, Au
 
 ## 2. Bereitstellen
 
-1. `npm install`, dann für eine Schulinstanz bauen: `CODELIA_SITE_URL="" npm run build`. Ohne diese Angabe nennen die Vorschauangaben, die `robots.txt` und die `sitemap.xml` die Adresse der Hauptseite (codelia.lukaskoehl.de). Mehr dazu in [release.md](release.md).
-2. Der Ordner `dist/` ist die fertige Seite: auf den Server kopieren, ein Unterordner genügt. Die Adresse mit „/“ am Ende aufrufen.
+1. Sie bekommen einen fertigen Ordner `Codelia-<Version>-Schule` (oder die gleichnamige ZIP-Datei) mit einer `LIESMICH.txt`. Node und npm brauchen Sie dafür nicht; der Ordner trägt keine Adresse der Hauptseite (codelia.lukaskoehl.de). Wie er entsteht, steht in [release.md](release.md) (Abschnitt „Schulbau“), die Anleitung für die Schule in [SCHULBAU.md](SCHULBAU.md).
+2. Den Ordner auf den Server kopieren, ein Unterordner genügt. Die Adresse mit „/“ am Ende aufrufen. Ein Doppelklick auf `index.html` geht nicht: Offline-Betrieb und USB brauchen eine Webadresse (zum Ausprobieren auf dem eigenen Rechner: `python3 -m http.server 8080` im Ordner, dann `http://localhost:8080/`).
 3. Keine Konten, keine Cloud, keine Auswertung: Alles bleibt im Browser der Schülerinnen und Schüler.
 
 ## 3. Einmal online öffnen, danach offline

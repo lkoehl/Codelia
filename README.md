@@ -28,6 +28,9 @@ npm run check:klasse  # 184 Testdateien und eine erzeugte Klasse mit 25 Kindern
 npm run check:fuzz    # zufällige Programme: Python gegen Simulator
 npm run check:fuzz:selbst # Selbsttest des Zufallsprüfers (Erzeuger, Läufer, Verkleinerer, Baseline)
 npm run test:e2e      # Browser-Tests (Playwright, eigenes Teilprojekt tests/e2e; einmal `npm ci` dort)
+npm run build:schule  # Schulbau: fertiger Ordner und ZIP in dist-schule/ (ohne Node und npm lauffähig), siehe docs/release.md
+npm run check:schulbau # Schulbau bauen, den Ordner prüfen und den Selbsttest der Prüfung (einige Sekunden bis eine halbe Minute)
+npm run test:schulbau # Browser-Test des Schulbaus unter einem Unterordner (Port 4180)
 ```
 
 Was jede Prüfung abdeckt, wie man einen Fehler festhält und was sich nur am echten Gerät

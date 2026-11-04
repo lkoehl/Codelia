@@ -24,7 +24,9 @@ jede veröffentlichte Version.
    durchspielen.
 6. Ziel-URL und `base` in `vite.config.ts` überprüfen, dann ausschließlich den
    Inhalt von `dist/` veröffentlichen. Anschließend Offline-Cache und die
-   Versionsanzeige erneut kontrollieren.
+   Versionsanzeige erneut kontrollieren. Für Schulen den Schulbau neu bauen
+   und prüfen (Abschnitt „Schulbau“ unten: `npm run build:schule`,
+   `npm run check:schulbau`, `npm run test:schulbau`).
 
 ## Rückfall
 
@@ -46,7 +48,7 @@ Bereinigung braucht eine getrennte Aufbewahrungsregel für alte Releases.
 - Die Vorschauangaben (`canonical`, Open Graph) kommen aus der Umgebungsvariable
   `CODELIA_SITE_URL` beim Bauen. Ohne Angabe gilt `https://codelia.lukaskoehl.de/`. Ein leerer Wert
   (`CODELIA_SITE_URL="" npm run build`) lässt diese Zeilen ganz weg, das passt für eine
-  Schulinstanz. `robots.txt` und `sitemap.xml` entstehen beim Bauen aus dieser Adresse (in `public/`
+  Schulinstanz (den fertigen Ordner dafür baut `npm run build:schule`, siehe „Schulbau“ unten). `robots.txt` und `sitemap.xml` entstehen beim Bauen aus dieser Adresse (in `public/`
   liegen sie nicht): Mit leerem Wert gibt es nur eine `robots.txt`, die alles sperrt, und keine
   `sitemap.xml`.
 - Neue Versionen übernimmt Codelia nur auf Nachfrage („Jetzt aktualisieren“) oder, sobald alle
@@ -56,3 +58,36 @@ Bereinigung braucht eine getrennte Aufbewahrungsregel für alte Releases.
   Internet“. Für Schulgeräte genügt es, die Seite einmal online zu öffnen.
 - Für `sw.js`, `index.html` und `manifest.webmanifest` am besten `Cache-Control: no-cache` setzen,
   damit Geräte eine neue Version zeitnah bemerken.
+
+## Schulbau
+
+Eine Schule bekommt Codelia als fertigen Ordner (und als ZIP-Datei), ohne Node und ohne npm. Anleitung
+für die Schule: [SCHULBAU.md](SCHULBAU.md); sie liegt im Ordner als `LIESMICH.txt`.
+
+- `npm run build:schule` baut mit leerem `CODELIA_SITE_URL` nach `dist-schule/Codelia-<Version>-Schule/`,
+  schreibt die `LIESMICH.txt` hinein (Platzhalter `{{VERSION}}`, `{{DATUM}}`, `{{KONTAKT}}` aus
+  `docs/SCHULBAU.md`), prüft den Ordner und packt `dist-schule/Codelia-<Version>-Schule.zip` (braucht das
+  Programm `zip`; fehlt es, bleibt es bei einem Hinweis). Die Version kommt aus `src/release.ts` und
+  muss mit `package.json` übereinstimmen, sonst bricht der Bau ab. Ist die Prüfung des fertigen Ordners rot,
+  heißt der Ordner danach `Codelia-<Version>-Schule-FEHLERHAFT`, und eine ZIP-Datei aus einem früheren Lauf
+  ist gelöscht: Ein roter Bau soll nicht wie ein fertiger aussehen. Mit `-- --ausgabe <Ordner>` liegt das
+  Ergebnis woanders, mit `-- --ohne-zip` entsteht keine ZIP-Datei.
+- `npm run check:schulbau` baut in einen Wegwerfordner unter dem Temp-Ordner, prüft ihn und führt den
+  Selbsttest der Prüfung aus (einige Sekunden bis eine halbe Minute); der prüft auch den Abgleich der
+  Versionsnummern und den Inhalt der ZIP-Datei. Er gehört nicht zu `npm run check`; die CI ruft ihn
+  danach einzeln auf. Einen schon fertigen Ordner prüft `node scripts/schulbau.mjs --ordner <Ordner>`.
+- `npm run test:schulbau` ist der Browser-Test: Er baut den Schulordner, liefert ihn mit
+  `scripts/statisch.mjs` unter `/codelia/` aus (Port 4180, anders mit `E2E_PORT_SCHULE`) und prüft über die
+  Oberfläche, dass die Seite im Unterordner läuft, nie einen fremden Server anfragt, offline startet und
+  nichts von der Hauptseite verrät. Ein belegter Port ist ein Fehler.
+- `dist-schule/` ist in `.gitignore`: Der Ordner wird nicht committet. **Bei jeder Veröffentlichung neu
+  bauen** (und die ZIP-Datei neu weitergeben): Ein alter Ordner trägt die alte Versionsnummer, und die
+  Schulen bekommen sonst nie, was in `dist/` längst steht.
+- Die geprüften Fremdadressen im Bündel (Namensräume, Hilfe-Verweise in Texten) stehen mit Begründung in
+  `scripts/schulbau.mjs` (`ERLAUBTE_ADRESSEN`). Kommt mit einem Paket-Update eine neue Adresse, macht die
+  Prüfung rot: Erst klären, ob sie nur Text ist oder geladen wird, dann (nur im ersten Fall) eintragen.
+  Ein Eintrag mit `praefix` erlaubt alles, was so beginnt, einer mit `genau` nur genau diese Adresse.
+- Blockly holt seine Bilder und Mauszeiger aus `public/blockly-media/` (Einstellung `media` in
+  `src/App.tsx`), nicht von `blockly-demo.appspot.com`. Nach einem Blockly-Update die Dateien neu kopieren.
+- Der Ordner trägt weder `canonical` noch Open-Graph- oder Twitter-Angaben, eine `robots.txt`, die alles
+  sperrt, und keine `sitemap.xml`.

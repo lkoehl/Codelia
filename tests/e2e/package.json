@@ -7,6 +7,7 @@
   "scripts": {
     "test": "playwright test",
     "test:galerie": "playwright test galerie",
+    "test:schulbau": "playwright test --config playwright.schulbau.config.ts",
     "bericht": "playwright show-report"
   },
   "devDependencies": {

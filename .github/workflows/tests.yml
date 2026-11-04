@@ -38,6 +38,10 @@ jobs:
           npx tsc --noEmit
           npm run check
 
+      # Der Schulbau dauert zu lang für npm run check: Bau in einen Wegwerfordner, Prüfung und Selbsttest.
+      - name: School build check
+        run: npm run check:schulbau
+
   browser:
     name: Browser-Tests
     runs-on: ubuntu-latest
@@ -66,6 +70,13 @@ jobs:
       # E2E_KANAL=chromium: Auf dem Rechner nimmt Playwright das installierte Google Chrome.
       - name: Run browser tests
         run: npx playwright test
+        working-directory: tests/e2e
+        env:
+          E2E_KANAL: chromium
+
+      # Der fertige Schulordner unter /codelia/, nur über die Oberfläche (Port 4180).
+      - name: Run school build browser test
+        run: npm run test:schulbau
         working-directory: tests/e2e
         env:
           E2E_KANAL: chromium

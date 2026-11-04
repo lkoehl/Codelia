@@ -12,6 +12,9 @@ const kanal = process.env.E2E_KANAL ?? "chrome";
 export default defineConfig({
   testDir: ".",
   testMatch: /.*\.spec\.ts/,
+  // Der Schulbau hat seine eigene Konfiguration (playwright.schulbau.config.ts): Er ist ein
+  // Produktionsbau unter einem Unterordner, kein Testbau, und diese Datei scheitert gegen dist-test.
+  testIgnore: /schulbau\.spec\.ts/,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,

@@ -1,0 +1,7 @@
+Bilder und Mauszeiger von Blockly (Papierkorb, Löschsymbol, Greifhand), unverändert aus
+node_modules/blockly/media kopiert (Apache-2.0, Google LLC).
+
+Blockly holt sie sonst von blockly-demo.appspot.com, also von einem fremden Server. Das widerspräche
+der Zusage "keine Anfragen an fremde Server" und ließe den Papierkorb ohne Internet leer.
+App.tsx verweist mit der Einstellung "media" auf diesen Ordner. Nach einem Blockly-Update die Dateien
+neu kopieren, falls sich Blockly-Bilder geändert haben.

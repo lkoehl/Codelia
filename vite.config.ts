@@ -22,9 +22,10 @@ function siteUrlPlugin(): Plugin {
     name: "codelia-site-url",
     transformIndexHtml(html) {
       if (!siteUrl) {
-        // Ohne Adresse gibt es auch keine Vorschaukarte: Bildangaben und Kartentyp entfallen mit.
+        // Ohne Adresse gibt es auch keine Vorschaukarte: Alle Open-Graph- und Twitter-Angaben entfallen
+        // mit, nicht nur die mit Adresse (der Schulbau darf nichts davon tragen).
         return html.split("\n")
-          .filter((zeile) => !zeile.includes("__SITE_URL__") && !/og:image|twitter:/.test(zeile))
+          .filter((zeile) => !zeile.includes("__SITE_URL__") && !/\bog:|twitter:/.test(zeile))
           .join("\n");
       }
       return html.replaceAll("__SITE_URL__", siteAdresse);
@@ -74,7 +75,8 @@ export default defineConfig({
         // ausgerechnet der Offline-Betrieb wäre kaputt. Siehe docs/PLAN.md.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // woff2 genügt: Jeder Browser, der WebUSB oder Service Worker kann, versteht es.
-        globPatterns: ["**/*.{js,css,html,woff2,png,svg}"],
+        // cur: die Mauszeiger von Blockly (public/blockly-media), sonst fehlen sie ohne Netz.
+        globPatterns: ["**/*.{js,css,html,woff2,png,svg,cur}"],
       },
       manifest: {
         id: "./",

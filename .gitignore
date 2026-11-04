@@ -6,6 +6,7 @@ dist/
 .DS_Store
 node_modules/.cache/
 dist-test/
+dist-schule/
 test-results/
 playwright-report/
 tests/e2e/galerie/
