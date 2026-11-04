@@ -321,8 +321,10 @@ function BoardAnsicht({ m, servoBoardAktiv }: Props) {
       })}
 
       {/* A+B: Der Calliope hat dafür keinen eigenen Knopf, man drückt beide zugleich. Im Bild liegt er als kleine
-          Schaltfläche über der Matrix. */}
+          Schaltfläche über der Matrix. Das durchsichtige Rechteck macht die Trefferfläche so groß wie die der Tasten A und B
+          (WCAG 2.2: mindestens 24 Pixel), ohne die Matrix darunter oder den USB-Anschluss darüber zu berühren. */}
       <g {...halten((an) => m.beideTasterDruecken(an), "Tasten A+B zusammen")}>
+        <rect x="-24" y="-79" width="48" height="27" rx="7.5" fill="transparent" />
         <rect
           x="-19"
           y="-71"

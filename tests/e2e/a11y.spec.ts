@@ -61,6 +61,30 @@ test("Schritt für Schritt mit „Weiter“", async ({ page }) => {
   await pruefe(page, "schritt");
 });
 
+// Handy hochkant: andere Anordnung (Reiter, schmaler Werkzeugkasten, schwebender „Weiter“, zugeklappte Aufgabe) und damit
+// andere Kontraste und Namen als am Laptop. Jeder Zustand schreibt seinen eigenen Bericht (galerie/a11y-handy-….json).
+test.describe("Handy hochkant", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Schritt-Tempo mit dem schwebenden „Weiter“ im Reiter „Blöcke“", async ({ page }) => {
+    await startApp(page);
+    await lernreiheOeffnen(page, 1);
+    await page.getByRole("button", { name: "Simulator", exact: true }).click();
+    await page.getByLabel("Tempo des Simulators").selectOption("schritt");
+    await ausprobieren(page).click();
+    await page.getByRole("button", { name: "Blöcke", exact: true }).click();
+    await expect(page.locator(".schritt-schweber")).toBeVisible();
+    await pruefe(page, "handy-schritt");
+  });
+
+  test("Zugeklappte Aufgabe", async ({ page }) => {
+    await startApp(page);
+    await lernreiheOeffnen(page, 4);
+    await expect(page.getByRole("button", { name: "Aufgabe lesen" })).toBeVisible();
+    await pruefe(page, "handy-aufgabe-zu");
+  });
+});
+
 test("Dialog „Aufgabe für die Klasse“", async ({ page }) => {
   await startApp(page);
   const dialog = await projekteOeffnen(page);

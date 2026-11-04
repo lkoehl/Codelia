@@ -46,7 +46,7 @@ Die Lernreihe (elf Programme) ist schon eingebaut: **Projekte → Beispiele**. W
 - **Stufe** (Kopfleiste): Einsteiger zeigt etwa 20 Blöcke, Standard alle, Alles dazu sämtliche Erweiterungen. In der Lernreihe lässt sich die Stufe frei umstellen; „Zurücksetzen“ stellt die Stufe des Programms wieder her (Programm 1 bis 4: Einsteiger, ab Programm 5: Standard). Gesperrt ist die Auswahl nur bei Aufgaben, die den Werkzeugkasten einschränken.
 - **Beamer-Ansicht** (Symbol in der Kopfleiste) macht Oberfläche und Blöcke größer, auf Bildschirmen ab etwa 1100 Pixel Breite.
 - **Tempo** im Simulator: „Text schnell“ lässt nur die Laufschrift schneller laufen (der Calliope selbst nicht); „Langsam“ und „Schritt für Schritt“ markieren den laufenden Block. Bei einem Fehler bleibt der betroffene Block rot markiert. Unter dem Simulator stehen alle Variablen mit Typ und Wert. Der Knopf „A+B“ über der Matrix drückt beide Tasten zugleich.
-- Auf kleinen Bildschirmen schaltet „Blöcke | Simulator“ zwischen Programm und Simulator um. Am Handy zeigt der Werkzeugkasten nur Symbole mit kleinem Namen, und eine neu geöffnete Aufgabe ist zugeklappt („Aufgabe lesen“).
+- Auf kleinen Bildschirmen schaltet „Blöcke | Simulator“ zwischen Programm und Simulator um. Am Handy (hochkant und quer) zeigt der Werkzeugkasten nur Symbole mit kleinem Namen, und eine neu geöffnete Aufgabe ist zugeklappt („Aufgabe lesen“); auch „Zurücksetzen“ klappt sie dort nicht wieder auf. Quer ist die Seitenleiste mit dem Simulator schmaler, damit für die Blöcke Platz bleibt. Das gilt für jedes Fenster bis etwa 640 Pixel Höhe, auch am Laptop oder Tablet quer.
 
 ## 7. Calliope verbinden und übertragen
 

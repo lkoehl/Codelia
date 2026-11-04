@@ -19,22 +19,39 @@ test("Mathematik zeigt „Rest von“ und „runde“ (mit aufrunden und abrunde
   expect(f.fehler).toEqual([]);
 });
 
-test("Kontrolle zeigt die Zählschleife mit einer eigenen Zählvariablen „i“, auch wenn das Programm schon Zahl-Variablen hat", async ({ page }) => {
+/** Name der Zählvariablen, die die Zählschleife im Werkzeugkasten (der Vorschau) gerade zeigt. */
+async function zaehlvariableDerVorschau(page: Page): Promise<string> {
+  await kategorieOeffnen(page, "Kontrolle");
+  return page.evaluate(() => {
+    type Block = { type: string; getField(n: string): { getText(): string } };
+    const ws = (window as unknown as { __codelia: { workspace: { getFlyout(): { getWorkspace(): { getTopBlocks(o: boolean): Block[] } } } } }).__codelia.workspace;
+    return ws.getFlyout().getWorkspace().getTopBlocks(false).find((b) => b.type === "codelia_for")!.getField("VAR").getText();
+  });
+}
+
+test("Kontrolle: Die Zählschleife zählt mit „i“, wenn die Variablen des Programms schon benutzt werden", async ({ page }) => {
   const f = beobachteFehler(page);
   await startApp(page);
-  // Das erste Programm hat keine Variable; Programm 4 („Zähler“) hat „Punkte“.
-  const leer = (await kategorieOeffnen(page, "Kontrolle")).join(" | ");
-  expect(leer).toContain("zähle");
-  expect(leer).toMatch(/\bi\b/);
+  // Ein leeres Programm hat keine Variable: Die Schleife bringt ihre eigene mit.
+  expect(await zaehlvariableDerVorschau(page)).toBe("i");
+  // Lernreihe 4 („Zähler“) benutzt „Punkte“: Die Schleife darf sie nicht überschreiben. Die Reihe ist auf „Einsteiger“ gestellt
+  // und zeigt die Zählschleife darum nicht im Werkzeugkasten; mit „Standard“ ist sie da.
+  await lernreiheOeffnen(page, 4);
+  await page.getByLabel("Stufe: wie viele Blöcke der Werkzeugkasten zeigt").selectOption("standard");
+  const variablen = await page.evaluate(() => (window as unknown as { __codelia: { workspace: { getVariablesOfType(t: string): { name: string }[] } } }).__codelia.workspace.getVariablesOfType("Zahl").map((v) => v.name));
+  expect(variablen, "Lernreihe 4 hat die benutzte Zahl-Variable „Punkte“").toContain("Punkte");
+  expect(await zaehlvariableDerVorschau(page)).toBe("i");
+  expect(f.fehler).toEqual([]);
+});
+
+test("Kontrolle: Eine vorhandene, aber unbenutzte Zahl-Variable nimmt die Zählschleife, statt eine neue anzulegen", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startApp(page);
   await page.evaluate(() => {
     const ws = (window as unknown as { __codelia: { workspace: { createVariable(n: string, t: string): unknown } } }).__codelia.workspace;
-    ws.createVariable("Punkte", "Zahl");
+    ws.createVariable("Rest", "Zahl");
   });
-  await page.getByRole("treeitem", { name: "Anzeige" }).click();
-  const mitVariable = (await kategorieOeffnen(page, "Kontrolle")).join(" | ");
-  expect(mitVariable).toContain("zähle");
-  // „Punkte“ gehört jetzt dem Programm (noch unbenutzt, also frei): Die Schleife darf sie nehmen. Benutzt, müsste sie „i“ nehmen;
-  // das prüft scripts/regressioncheck.mjs. Hier zählt, dass das Fenster ohne Fehler aufgeht.
+  expect(await zaehlvariableDerVorschau(page)).toBe("Rest");
   expect(f.fehler).toEqual([]);
 });
 

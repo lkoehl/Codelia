@@ -20,6 +20,10 @@ const fieldColour: { registerFieldColour?: () => void } =
 fieldColour.registerFieldColour?.();
 import "./styles.css";
 import App from "./App";
+import { beobachteBildschirm } from "./ui/bildschirm";
+
+// Vor dem ersten Zeichnen: Das CSS richtet sich nach dem Attribut am Wurzelelement.
+beobachteBildschirm();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

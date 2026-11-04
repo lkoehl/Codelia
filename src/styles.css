@@ -260,23 +260,41 @@ body {
   }
 }
 
-@media (max-width: 34rem) {
-  /* Ohne die senkrechten Trennstriche passt „Über“ noch in die Zeile mit „Calliope verbinden“ und spart eine Zeile. */
-  .topbar-tools,
-  .topbar-device {
-    border-right: 0;
-    padding-right: 0;
-    margin-right: 0;
-  }
+/* Die Größen „schmal“, „eng“, „niedrig“ und „klein“ stehen nur in src/ui/bildschirm.ts. Das Attribut data-bildschirm am
+   Wurzelelement trägt sie ins CSS; :where() hält die Wertigkeit der Regeln so niedrig wie bei einer Medienabfrage. */
 
-  .topbar-download {
-    width: 2.3rem;
-    padding-inline: 0;
-  }
+/* Handy hochkant: Ohne die senkrechten Trennstriche und mit engeren Abständen passt „Über“ auch bei 360 px noch in die Zeile
+   mit „Calliope verbinden“ und spart eine Zeile. */
+:where(:root[data-bildschirm~="eng"]) .topbar {
+  padding-inline: 0.5rem;
+}
 
-  .topbar-download span {
-    display: none;
-  }
+:where(:root[data-bildschirm~="eng"]) .topbar-actions {
+  gap: 0.3rem;
+}
+
+:where(:root[data-bildschirm~="eng"]) .topbar-tools,
+:where(:root[data-bildschirm~="eng"]) .topbar-device {
+  border-right: 0;
+  padding-right: 0;
+  margin-right: 0;
+}
+
+:where(:root[data-bildschirm~="eng"]) .topbar-device {
+  gap: 0.2rem;
+}
+
+:where(:root[data-bildschirm~="eng"]) .topbar-actions > .btn-quiet {
+  padding-inline: 0.45rem;
+}
+
+:where(:root[data-bildschirm~="eng"]) .topbar-download {
+  width: 2.3rem;
+  padding-inline: 0;
+}
+
+:where(:root[data-bildschirm~="eng"]) .topbar-download span {
+  display: none;
 }
 
 .btn-primary {
@@ -378,39 +396,43 @@ body {
   color: var(--ink) !important;
 }
 
-/* Handy hochkant: Der Werkzeugkasten zeigt das Symbol mit dem Namen in kleiner Schrift darunter. Er braucht so etwa
-   ein Fünftel der Breite statt zwei Drittel, und die Blöcke bekommen den Rest. */
-@media (max-width: 34rem) {
-  .workspace-pane {
-    --werkzeugkasten-breite: 4.5rem;
-  }
+/* Handy hochkant und quer: Der Werkzeugkasten zeigt das Symbol mit dem Namen in kleiner Schrift darunter. Er braucht so etwa
+   ein Fünftel der Breite statt zwei Drittel, und die Blöcke bekommen den Rest. 5rem: Blockly zieht von der Breite noch 8 px für die
+   Farbleiste jeder Kategorie ab; „Erweiterungen“ braucht in dieser Schrift rund 65 px. Die längsten Namen der Hardware-Bereiche
+   („Bodenfeuchtigkeit“) umbrechen, statt den Kasten zu weiten und alle anderen Namen aus der Mitte zu schieben. */
+:where(:root[data-bildschirm~="klein"]) .workspace-pane {
+  --werkzeugkasten-breite: 5rem;
+}
 
-  .blocklyToolboxDiv {
-    padding-right: 0 !important;
-  }
+:where(:root[data-bildschirm~="klein"]) .blocklyToolboxDiv {
+  padding-right: 0 !important;
+}
 
-  .blocklyTreeRow {
-    min-height: 3.1rem !important;
-    margin: 0.1rem 0 !important;
-    padding: 0.25rem 0 !important;
-    border-radius: 0 !important;
-    justify-content: center !important;
-  }
+:where(:root[data-bildschirm~="klein"]) .blocklyTreeRow {
+  min-height: 3.1rem !important;
+  margin: 0.1rem 0 !important;
+  padding: 0.25rem 0 !important;
+  border-radius: 0 !important;
+  justify-content: center !important;
+}
 
-  .blocklyTreeRowContentContainer {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-  }
+:where(:root[data-bildschirm~="klein"]) .blocklyTreeRowContentContainer {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}
 
-  .blocklyTreeRowContentContainer > span[class^="tb-"] {
-    margin: 0 0 0.15rem !important;
-  }
+:where(:root[data-bildschirm~="klein"]) .blocklyTreeRowContentContainer > span[class^="tb-"] {
+  margin: 0 0 0.15rem !important;
+}
 
-  .blocklyTreeLabel {
-    font-size: 0.6rem !important;
-    text-align: center;
-  }
+:where(:root[data-bildschirm~="klein"]) .blocklyTreeLabel {
+  padding: 0 !important;
+  font-size: 0.6rem !important;
+  text-align: center;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 /* Die Kartenauswahl liegt wie ein Flyout direkt neben den Kategorien. */
@@ -799,45 +821,53 @@ body {
 
 /* ---------- Schmaler Bildschirm: Seitenleiste unter den Editor ----------
 
-   52rem statt eines knapperen Werts, damit das iPad im Hochformat (768 px)
+   52rem (steht in src/ui/bildschirm.ts) statt eines knapperen Werts, damit das iPad im Hochformat (768 px)
    sicher auf der gestapelten Seite landet. Bei nebeneinander bleiben dort
    nur rund 480 px für die Bauklötze übrig — zu wenig zum Arbeiten.          */
 
-@media (max-width: 52rem) {
-  .main {
-    flex-direction: column;
-    overflow-y: auto;
-  }
+/* Handy quer (niedrig, aber breiter als 52rem): Die Seitenleiste nimmt nur ihre Mindestbreite, damit neben Werkzeugkasten und
+   Seitenleiste noch Platz für die Blöcke bleibt (844 px Breite: rund 480 statt 190 px). Ziehen am Griff ändert dann nichts mehr,
+   darum entfällt er. */
+:where(:root[data-bildschirm~="niedrig"]) .side {
+  width: 18rem;
+}
 
-  /* Statt untereinander: ein Umschalter zeigt entweder Blöcke oder Simulator. */
-  .workspace-pane {
-    min-height: 0;
-    flex: 1;
-  }
+:where(:root[data-bildschirm~="niedrig"]) .seitenleisten-griff {
+  display: none;
+}
 
-  .main[data-ansicht="editor"] .side {
-    display: none;
-  }
+:where(:root[data-bildschirm~="schmal"]) .main {
+  flex-direction: column;
+  overflow-y: auto;
+}
 
-  .main[data-ansicht="simulator"] .workspace-pane {
-    display: none;
-  }
+/* Statt untereinander: ein Umschalter zeigt entweder Blöcke oder Simulator. */
+:where(:root[data-bildschirm~="schmal"]) .workspace-pane {
+  min-height: 0;
+  flex: 1;
+}
 
-  .side {
-    width: auto;
-    min-width: 0;
-    flex: 1;
-    border-left: none;
-  }
+:where(:root[data-bildschirm~="schmal"]) .main[data-ansicht="editor"] .side {
+  display: none;
+}
 
-  .seitenleisten-griff {
-    display: none;
-  }
+:where(:root[data-bildschirm~="schmal"]) .main[data-ansicht="simulator"] .workspace-pane {
+  display: none;
+}
 
-  .brand-name {
-    display: none;
-  }
+:where(:root[data-bildschirm~="schmal"]) .side {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  border-left: none;
+}
 
+:where(:root[data-bildschirm~="schmal"]) .seitenleisten-griff {
+  display: none;
+}
+
+:where(:root[data-bildschirm~="schmal"]) .brand-name {
+  display: none;
 }
 
 /* ---------- Fehler im Python-Feld ---------- */
@@ -1123,11 +1153,17 @@ body {
 .geraetecheck-fehlt .geraetecheck-zeichen { color: #b3362b; }
 .geraetecheck-kurz { color: var(--ink-soft); }
 .geraetecheck-fazit { margin: 0.5rem 0 0; font-weight: 700; }
-/* „Weiter“ im Schritt-Tempo, wenn auf schmalen Bildschirmen der Reiter „Blöcke“ offen ist. */
+/* „Weiter“ im Schritt-Tempo, wenn auf schmalen Bildschirmen der Reiter „Blöcke“ offen ist. Unten in der Mitte der sichtbaren
+   Blockfläche (neben dem Werkzeugkasten): Rechts liegen Zoomknöpfe und Papierkorb, und die müssen bedienbar bleiben. */
 .schritt-schweber {
   position: absolute;
-  right: 0.75rem;
-  bottom: 0.75rem;
+  /* Mit automatischem Rand statt transform: .btn-primary:active verschiebt den Knopf selbst per transform. */
+  left: var(--werkzeugkasten-breite);
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+  /* Über dem waagerechten Rollbalken von Blockly: Mit Touch ist sein Griff 20 Pixel hoch, und 1,1rem reichten nur bis knapp in ihn hinein. */
+  bottom: 1.5rem;
   z-index: 6;
   min-width: 5.5rem;
   min-height: 2.75rem;
@@ -1491,10 +1527,8 @@ body {
   user-select: none;
 }
 
-@media (max-width: 52rem) {
-  .board {
-    max-width: 22rem;
-  }
+:where(:root[data-bildschirm~="schmal"]) .board {
+  max-width: 22rem;
 }
 
 .board-taste {
@@ -1830,6 +1864,11 @@ button:focus-visible, summary:focus-visible {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
     min-height: 44px !important;
   }
+
+  /* Ein Regler im Simulator ist von Natur aus nur etwa 16 Pixel hoch und mit dem Finger schwer zu treffen. */
+  .sim-regler-zeile input[type="range"] {
+    min-height: 44px;
+  }
 }
 
 /* Variablenleiste unter dem Simulator */
@@ -1990,6 +2029,11 @@ button:focus-visible, summary:focus-visible {
   padding-inline: 1rem;
 }
 
+/* Zur engen Kopfleiste (oben): steht hier, weil die Regel darüber sonst später kommt und gewinnt. */
+:where(:root[data-bildschirm~="eng"]) .topbar-device .topbar-transfer {
+  padding-inline: 0.55rem;
+}
+
 /* ---------- Kategorie-Symbole im Werkzeugkasten ---------- */
 
 .blocklyTreeRowContentContainer > span[class^="tb-"] {
@@ -2086,10 +2130,8 @@ button:focus-visible, summary:focus-visible {
 }
 
 
-@media (max-width: 52rem) {
-  .ansicht-umschalter {
-    display: flex;
-  }
+:where(:root[data-bildschirm~="schmal"]) .ansicht-umschalter {
+  display: flex;
 }
 
 .sim-status-zeile {
@@ -2103,15 +2145,13 @@ button:focus-visible, summary:focus-visible {
   margin: 0;
 }
 
-@media (max-width: 52rem) {
-  .sidebar-toggle {
-    display: none;
-  }
+:where(:root[data-bildschirm~="schmal"]) .sidebar-toggle {
+  display: none;
+}
 
-  /* Im Simulator-Reiter ist die Seitenleiste immer da, egal was der Schalter sagt. */
-  .main[data-ansicht="simulator"] .side[hidden] {
-    display: flex;
-  }
+/* Im Simulator-Reiter ist die Seitenleiste immer da, egal was der Schalter sagt. */
+:where(:root[data-bildschirm~="schmal"]) .main[data-ansicht="simulator"] .side[hidden] {
+  display: flex;
 }
 
 @media (pointer: coarse) {

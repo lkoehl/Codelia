@@ -60,7 +60,7 @@ Ergebnis (3. November 2026):
 ## Phase 5 — Bedienung und Lernreihe (L)
 
 - [x] Schmale Bildschirme: Werkzeugkasten mit Symbol und kleinem Namen (Handy hochkant: etwa ein Fünftel der Breite statt zwei Drittel), Aufgabenkarte auf kleinen Bildschirmen zugeklappt („Aufgabe lesen“)
-- [x] Schmale Bildschirme: „Weiter“ im Schritt-Tempo steht jetzt auch im Reiter „Blöcke“ (schwebender Knopf unten rechts), die Kopfleiste braucht eine Zeile weniger
+- [x] Schmale Bildschirme: „Weiter“ im Schritt-Tempo steht jetzt auch im Reiter „Blöcke“ (schwebender Knopf unten in der Mitte), die Kopfleiste braucht eine Zeile weniger
 - [x] Simulator: Taste „A+B“ (Block und Knopf im Bild), schnellerer Textlauf („Text schnell“, nur Simulator), Fehlerblock mit eigener roter Markierung
 - [x] Blöcke: neue Listenfelder mit Platzhalter statt „None“; Zählschleife nimmt eine freie Variable („runden“ und „Rest“ sind neu)
 - [ ] „Typ ändern“ im Variablenmenü (heute: neue Variable anlegen)

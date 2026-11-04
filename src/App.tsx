@@ -79,6 +79,7 @@ import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
 import { FrageDialog } from "./ui/FrageDialog";
+import { beiBildschirmwechsel, kleinerBildschirm, schmalerBildschirm } from "./ui/bildschirm";
 import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
@@ -272,13 +273,8 @@ export default function App() {
     try { return localStorage.getItem("codelia.beamer") === "1"; } catch { return false; }
   });
   // Auf schmalen Bildschirmen ist der Simulator im Editor-Reiter unsichtbar und soll dann ruhen.
-  const [schmal, setSchmal] = useState(() => window.matchMedia("(max-width: 52rem)").matches);
-  useEffect(() => {
-    const abfrage = window.matchMedia("(max-width: 52rem)");
-    const aendern = () => setSchmal(abfrage.matches);
-    abfrage.addEventListener("change", aendern);
-    return () => abfrage.removeEventListener("change", aendern);
-  }, []);
+  const [schmal, setSchmal] = useState(schmalerBildschirm);
+  useEffect(() => beiBildschirmwechsel(() => setSchmal(schmalerBildschirm())), []);
   const [stufe, setStufe] = useState<Stufe>("standard");
   const stufeRef = useRef<Stufe>("standard");
   stufeRef.current = stufe;
@@ -920,7 +916,7 @@ export default function App() {
       setStufe(stufeRef.current);
       // Eine frisch geöffnete Aufgabe zeigt ihren Text; ein schon bekanntes Projekt klappt zu. Auf kleinen Bildschirmen
       // (Handy hochkant oder quer) bliebe neben dem Text kaum Platz für die Blöcke: Dort klappt auch die neue Aufgabe zu.
-      setAufgabeOffen(!!projekt.aufgabe && !ladeProjekt(projekt.id) && !window.matchMedia("(max-width: 34rem), (max-height: 40rem)").matches);
+      setAufgabeOffen(!!projekt.aufgabe && !ladeProjekt(projekt.id) && !kleinerBildschirm());
       aufgabeRef.current = projekt.aufgabe ?? null;
       setAufgabe(aufgabeRef.current);
       dirtyRef.current = false;
@@ -1252,7 +1248,8 @@ export default function App() {
       // Der Stand wird bewusst überschrieben: Das Zurücksetzen hat die Schülerin bestätigt.
       dirtyRef.current = true;
       speichereAktuell({ ueberschreiben: true });
-      setAufgabeOffen(true);
+      // Wie beim Öffnen einer neuen Aufgabe: Die Karte zeigt den Text, wo Platz ist, und bleibt am Handy zu.
+      setAufgabeOffen(!kleinerBildschirm());
     }
   }
 
