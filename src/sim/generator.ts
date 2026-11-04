@@ -18,6 +18,7 @@ import type * as Blockly from "blockly";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import { matrixAusBlock } from "../blocks/matrix";
 import { FUNKTION_DEFINIEREN } from "../blocks/funktionen";
+import { listenfelderCode } from "../blocks/leereFelder";
 import { installiereNamensregeln, RESERVIERT_SIMULATOR } from "../blocks/namen";
 
 installiereNamensregeln(javascriptGenerator, RESERVIERT_SIMULATOR);
@@ -40,6 +41,12 @@ javascriptGenerator.forBlock["math_modulo"] = (block) => {
 javascriptGenerator.forBlock["math_round"] = (block) => {
   const zahl = javascriptGenerator.valueToCode(block, "NUM", Order.NONE) || "0";
   return [`${M}.runden(${JSON.stringify(block.getFieldValue("OP"))}, ${zahl})`, Order.FUNCTION_CALL];
+};
+
+// „erzeuge Liste mit“: ein leeres Feld wird 0 oder ein leerer Text statt null, wie auf dem Board (siehe leereFelder.ts).
+javascriptGenerator.forBlock["lists_create_with"] = (block) => {
+  const felder = listenfelderCode(block, (feld) => javascriptGenerator.valueToCode(block, feld, Order.NONE));
+  return [`[${felder.join(", ")}]`, Order.ATOMIC];
 };
 
 // Vergleiche mit den Regeln des Boards (Listen nach Inhalt, Zahl und Text nie gleich, Zahl mit Text nicht ordenbar),

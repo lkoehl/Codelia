@@ -543,6 +543,15 @@ function listeMit(K, elem, tiefe) {
   if (n === 0) return neu(K, 'lists_create_empty');
   const teile = {};
   for (let i = 0; i < n; i++) teile[`ADD${i}`] = listenEintrag(K, elem, Math.min(tiefe - 1, 1));
+  // Ein leeres Feld (wie nach dem Zahnrad) bekommt auf beiden Seiten 0 oder bei einem Text unter den Nachbarn einen leeren Text.
+  // Nur in Zahl- und Textlisten, und in Textlisten bleibt ein Textfeld stehen: Der Plan für die Elemente bleibt richtig
+  // (bei Wahrheitswerten und Listen wäre 0 ein anderer Typ).
+  if ((elem === 'Number' || elem === 'String') && n > 1 && K.z.wahr(0.08)) {
+    const leer = `ADD${K.z.ganz(n)}`;
+    const uebrige = Object.entries(teile).filter(([name, b]) => name !== leer && b);
+    // In Textlisten muss ein Nachbar sicher als Text erkennbar bleiben (ein Listenelement hat keinen Typ).
+    if (elem === 'Number' || uebrige.some(([, b]) => AUSGABE[b.type] === 'String')) delete teile[leer];
+  }
   return mitEingaengen(neu(K, 'lists_create_with', { extraState: { itemCount: n } }), teile);
 }
 

@@ -151,6 +151,8 @@ nicht mehr auftritt.
 - Der Prüfer kennt nur Blöcke mit festem Verhalten: Anzeige, Rechnen, Text, Listen, Variablen, Schleifen, Bedingungen, eigene
   Funktionen, LEDs und Funk (nur Senden). Zufall, Sensoren, Tasten, Zeit, Ton und Motoren fehlen absichtlich, damit
   beide Seiten dasselbe sehen.
+- Gelegentlich bleibt ein Feld von „erzeuge Liste mit“ leer (nur in Zahl- und Textlisten): Beide Seiten setzen dann 0 oder einen
+  leeren Text ein (`src/blocks/leereFelder.ts`).
 - Mehrere Abweichungen in einem Programm erscheinen nacheinander über viele Seeds, nicht gemeinsam.
 - `--gemischt` (Standard 0.05) steckt untypisierte Listenelemente in Eingänge anderer Typen. Das lässt der Editor zu, es führt
   aber oft zu Unterschieden; mit `--gemischt 0` verschwinden sie, mit `--ohne codelia_list_get` auch die Listenzugriffe.

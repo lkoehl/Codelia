@@ -34,6 +34,14 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
   Element für Element (`[1, 2] = [1, 2]` ist wahr, `[10] < [9]` falsch). Zahl und Text sind nie gleich und
   lassen sich nicht der Größe nach vergleichen: Das ist auf dem Board ein Fehler, im Simulator ein
   deutscher Satz („Eine Zahl und ein Text lassen sich nicht der Größe nach vergleichen.“).
+- **Leeres Feld in „erzeuge Liste mit“:** Ein Feld, das über das Zahnrad dazukommt und leer bleibt, wird zur
+  Zahl 0, oder zu einem leeren Text, wenn mindestens ein anderes Feld erkennbar ein Text ist (ein Textblock,
+  eine Textvariable, „Text verbinden“). Bei Blöcken ohne festen Typ, etwa einem Listenelement, bleibt es bei 0.
+  Das gilt auf dem Board und im Simulator gleich (`src/blocks/leereFelder.ts`); ohne diese Regel stünde dort
+  `None` und im Simulator `null`.
+- **Namen:** Heißt eine Variable oder eigene Funktion wie eine Hilfsfunktion des Programms (`runde`, `zaehle`,
+  `text_von` …), hängt der Python-Text eine Zahl an (`runde2`), damit die Hilfe nicht überdeckt wird und das
+  Programm am Board nicht abbricht. Die Namen stehen an einer Stelle (`HILFSNAMEN` in `src/blocks/namen.ts`).
 - **Fehlende Werte:** Eine Variable, die noch keinen Wert hat (ein Startwert liest sie vor ihrer
   Deklaration), ist beim Rechnen, Vergleichen, Warten, als Farbe und in „zeige Text“ ein Fehler. Der
   Simulator sagt „Eine Variable hat noch keinen Wert“, statt mit „NaN“ weiterzulaufen. Bei einer Liste

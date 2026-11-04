@@ -252,7 +252,7 @@ Programme „mit Lücke“ enthalten absichtlich einen leeren Block, der ergänz
 **Aufgaben für die Klasse:**
 
 1. Klicke auf „Ausprobieren“. Warte, bis der Text „Frag mich“ durchgelaufen ist, und drücke dann A: Der Calliope antwortet zufällig. Warte vor dem nächsten Druck, bis die Antwort durchgelaufen ist.
-2. Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Schreibe die neue Antwort in das neue Feld. Muss dafür noch etwas anderes im Programm geändert werden?
+2. Füge der Liste eine weitere Antwort hinzu. Klicke am Block „erzeuge Liste mit“ auf das Zahnrad und füge ein Feld hinzu. Ziehe aus dem Bereich „Text“ einen Textblock in das neue Feld und schreibe die Antwort hinein. Muss dafür noch etwas anderes im Programm geändert werden?
 3. Warum steht im Programm „Länge der Liste“ minus 1? Tipp: Die erste Position in einer Liste ist die 0.
 
 **Zusatzaufgabe:** Zeige zusätzlich die Nummer der Antwort an.
@@ -262,11 +262,12 @@ Programme „mit Lücke“ enthalten absichtlich einen leeren Block, der ergänz
 **Typische Stolpersteine:**
 
 - Die erste Position ist 0; deshalb steht „Länge der Liste“ minus 1 als obere Grenze des Zufalls.
-- Neue Antworten fügt man im Block „erzeuge Liste mit“ über das Zahnrad hinzu. Das neue Feld bringt einen leeren Textblock mit (einen Platzhalter): Die Antwort wird direkt hineingeschrieben, ein anderer Block lässt sich darüber ziehen. Bleibt das Feld leer, zeigt der Calliope eine leere Antwort. Der Rest des Programms bleibt unverändert.
+- Neue Antworten fügt man im Block „erzeuge Liste mit“ über das Zahnrad hinzu. Das neue Feld ist zuerst leer: Ein Textblock aus dem Bereich „Text“ muss hineingezogen und beschriftet werden. Der Rest des Programms bleibt unverändert.
+- Bleibt das neue Feld leer, steht in der Liste ein leerer Text, und der Calliope zeigt eine leere Antwort.
 - Der Bereich „Listen“ ist am Anfang ausgeblendet; die Lernreihe schaltet ihn beim Öffnen ein.
 - Der Text „Frag mich“ braucht im Simulator gut 7 Sekunden, eine Antwort je nach Wort 2 bis 10 Sekunden. Ein Druck auf A in dieser Zeit wird gemerkt, mehrere zählen als einer.
 
-**Lösung:** Schritt 2: Im Block „erzeuge Liste mit“ über das Zahnrad ein Feld ergänzen, die Antwort in das neue Feld schreiben. Das übrige Programm bleibt gleich, weil „Länge der Liste“ von selbst mitwächst. Schritt 3: Gerade weil die Liste bei 0 beginnt. Zusatz: Nach der Antwort „Zeige Zahl“ mit der Variablen „Nummer“; die erste Antwort hat dabei die Nummer 0.
+**Lösung:** Schritt 2: Im Block „erzeuge Liste mit“ über das Zahnrad ein Feld ergänzen, einen Textblock hineinziehen und die Antwort eintragen. Das übrige Programm bleibt gleich, weil „Länge der Liste“ von selbst mitwächst. Schritt 3: Gerade weil die Liste bei 0 beginnt. Zusatz: Nach der Antwort „Zeige Zahl“ mit der Variablen „Nummer“; die erste Antwort hat dabei die Nummer 0.
 
 **Differenzierung:** Die Frage in Schritt 2 trennt zwei Dinge: Daten ändern und das Programm ändern. Das ist ein wichtiger Gedanke.
 

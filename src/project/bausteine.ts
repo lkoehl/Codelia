@@ -185,7 +185,7 @@ export const zahlAusText = (id: string, wert: ProgrammBlock) => block("codelia_t
 
 export const listeMit = (id: string, ...eintraege: string[]) => block("lists_create_with", id, {
   extraState: { itemCount: eintraege.length },
-  inputs: Object.fromEntries(eintraege.map((eintrag, index) => [`ADD${index}`, schatten(text(`${id}-${index}`, eintrag))])),
+  inputs: Object.fromEntries(eintraege.map((eintrag, index) => [`ADD${index}`, eingabe(text(`${id}-${index}`, eintrag))])),
 });
 
 export const listenElement = (id: string, liste: ProgrammBlock, index: ProgrammBlock) =>

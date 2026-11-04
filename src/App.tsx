@@ -655,8 +655,9 @@ export default function App() {
           {
             kind: "block",
             type: "lists_create_with",
-            // Drei Platzhalter statt dreier leerer Felder: Aus leeren Feldern würde None in der Liste.
-            inputs: Object.fromEntries([1, 2, 3].map((zahl, i) => [`ADD${i}`, { shadow: { type: "math_number", fields: { NUM: zahl } } }])),
+            // Drei echte Zahlen als Vorlage: Platzhalterblöcke (shadow) stören das Zahnrad von Blockly beim Entfernen von
+            // Feldern und bei Rückgängig und Wiederholen. Leere Felder füllen die Generatoren mit 0 oder einem leeren Text.
+            inputs: Object.fromEntries([1, 2, 3].map((zahl, i) => [`ADD${i}`, { block: { type: "math_number", fields: { NUM: zahl } } }])),
           },
           { kind: "block", type: "codelia_list_append", inputs: { LISTE: listeAlsEingabe } },
           { kind: "block", type: "codelia_list_length", inputs: { LISTE: listeAlsEingabe } },

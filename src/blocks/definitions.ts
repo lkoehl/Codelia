@@ -5,7 +5,6 @@
 import { STANDARD_MUSTER } from "./matrix";
 import "./typedVariables";
 import "./declarations";
-import "./listenfelder";
 import { BLOCK_FARBEN } from "./palette";
 import { typBloeckeDefinitionen } from "./typBloecke";
 import "./funktionen";

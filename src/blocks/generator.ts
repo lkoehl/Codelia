@@ -6,7 +6,8 @@ import { pythonGenerator, Order } from "blockly/python";
 import { matrixAusBlock } from "./matrix";
 import { aktiveBloecke } from "./program";
 import { FUNKTION_DEFINIEREN } from "./funktionen";
-import { installiereNamensregeln, RESERVIERT_PYTHON } from "./namen";
+import { listenfelderCode } from "./leereFelder";
+import { HILFSNAMEN, installiereNamensregeln, RESERVIERT_PYTHON, type Hilfsname } from "./namen";
 
 installiereNamensregeln(pythonGenerator, RESERVIERT_PYTHON);
 
@@ -44,6 +45,12 @@ pythonGenerator.forBlock["math_random_int"] = (block) => {
   // Wie der Standardblock: Die Hilfsfunktion braucht random, und der Import läuft durch pruefeImporte.
   (pythonGenerator as unknown as { definitions_: Record<string, string> }).definitions_["import_random"] = "import random";
   return [`zufall(${von}, ${bis})`, Order.FUNCTION_CALL];
+};
+
+// „erzeuge Liste mit“: ein leeres Feld wird 0 oder ein leerer Text statt None, siehe leereFelder.ts.
+pythonGenerator.forBlock["lists_create_with"] = (block) => {
+  const felder = listenfelderCode(block, (feld) => pythonGenerator.valueToCode(block, feld, Order.NONE));
+  return [`[${felder.join(", ")}]`, Order.ATOMIC];
 };
 
 pythonGenerator.forBlock["codelia_forever"] = (block) => {
@@ -434,42 +441,42 @@ pythonGenerator.forBlock["codelia_colour_rgb"] = (block) => {
  * Eine Zahl wird immer gleich zu Text: ganze Zahlen ohne „.0“, sonst auf
  * vier Stellen gerundet. Der Simulator (machine.text) folgt derselben Regel.
  */
-const ZAHLEN_HILFEN: [string, string][] = [
-  ["text_von(", "def text_von(x):\n" +
+export const ZAHLEN_HILFEN: Record<Hilfsname, string> = {
+  text_von: "def text_von(x):\n" +
     "    if isinstance(x, float) and x - x == 0:\n" +
     "        x = round(x, 4)\n" +
     "        if x == int(x):\n" +
     "            return str(int(x))\n" +
-    "    return str(x)\n"],
-  ["zaehle(", "def zaehle(von, bis, schritt=1):\n" +
+    "    return str(x)\n",
+  zaehle: "def zaehle(von, bis, schritt=1):\n" +
     "    von = int(von)\n" +
     "    bis = int(bis)\n" +
     "    schritt = abs(int(schritt)) or 1\n" +
     "    if von <= bis:\n" +
     "        return range(von, bis + 1, schritt)\n" +
-    "    return range(von, bis - 1, -schritt)\n"],
+    "    return range(von, bis - 1, -schritt)\n",
   // Ganzzahlige Zufallszahl: int() auf beide Grenzen (randint nimmt keine Kommazahlen) und Tausch bei von > bis.
-  ["zufall(", "def zufall(von, bis):\n" +
+  zufall: "def zufall(von, bis):\n" +
     "    von = int(von)\n" +
     "    bis = int(bis)\n" +
     "    if von > bis:\n" +
     "        von, bis = bis, von\n" +
-    "    return random.randint(von, bis)\n"],
+    "    return random.randint(von, bis)\n",
   // Runden wie in der Schule: 2,5 wird 3 und −2,5 wird −3 (Pythons round() ginge zur geraden Zahl: 2).
-  ["runde(", "def runde(x):\n" +
-    "    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)\n"],
-  ["aufrunden(", "def aufrunden(x):\n" +
+  runde: "def runde(x):\n" +
+    "    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)\n",
+  aufrunden: "def aufrunden(x):\n" +
     "    n = int(x)\n" +
-    "    return n + 1 if x > n else n\n"],
-  ["abrunden(", "def abrunden(x):\n" +
+    "    return n + 1 if x > n else n\n",
+  abrunden: "def abrunden(x):\n" +
     "    n = int(x)\n" +
-    "    return n - 1 if x < n else n\n"],
-  ["zahl_aus_text(", "def zahl_aus_text(t):\n" +
+    "    return n - 1 if x < n else n\n",
+  zahl_aus_text: "def zahl_aus_text(t):\n" +
     "    try:\n" +
     "        return int(t)\n" +
     "    except ValueError:\n" +
-    "        return float(t)\n"],
-];
+    "        return float(t)\n",
+};
 
 // Blöcke, die zusätzliche Python-Module brauchen (im Blockkatalog mit
 // docs/hardware-mini3.md gegen den Firmware-Quellcode verifiziert:
@@ -603,8 +610,8 @@ export function generatePython(workspace: Blockly.Workspace): string {
   const definitionen = Object.values(
     (pythonGenerator as unknown as { definitions_: Record<string, string> }).definitions_,
   ).join("\n");
-  for (const [aufruf, hilfe] of ZAHLEN_HILFEN) {
-    if (startCode.includes(aufruf) || definitionen.includes(aufruf)) prelude += (prelude ? "\n" : "") + hilfe;
+  for (const name of HILFSNAMEN) {
+    if (startCode.includes(`${name}(`) || definitionen.includes(`${name}(`)) prelude += (prelude ? "\n" : "") + ZAHLEN_HILFEN[name];
   }
   const fertig = pythonGenerator.finish(
     prelude ? prelude + "\n" + startCode : startCode,

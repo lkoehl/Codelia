@@ -20,12 +20,12 @@ import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
 import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, macheVariablenNamenEindeutig, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
-import { sichererName } from '../src/blocks/namen.ts';
+import { HILFSNAMEN, RESERVIERT_PYTHON, sichererName } from '../src/blocks/namen.ts';
 import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
 import { updateOrphanBlocks } from '../src/blocks/orphans.ts';
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from '../src/blocks/declarations.ts';
-import { generatePython } from '../src/blocks/generator.ts';
+import { generatePython, ZAHLEN_HILFEN } from '../src/blocks/generator.ts';
 import { generateSimJs } from '../src/sim/generator.ts';
 import { Maschine, SimFehler, SimGestoppt } from '../src/sim/machine.ts';
 import { Funknetz } from '../src/sim/radio.ts';
@@ -582,6 +582,8 @@ const ERWARTET = {
   'Pin analog: Zahltext aus einer Liste': ['1'], 'Pin analog: Kommazahl wird abgeschnitten': ['1'],
   'Listenposition: Zahltext aus einer Liste': ['8'],
   'Liste ohne Wert: „ist leer“ läuft weiter': ['1'],
+  'Liste mit leerem Feld: Zahlen': ['[0, 7, 0]'], 'Liste mit leerem Feld: Text': ["['ja', '', '']"], 'Liste mit leerem Feld: Zahl und Text': ["[1, 'a', '']"],
+  'Liste mit leerem Feld: Element ohne bekannten Typ': ["['x', 0]"],
   'Rest: Wahrheitswert zählt als 1': ['1'], 'Runden: Wahrheitswert zählt als 1': ['1'],
   'Aufrunden: Wahrheitswert zählt als 1': ['1'], 'Abrunden: Wahrheitswert zählt als 1': ['1'],
   'Taste A+B: beide gedrückt': ['1'], 'Taste A+B: nur B gedrückt': [], 'Taste A+B: weder A noch B gedrückt': [],
@@ -786,7 +788,190 @@ const runtimeCases = [
   ['Liste ohne Wert: eine Position setzen ist ein Fehler', mitLeererListe({ type: 'codelia_list_set', inputs: { LISTE: inp(listeOhneWert()), INDEX: inp(num(0)), WERT: inp(num(1)) } }, show(num(1)))],
   ['Liste ohne Wert: eine Position entfernen ist ein Fehler', mitLeererListe({ type: 'codelia_list_remove', inputs: { LISTE: inp(listeOhneWert()), INDEX: inp(num(0)) } }, show(num(1)))],
   ['Liste ohne Wert: „ist leer“ läuft weiter', mitLeererListe(wennZeige({ type: 'codelia_list_is_empty', inputs: { LISTE: inp(listeOhneWert()) } }))],
+  // Leere Felder in „erzeuge Liste mit“: 0, bei einem Text unter den Nachbarn ein leerer Text (statt None und null).
+  ['Liste mit leerem Feld: Zahlen', program(listeAlsText({ type: 'lists_create_with', extraState: { itemCount: 3 }, inputs: { ADD1: inp(num(7)) } }))],
+  ['Liste mit leerem Feld: Text', program(listeAlsText({ type: 'lists_create_with', extraState: { itemCount: 3 }, inputs: { ADD0: inp(textBlock('ja')) } }))],
+  // Ein Listenelement hat keinen festen Typ: Das leere Feld daneben bleibt bei 0, auch wenn das Element ein Text ist.
+  ['Liste mit leerem Feld: Element ohne bekannten Typ', program(listeAlsText({ type: 'lists_create_with', extraState: { itemCount: 2 }, inputs: { ADD0: inp(ersterText('x')) } }))],
+  ['Liste mit leerem Feld: Zahl und Text', program(listeAlsText({ type: 'lists_create_with', extraState: { itemCount: 3 }, inputs: { ADD0: inp(num(1)), ADD1: inp(textBlock('a')) } }))],
 ];
+// ---------- Listenfelder ----------
+// Diese Prüfungen stehen bewusst vor der Zeile, die requestAnimationFrame für die Maschine stilllegt: Blockly stellt seine
+// Ereignisse darüber zu und merkt sich ab dann nie mehr einen Zeitpunkt zum Zustellen; Rückgängig und Wiederholen brauchen sie.
+// Ein leeres Feld in „erzeuge Liste mit“ bekommt keinen Platzhalterblock: Die Generatoren setzen 0 oder einen leeren Text ein
+// (Text, sobald ein anderes Feld erkennbar Text ist). Das Zahnrad, Rückgängig und Wiederholen laufen dabei über Blocklys
+// eigenen Weg, weil im Feld nur echte Blöcke hängen.
+const listeLuecken = (anzahl, felder = {}) => ({ type: 'lists_create_with', extraState: { itemCount: anzahl },
+  ...(Object.keys(felder).length ? { inputs: Object.fromEntries(Object.entries(felder).map(([i, b]) => ['ADD' + i, inp(b)])) } : {}) });
+const textVariable = (wert, ...blocks) => mitVariable({ name: 'Wort', id: 'wt', type: 'Text' },
+  { type: 'codelia_var_text_declare', fields: { VAR: { id: 'wt' } }, inputs: { VALUE: inp(textBlock(wert)) } }, ...blocks);
+const wortLesen = () => ({ type: 'codelia_var_text_get', fields: { VAR: { id: 'wt' } } });
+const ereignisse = () => new Promise((weiter) => setTimeout(weiter, 20));
+// Ein Ladefehler (etwa in „Fehler beim Laden stellen den vorherigen Workspace wieder her“) lässt Blocklys Aufzeichnung für Rückgängig
+// ausgeschaltet: load() stellt sie nur im Erfolgsfall wieder her. Hier soll sie an sein, wie im Editor.
+const aufzeichnungAn = () => Blockly.Events.setRecordUndo(true);
+/** Ein Programm, das die Liste als Text anzeigt: Python und Simulatorcode lassen sich dann am Listentext vergleichen. */
+const listenProgramm = (liste) => program(listeAlsText(liste));
+/**
+ * Das Zahnrad nachgebaut, wie Blocklys MutatorIcon.recomposeSourceBlock es tut (ohne Zeichenfläche): ein Behälter mit einem
+ * Eintrag je Feld, jeder Eintrag merkt sich, was an seinem Feld hing ('neu' für ein frisches Feld), dann compose und ein
+ * Änderungsereignis „mutation“ in einer Gruppe. Nur mit diesem Ereignis weiß Rückgängig vom Schritt.
+ */
+async function zahnrad(liste, ordnung) {
+  const mini = new Blockly.Workspace();
+  try {
+    const behaelter = mini.newBlock('lists_create_with_container');
+    let letzter = behaelter.getInput('STACK').connection;
+    for (const alt of ordnung) {
+      const eintrag = mini.newBlock('lists_create_with_item');
+      eintrag.valueConnection_ = alt === 'neu' ? undefined : (liste.getInput('ADD' + alt)?.connection.targetConnection ?? null);
+      letzter.connect(eintrag.previousConnection);
+      letzter = eintrag.nextConnection;
+    }
+    const vorher = JSON.stringify(liste.saveExtraState());
+    Blockly.Events.setGroup(true);
+    liste.compose(behaelter);
+    Blockly.Events.fire(new Blockly.Events.BlockChange(liste, 'mutation', null, vorher, JSON.stringify(liste.saveExtraState())));
+    Blockly.Events.setGroup(false);
+  } finally { mini.dispose(); }
+  await ereignisse();
+}
+const listenInhalt = (ws) => {
+  const python = generatePython(ws), sim = generateSimJs(ws);
+  // Die innerste Liste: Außen stehen noch „Text verbinden“ und seine Klammern.
+  // Im Simulatorcode stehen die Kennungen der Blöcke, und die dürfen Klammern enthalten: erst die Zeilen „await m.block(…)“ weg.
+  // Die Liste steht als Letztes im Code (davor kann noch die Liste der Variablen für die Anzeige stehen).
+  const hole = (code) => code.replace(/await m\.block\("(?:[^"\\]|\\.)*"\);/g, '').match(/\[[^\[\]]*\]/g)?.at(-1);
+  const liste = hole(python);
+  assert.equal(hole(sim), liste, 'dieselbe Liste in beiden Programmen');
+  assert.doesNotMatch(liste, /None|null/, 'weder None noch null in der Liste');
+  return liste;
+};
+const textFeld = (t) => ({ type: 'text', fields: { TEXT: t } });
+const drei = (a, b, c) => listenProgramm(listeLuecken(3, { 0: textFeld(a), 1: textFeld(b), 2: textFeld(c) }));
+
+await pruefung('Leeres Feld in „erzeuge Liste mit“: 0 oder leerer Text nach den Nachbarfeldern, in Python und im Simulator ohne None und null', () => {
+  const faelle = [
+    ['alle Felder leer', listenProgramm(listeLuecken(3)), '[0, 0, 0]'],
+    ['nur Zahlen', listenProgramm(listeLuecken(3, { 1: num(7) })), '[0, 7, 0]'],
+    ['ein Text unter den Nachbarn', listenProgramm(listeLuecken(3, { 1: textFeld('ja') })), "['', 'ja', '']"],
+    ['Zahl und Text gemischt: Text gewinnt', listenProgramm(listeLuecken(3, { 0: num(1), 1: textFeld('a') })), "[1, 'a', '']"],
+    ['Text vor dem leeren Feld und danach', listenProgramm(listeLuecken(3, { 0: textFeld('a'), 2: textFeld('b') })), "['a', '', 'b']"],
+    ['Textvariable zählt als Text', textVariable('hi', listeAlsText(listeLuecken(2, { 0: wortLesen() }))), "[Wort, '']"],
+  ];
+  for (const [name, p, soll] of faelle) {
+    const ws = arbeitsraum(p);
+    try { assert.equal(listenInhalt(ws), soll, name); } finally { ws.dispose(); }
+  }
+});
+
+await pruefung('Zahnrad: Ein Feld entfernen behält die Werte der übrigen; der entfernte Block bleibt ein echter, loser Block', async () => {
+  const faelle = [['das mittlere', [0, 2], "['a', 'c']", 'b'], ['das erste', [1, 2], "['b', 'c']", 'a'], ['das letzte', [0, 1], "['a', 'b']", 'c']];
+  for (const [name, ordnung, soll, weg] of faelle) {
+    const ws = arbeitsraum(drei('a', 'b', 'c'));
+    try {
+      const liste = ws.getBlocksByType('lists_create_with')[0];
+      await zahnrad(liste, ordnung);
+      assert.equal(liste.itemCount_, 2, name);
+      assert.equal(listenInhalt(ws), soll, name);
+      assert.ok(!ws.getAllBlocks(false).some((b) => b.isShadow()), `${name}: kein Platzhalterblock`);
+      const lose = ws.getTopBlocks().filter((b) => b.type === 'text');
+      assert.deepEqual(lose.map((b) => b.getFieldValue('TEXT')), [weg], `${name}: der entfernte Text liegt lose im Arbeitsraum`);
+    } finally { ws.dispose(); }
+  }
+});
+
+await pruefung('Zahnrad: Ein neues Feld bleibt leer und ergibt 0 oder einen leeren Text; Rückgängig und Wiederholen bringen Feld und Text zurück', async () => {
+  aufzeichnungAn();
+  const ws = arbeitsraum(drei('a', 'b', 'c'));
+  try {
+    const liste = ws.getBlocksByType('lists_create_with')[0];
+    const textbloecke = () => ws.getAllBlocks(false).filter((b) => b.type === 'text').length;
+    const anfang = textbloecke();
+    await ereignisse(); ws.clearUndo();
+    await zahnrad(liste, [0, 1, 2, 'neu']);
+    assert.equal(liste.itemCount_, 4);
+    // Kein assert.equal mit einem Block: Bei einem Fehlschlag würde Node versuchen, den ganzen Arbeitsraum auszugeben.
+    assert.ok(!liste.getInputTargetBlock('ADD3'), 'das neue Feld ist leer, es hängt kein Platzhalter darin');
+    assert.equal(listenInhalt(ws), "['a', 'b', 'c', '']");
+    // Wie ein Kind: einen Textblock in das neue Feld ziehen und beschriften.
+    const antwort = ws.newBlock('text');
+    liste.getInput('ADD3').connection.connect(antwort.outputConnection);
+    antwort.setFieldValue('Bestimmt', 'TEXT');
+    await ereignisse();
+    assert.equal(listenInhalt(ws), "['a', 'b', 'c', 'Bestimmt']");
+    for (let schritt = 0; schritt < 6; schritt++) { ws.undo(false); await ereignisse(); }
+    assert.equal(liste.itemCount_, 3, 'zurück bei drei Feldern');
+    assert.equal(listenInhalt(ws), "['a', 'b', 'c']");
+    assert.equal(textbloecke(), anfang, 'der Textblock des neuen Feldes ist weg');
+    for (let schritt = 0; schritt < 6; schritt++) { ws.undo(true); await ereignisse(); }
+    assert.equal(liste.itemCount_, 4);
+    assert.equal(liste.getInputTargetBlock('ADD3')?.getFieldValue('TEXT'), 'Bestimmt');
+    assert.equal(listenInhalt(ws), "['a', 'b', 'c', 'Bestimmt']");
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Zahnrad: Feld hinzufügen, Rückgängig, Wiederholen ohne Text — das leere Feld wirft nichts und ergibt 0 oder einen leeren Text', async () => {
+  aufzeichnungAn();
+  for (const [name, p, soll] of [['Zahlen', listenProgramm(listeLuecken(2, { 0: num(4), 1: num(5) })), '[4, 5, 0]'], ['Text', drei('a', 'b', 'c'), "['a', 'b', 'c', '']"]]) {
+    const ws = arbeitsraum(p);
+    try {
+      const liste = ws.getBlocksByType('lists_create_with')[0];
+      await ereignisse(); ws.clearUndo();
+      await zahnrad(liste, [...Array(liste.itemCount_).keys(), 'neu']);
+      assert.equal(listenInhalt(ws), soll, name);
+      ws.undo(false); await ereignisse();
+      assert.equal(liste.itemCount_, soll === '[4, 5, 0]' ? 2 : 3, `${name}: Rückgängig nimmt das Feld weg`);
+      ws.undo(true); await ereignisse();
+      assert.equal(listenInhalt(ws), soll, `${name}: Wiederholen legt das Feld leer wieder an`);
+    } finally { ws.dispose(); }
+  }
+});
+
+await pruefung('Listenfelder: loadExtraState (der Weg von Rückgängig, Wiederholen, Laden und Einfügen) lässt das neue Feld leer, ohne Platzhalter und ohne None', () => {
+  const ws = arbeitsraum(listenProgramm(listeLuecken(2, { 0: textFeld('ja'), 1: textFeld('nein') })));
+  try {
+    const liste = ws.getBlocksByType('lists_create_with')[0];
+    liste.loadExtraState({ itemCount: 3 });
+    assert.ok(!liste.getInputTargetBlock('ADD2'), 'das neue Feld ist leer');
+    assert.ok(!ws.getAllBlocks(false).some((b) => b.isShadow()), 'es entsteht kein Platzhalterblock');
+    assert.equal(listenInhalt(ws), "['ja', 'nein', '']");
+    liste.loadExtraState({ itemCount: 1 });
+    assert.equal(listenInhalt(ws), "['ja']");
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Listenfelder: Das Öffnen des Zahnrads ändert einen Block mit leerem Feld in der Mitte nicht', async () => {
+  const ws = arbeitsraum(listenProgramm(listeLuecken(3, { 0: textFeld('a'), 2: textFeld('c') })));
+  try {
+    const liste = ws.getBlocksByType('lists_create_with')[0];
+    const vorher = JSON.stringify(Blockly.serialization.workspaces.save(ws));
+    await zahnrad(liste, [0, 1, 2]);
+    assert.equal(JSON.stringify(Blockly.serialization.workspaces.save(ws)), vorher);
+    assert.ok(!liste.getInputTargetBlock('ADD1'), 'das leere Feld bleibt leer');
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Gespeicherte Projekte mit Platzhaltern in Listenfeldern laden weiter und ergeben dieselbe Liste', () => {
+  const alt = { type: 'lists_create_with', extraState: { itemCount: 3 }, inputs: {
+    ADD0: { shadow: textFeld('x') }, ADD1: { block: textFeld('y') }, ADD2: { shadow: textFeld('') } } };
+  const ws = arbeitsraum(listenProgramm(alt));
+  try {
+    assert.equal(listenInhalt(ws), "['x', 'y', '']");
+    assert.ok(ws.getBlocksByType('lists_create_with')[0].getInputTargetBlock('ADD0').isShadow());
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Lernreihe: Die Liste in Programm 9 („Orakel“) besteht aus echten Blöcken, nicht aus Platzhaltern', () => {
+  const orakel = lernreihe.find((p) => p.name === 'Orakel');
+  assert.ok(orakel, 'Programm „Orakel“');
+  const ws = arbeitsraum(orakel.workspace);
+  try {
+    const listen = ws.getBlocksByType('lists_create_with');
+    assert.ok(listen.length >= 1);
+    assert.ok(listen.every((l) => l.getChildren(false).length === l.itemCount_ && l.getChildren(false).every((k) => !k.isShadow())), 'jedes Feld belegt, nichts davon ein Platzhalter');
+  } finally { ws.dispose(); }
+});
 globalThis.window = {clearTimeout, setTimeout};
 globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
@@ -1262,6 +1447,73 @@ for (const name of ['m', 'display', 'sleep', 'funk_nachricht', 'servoboard', 'Gr
     m.ausFunknetzEntfernen(); ws.dispose();
   });
 }
+// Hilfsfunktionen im Python-Programm (text_von, zaehle, zufall, runde, …): Heißt eine Variable oder eine eigene Funktion genauso, würde sie
+// die Hilfe überdecken und das Programm bräche am Board ab (im Simulator gibt es diese Namen nicht). Je Hilfe: ein Block, der sie braucht,
+// und was er zeigt.
+const HILFSBLOECKE = {
+  text_von: [[zeigeText({ type: 'text_join', extraState: { itemCount: 2 }, inputs: { ADD0: inp(num(5)), ADD1: inp(textBlock('')) } })], ['5']],
+  zaehle: [[{ type: 'codelia_for', fields: { VAR: { id: 'vz' } }, inputs: { VON: inp(num(1)), BIS: inp(num(3)), SCHRITT: inp(num(1)), DO: inp(show({ type: 'codelia_var_number_get', fields: { VAR: { id: 'vz' } } })) } }], ['1', '2', '3']],
+  zufall: [[show(zufallBlock(num(4), num(4)))], ['4']],
+  runde: [[show(runde('ROUND', 2.5))], ['3']],
+  aufrunden: [[show(runde('ROUNDUP', 2.1))], ['3']],
+  abrunden: [[show(runde('ROUNDDOWN', 2.9))], ['2']],
+  zahl_aus_text: [[show(zuZahl('7'))], ['7']],
+};
+async function laufePythonUndSimulator(ws) {
+  const python = JSON.parse(execFileSync('python3', ['-c', pythonRunner], { input: generatePython(ws), encoding: 'utf8', timeout: 5000 }));
+  const m = new Maschine();
+  const result = [];
+  m.laufschrift = async value => { result.push(String(value)); };
+  m.atme = async () => {};
+  m.zuruecksetzen();
+  let fehler = null;
+  try { await new AsyncFunction('m', generateSimJs(ws))(m); } catch (e) { fehler = e; }
+  m.ausFunknetzEntfernen();
+  return { python, simulator: result, fehler };
+}
+for (const [name, [bloecke, soll]] of Object.entries(HILFSBLOECKE)) {
+  const zaehlvariable = { name: 'zz', id: 'vz', type: 'Zahl' };
+  await pruefung(`Hilfsname „${name}“: Eine Zahl-Variable mit diesem Namen läuft in Python und Simulator gleich`, async () => {
+    const wert = { type: 'codelia_var_number_get', fields: { VAR: { id: 'v1' } } };
+    const p = mitVariable({ name, id: 'v1', type: 'Zahl' },
+      { type: 'codelia_var_number_declare', fields: { VAR: { id: 'v1' } }, inputs: { VALUE: inp(num(5)) } }, ...bloecke, show(wert));
+    p.variables.push(zaehlvariable);
+    const ws = arbeitsraum(p);
+    try {
+      const l = await laufePythonUndSimulator(ws);
+      assert.equal(l.python.error, null, 'keine Abbruchmeldung auf dem Board');
+      assert.equal(l.fehler, null);
+      assert.deepEqual(l.python.result, [...soll, '5']);
+      assert.deepEqual(l.simulator, l.python.result);
+    } finally { ws.dispose(); }
+  });
+  await pruefung(`Hilfsname „${name}“: Eine eigene Funktion mit diesem Namen läuft in Python und Simulator gleich`, async () => {
+    const p = mitFunktionen(program(aufruf(name), aufruf(name)), funktionDef(name, ...bloecke));
+    p.variables = [zaehlvariable];
+    const ws = arbeitsraum(p);
+    try {
+      const l = await laufePythonUndSimulator(ws);
+      assert.equal(l.python.error, null, 'keine Abbruchmeldung auf dem Board');
+      assert.equal(l.fehler, null);
+      assert.deepEqual(l.python.result, [...soll, ...soll]);
+      assert.deepEqual(l.simulator, l.python.result);
+    } finally { ws.dispose(); }
+  });
+}
+await pruefung('Hilfsnamen: Jede Hilfsfunktion des Python-Generators ist als Name reserviert (neue Hilfen können nicht vergessen werden)', () => {
+  const reserviert = new Set(RESERVIERT_PYTHON);
+  // Die Hilfen mit ihren Namen aus ZAHLEN_HILFEN …
+  for (const [hilfsname, text] of Object.entries(ZAHLEN_HILFEN)) {
+    assert.match(text, new RegExp(`^def ${hilfsname}\\(`), `der Text der Hilfe „${hilfsname}“ definiert sie unter diesem Namen`);
+    assert.ok(reserviert.has(hilfsname), `„${hilfsname}“ ist reserviert`);
+  }
+  assert.deepEqual(Object.keys(ZAHLEN_HILFEN), [...HILFSNAMEN]);
+  // … und alles, was der Generator sonst als Funktion ins Programm schreibt (Motor, Funk): jede Zeile „def name(“ im Quelltext.
+  const quelltext = readFileSync(join('src', 'blocks', 'generator.ts'), 'utf8');
+  const definiert = [...quelltext.matchAll(/"def (\w+)\(/g)].map(t => t[1]);
+  assert.ok(definiert.length >= 9, `gefundene Definitionen: ${definiert.join(', ')}`);
+  for (const name of definiert) assert.ok(reserviert.has(name), `„${name}“ steht im Generator, ist aber nicht reserviert`);
+});
 // Befunde der unabhängigen Prüfung von Phase 5.
 await pruefung('Schritt für Schritt: Ein Neustart mitten im Warten lässt den neuen Lauf nicht hängen', async () => {
   const ws = zweiAnzeigen();
@@ -1783,41 +2035,7 @@ await pruefung('Simulator: „zeige Text“ mit einer Variablen ohne Wert und �
   assert.deepEqual(text.angezeigt, ['Hallo']);
 });
 
-// ---------- Phase 5: Listenfelder und Zählvariable ----------
-await pruefung('Neue Listenfelder sind nicht leer: ein Platzhalter vom Typ der anderen Felder, im Python kein None', () => {
-  const ws = new Blockly.Workspace();
-  try {
-    const nachBearbeiten = (blockJson, anzahl) => {
-      const liste = Blockly.serialization.blocks.append(blockJson, ws);
-      // Wie der Zahnrad-Dialog (ohne dessen Zeichenfläche): ein Behälter mit einem Eintrag je Feld; die alten Einträge merken
-      // sich, was an ihrem Feld hing, die neuen nichts.
-      const container = ws.newBlock('lists_create_with_container');
-      let letzter = container.getInput('STACK').connection;
-      for (let i = 0; i < anzahl; i++) {
-        const eintrag = ws.newBlock('lists_create_with_item');
-        eintrag.valueConnection_ = liste.getInput('ADD' + i)?.connection.targetConnection ?? null;
-        letzter.connect(eintrag.previousConnection);
-        letzter = eintrag.nextConnection;
-      }
-      liste.compose(container);
-      return liste;
-    };
-    const textListe = nachBearbeiten({ type: 'lists_create_with', extraState: { itemCount: 2 }, inputs: {
-      ADD0: { block: { type: 'text', fields: { TEXT: 'ja' } } }, ADD1: { block: { type: 'text', fields: { TEXT: 'nein' } } } } }, 3);
-    assert.equal(textListe.itemCount_, 3);
-    const neuesFeld = textListe.getInputTargetBlock('ADD2');
-    assert.ok(neuesFeld, 'das neue Feld ist belegt');
-    assert.equal(neuesFeld.type, 'text');
-    assert.ok(neuesFeld.isShadow(), 'ein Platzhalter, den man direkt beschriften oder durch einen Block ersetzen kann');
-    assert.equal(neuesFeld.getFieldValue('TEXT'), '');
-    const zahlListe = nachBearbeiten({ type: 'lists_create_with', extraState: { itemCount: 1 }, inputs: { ADD0: { block: { type: 'math_number', fields: { NUM: 7 } } } } }, 2);
-    assert.equal(zahlListe.getInputTargetBlock('ADD1').type, 'math_number');
-    assert.equal(zahlListe.getInputTargetBlock('ADD1').getFieldValue('NUM'), 0);
-    // Ein bereits belegtes Feld bleibt unberührt.
-    assert.equal(textListe.getInputTargetBlock('ADD0').getFieldValue('TEXT'), 'ja');
-    assert.equal(textListe.getInputTargetBlock('ADD0').isShadow(), false);
-  } finally { ws.dispose(); }
-});
+// ---------- Phase 5: Zählvariable ----------
 await pruefung('Zählschleife: Die Zählvariable ist neu oder unbenutzt, nie eine Variable des Programms', () => {
   const ws = new Blockly.Workspace();
   try {
@@ -1841,6 +2059,29 @@ await pruefung('Zählschleife: Die Zählvariable ist neu oder unbenutzt, nie ein
     // Gespeicherte Programme behalten ihre Variable.
     const gespeichert = Blockly.serialization.blocks.append({ type: 'codelia_for', fields: { VAR: { id: 'p1' } } }, ws);
     assert.equal(gespeichert.getFieldValue('VAR'), 'p1');
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Zählschleife: Jede Schleife braucht eine eigene Zählvariable, aber gelöschte Schleifen lassen keine Variablen liegen', () => {
+  const ws = new Blockly.Workspace();
+  try {
+    const schleifen = [];
+    // Drei Schleifen hintereinander: i, j, k — je eine Variable, weil jede ihre benutzt.
+    for (let n = 1; n <= 3; n++) {
+      schleifen.push(Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws));
+      assert.equal(ws.getAllVariables().length, n, `nach ${n} Schleifen`);
+    }
+    assert.deepEqual(ws.getAllVariables().map((v) => v.name).sort(), ['i', 'j', 'k']);
+    // Wer eine Schleife wegwirft und eine neue zieht (der Werkzeugkasten tut das bei jedem Ziehen), bekommt die frei gewordene Variable zurück.
+    for (let runde = 0; runde < 5; runde++) {
+      schleifen.pop().dispose();
+      schleifen.push(Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws));
+      assert.equal(ws.getAllVariables().length, 3, `nach Wegwerfen und Neuziehen, Runde ${runde + 1}`);
+    }
+    // Schleifen ohne Schleifenblock im Arbeitsraum (alle gelöscht) sammeln nichts an: die drei Variablen bleiben, werden aber wieder benutzt.
+    for (const s of schleifen.splice(0)) s.dispose();
+    for (let n = 0; n < 3; n++) schleifen.push(Blockly.serialization.blocks.append({ type: 'codelia_for' }, ws));
+    assert.equal(ws.getAllVariables().length, 3);
   } finally { ws.dispose(); }
 });
 
