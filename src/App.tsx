@@ -46,7 +46,6 @@ import {
   speichereNeueProjekte,
   SpeicherKonflikt,
   type Projekt,
-  type ProjektEintrag,
 } from "./project/storage";
 import {
   SammlungBeschaedigtFehler,
@@ -94,23 +93,21 @@ import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 import { initialisiereBlockly } from "./editor/blocklyInit";
 import { START_BLOCK_TYPE, sichereStartblock, zeigeProgrammAnfang } from "./editor/startblock";
-import { ladeHexBuilder, vergissHexBuilder } from "./hex/ladeHex";
+import { ladeHexBuilder, useHexVorladen } from "./hex/ladeHex";
 import { leerlaufApi } from "./ui/leerlauf";
 import { HerzMatrix } from "./ui/HerzMatrix";
 import { Seitenleiste } from "./ui/Seitenleiste";
 import { useSeitenleiste } from "./ui/useSeitenleiste";
 import { AnsichtUmschalter } from "./ui/AnsichtUmschalter";
 import { useAnsicht, useBeamer, useSchmalerBildschirm } from "./ui/useAnsicht";
+import { useGeraeteFehler, useMeldung, useMeldungsFrist, useOfflineHinweis } from "./ui/hinweise";
+import { Meldung } from "./ui/Meldung";
+import { useProjektStand } from "./project/useProjektStand";
 
 initialisiereBlockly();
 
 const CODE_REFRESH_DELAY_MS = 180;
 const AUTOSAVE_DELAY_MS = 1200;
-
-interface Toast {
-  kind: "ok" | "error";
-  text: string;
-}
 
 /** Die Variablentypen im Werkzeugkasten und im Anlegen-Fenster, in dieser Reihenfolge. */
 const VARIABLEN_ABSCHNITTE = [
@@ -129,25 +126,16 @@ export default function App() {
   const saveTimerRef = useRef<number | undefined>(undefined);
   const saveIdleRef = useRef<number | undefined>(undefined);
   const orphanFrameRef = useRef<number | undefined>(undefined);
-  // Blockly bekommt seinen Änderungs-Zuhörer genau einmal beim Einhängen. Ohne
-  // diese Refs würde er für immer den Projektnamen und die id sehen, die beim
-  // ersten Rendern galten — ein Umbenennen wäre nach der nächsten
-  // Blockänderung wieder überschrieben.
-  const aktuellRef = useRef({ id: "", name: "Mein Programm" });
-  /** Während eines Projektwechsels darf das Autosave nicht dazwischenfunken. */
-  const wechseltRef = useRef(false);
-  /** Es gibt Änderungen, die noch nicht gespeichert sind. */
-  const dirtyRef = useRef(false);
-  /** In dieser Sitzung wurde etwas geändert. */
-  const bearbeitetRef = useRef(false);
   const sicherungsTippGezeigtRef = useRef(false);
   const startFallbackLaeuftRef = useRef(false);
-  /** Versionsnummer des Projekts, wie dieses Fenster sie zuletzt gesehen hat. */
-  const revRef = useRef<number | undefined>(undefined);
 
-  const [projektId, setProjektId] = useState<string>("");
-  const [name, setName] = useState("Mein Programm");
-  const [eintraege, setEintraege] = useState<ProjektEintrag[]>([]);
+  const stand = useProjektStand();
+  const {
+    projektId, setProjektId, name, setName, eintraege, setEintraege,
+    erweiterungen, setErweiterungen, zusatzbereiche, setZusatzbereiche,
+    stufe, setStufe, aufgabe, setAufgabe, aufgabeOffen, setAufgabeOffen,
+    aktuellRef, wechseltRef, dirtyRef, bearbeitetRef, revRef, stufeRef, aufgabeRef, bereicheRef,
+  } = stand;
   const [dialogOffen, setDialogOffen] = useState(false);
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
@@ -155,24 +143,11 @@ export default function App() {
   const [variablenTyp, setVariablenTyp] = useState<EinfacherTyp>("Zahl");
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
-  const [erweiterungen, setErweiterungen] = useState<ErweiterungId[]>([]);
-  const [zusatzbereiche, setZusatzbereiche] = useState<ZusatzbereichId[]>([]);
   const schmal = useSchmalerBildschirm();
-  const [stufe, setStufe] = useState<Stufe>("standard");
-  const stufeRef = useRef<Stufe>("standard");
-  stufeRef.current = stufe;
-  // Gehört das Projekt zu einer Aufgabe (Lernreihe oder Datei der Lehrkraft)?
-  const [aufgabe, setAufgabe] = useState<AufgabenInfo | null>(null);
-  const aufgabeRef = useRef<AufgabenInfo | null>(null);
-  aufgabeRef.current = aufgabe;
-  const [aufgabeOffen, setAufgabeOffen] = useState(false);
   const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
   const [aufgabeDialogOffen, setAufgabeDialogOffen] = useState(false);
   const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
-  // Bei jedem Rendern nachziehen, damit der Blockly-Zuhörer immer den
-  // aktuellen Stand sieht.
-  aktuellRef.current = { id: projektId, name };
   /** Dasselbe Programm als JavaScript für den Simulator; null bei Fehlern. */
   const [simCode, setSimCode] = useState<string | null>(null);
   const [eingaben, setEingaben] = useState<SimulatorEingaben | null>(null);
@@ -184,11 +159,8 @@ export default function App() {
   const [sammlungFrage, setSammlungFrage] = useState<{ titel: string; zeilen: string[]; knopf: string; weiter: () => void } | null>(null);
   const [konflikt, setKonflikt] = useState<"geaendert" | "geloescht" | null>(null);
   const [speicherstatus, setSpeicherstatus] = useState<"offen" | "gespeichert" | "fehler">("offen");
-  const bereicheRef = useRef<ProjektBereiche>({ erweiterungen, zusatzbereiche });
-  bereicheRef.current = { erweiterungen, zusatzbereiche };
-
   const [isEmpty, setIsEmpty] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { toast, setToast } = useMeldung();
   const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
   const aktualisierung = useAktualisierung();
   const installation = useInstallation();
@@ -420,20 +392,7 @@ export default function App() {
         return buildHex(generatePython(workspace));
       },
       // Ein Schnappschuss des Projektzustands für Tests und die Konsole: Was gilt gerade, und was steht im Speicher?
-      zustand: () => {
-        const { id, name } = aktuellRef.current;
-        const gespeichert = ladeProjekt(id);
-        return {
-          projektId: id,
-          name,
-          stufe: stufeRef.current,
-          aufgabeId: aufgabeRef.current?.id ?? null,
-          ungesichert: dirtyRef.current,
-          rev: revRef.current ?? null,
-          gespeichert: gespeichert ? { rev: gespeichert.rev ?? null, name: gespeichert.name, geaendertAm: gespeichert.geaendertAm } : null,
-          projekte: listeProjekte().length,
-        };
-      },
+      zustand: stand.schnappschuss,
     });
 
     workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
@@ -627,16 +586,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    // Der Hinweis ist nie wichtiger als eine Meldung, die gerade steht (Fehler, aber auch das Ergebnis einer Wiederherstellung):
-    // Er wartet, bis keine mehr da ist. Früher löste er jede „ok“-Meldung ab, und ein Ergebnis, das im selben Zug fertig wurde,
-    // kam nie auf den Bildschirm.
-    if (!aktualisierung.offlineBereit || toast) return;
-    // Hat sich im selben Zug doch eine Meldung eingereiht, gewinnt sie.
-    setToast((bisher) => bisher ?? { kind: "ok", text: "Codelia läuft jetzt auch ohne Internet." });
-    aktualisierung.offlineQuittieren();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktualisierung.offlineBereit, toast]);
+  useOfflineHinweis(aktualisierung, toast, setToast);
 
   const [beamer, setBeamer] = useBeamer(workspaceRef);
   const { ansicht, setAnsicht, schritt, setSchritt } = useAnsicht(workspaceRef);
@@ -663,20 +613,7 @@ export default function App() {
 
   const seitenleiste = useSeitenleiste();
 
-  // Die schwere Firmware wird erst geladen, wenn der erste Seitenaufbau und
-  // die initiale Blockly-Darstellung erledigt sind. So ist der Editor früher
-  // interaktiv, ohne dass der spätere Download warten muss.
-  useEffect(() => {
-    const leerlauf = leerlaufApi();
-    if (leerlauf.requestIdleCallback) {
-      const id = leerlauf.requestIdleCallback(() => { void ladeHexBuilder().catch(() => { vergissHexBuilder(); }); }, {
-        timeout: 5000,
-      });
-      return () => leerlauf.cancelIdleCallback?.(id);
-    }
-    const id = window.setTimeout(() => { void ladeHexBuilder().catch(() => { vergissHexBuilder(); }); }, 2000);
-    return () => window.clearTimeout(id);
-  }, []);
+  useHexVorladen();
 
   // Einmal pro Sitzung ein leiser Tipp, wenn lange nichts als Datei gesichert wurde.
   useEffect(() => {
@@ -727,23 +664,9 @@ export default function App() {
     };
   }, [speichereAktuell]);
 
-  useEffect(() => {
-    if (!mini.fehler) return;
-    setToast({ kind: "error", text: mini.fehler });
-    mini.fehlerSchliessen();
-  }, [mini.fehler, mini.fehlerSchliessen]);
+  useGeraeteFehler(mini, bluetooth, setToast);
 
-  useEffect(() => {
-    if (!bluetooth.fehler) return;
-    setToast({ kind: "error", text: bluetooth.fehler });
-    bluetooth.fehlerSchliessen();
-  }, [bluetooth.fehler, bluetooth.fehlerSchliessen]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 8000);
-    return () => window.clearTimeout(t);
-  }, [toast]);
+  useMeldungsFrist(toast, setToast);
 
   /**
    * Wechselt den Arbeitsraum auf ein anderes Projekt.
@@ -1459,8 +1382,7 @@ export default function App() {
               value={name}
               onChange={(e) => {
                 const neuerName = e.target.value;
-                aktuellRef.current.name = neuerName;
-                setName(neuerName);
+                stand.setzeName(neuerName);
                 scheduleAutosave();
               }}
               placeholder="Projektname"
@@ -1931,16 +1853,7 @@ export default function App() {
         />
       )}
 
-      {toast && (
-        <div className={`toast toast-${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
-          {toast.kind === "ok" ? (
-            <HakenIcon className="toast-icon" />
-          ) : (
-            <WarnIcon className="toast-icon" />
-          )}
-          <span>{toast.text}</span>
-        </div>
-      )}
+      {toast && <Meldung toast={toast} />}
     </div>
   );
 }
