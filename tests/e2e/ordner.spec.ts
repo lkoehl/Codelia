@@ -5,6 +5,8 @@
 // lässt, nur ohne Dialog und ohne Rückfrage nach der Erlaubnis. Die Dateien darin liest der Test über dieselbe API.
 // Was ohne Browser prüfbar ist (Namenswahl, Schutz fremder Dateien), steht in scripts/ordnercheck.mjs.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beobachteFehler, erwarteHinweis, merkeHinweise, projekteOeffnen, projektName, startApp, zustand } from "./helfer";
 
 const ORDNER_WAEHLEN = /Ordner „Projekte“ wählen/;
@@ -103,6 +105,48 @@ test("Ordner wählen sichert alle Projekte und nicht nur das offene", async ({ p
   expect(dateien.map((d) => d.id).sort()).toEqual([...ids].sort());
   expect(new Set(dateien.map((d) => d.name)).size).toBe(3);
   expect(f.fehler).toEqual([]);
+});
+
+test("Eine wiederhergestellte Sicherung landet auch im schon verbundenen Ordner", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await ordnerAttrappe(page);
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  await ordnerWaehlen(page);
+  await expect.poll(async () => (await dateienImOrdner(page)).length).toBe(1);
+
+  // Vier Projekte aus einer Sicherung kommen dazu: Danach liegt zu jedem eine Datei im Ordner, nicht erst nach der nächsten Änderung.
+  const dialog = page.getByRole("dialog", { name: "Projekte" });
+  const sicherung = readFileSync(fileURLToPath(new URL("../fixtures/sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json", import.meta.url)));
+  await dialog.locator('input[type="file"][accept*="sammlung"]').setInputFiles({ name: "sicherung.codelia-sammlung.json", mimeType: "application/json", buffer: sicherung });
+  await erwarteHinweis(hinweise, "4 Projekte wurden wiederhergestellt");
+  const ids = await gespeicherteIds(page);
+  expect(ids).toHaveLength(5);
+  await expect.poll(async () => (await dateienImOrdner(page)).map((d) => d.id).sort()).toEqual([...ids].sort());
+  // Die Meldung sagt, dass die vier neuen auch im Ordner liegen.
+  await erwarteHinweis(hinweise, "4 Projekte sind jetzt auch im Ordner „Projekte“ gesichert");
+  expect(f.fehler).toEqual([]);
+});
+
+test("Lässt sich der Ordner beim Wiederherstellen einer Sicherung nicht beschreiben, sagt die Meldung es, und die Projekte sind trotzdem da", async ({ page }) => {
+  const hinweise = await merkeHinweise(page);
+  await ordnerAttrappe(page);
+  await startApp(page);
+  await ordnerWaehlen(page);
+  await expect.poll(async () => (await dateienImOrdner(page)).length).toBe(1);
+  await page.evaluate(() => {
+    FileSystemFileHandle.prototype.createWritable = () => Promise.reject(new DOMException("weg", "NoModificationAllowedError"));
+  });
+
+  const dialog = page.getByRole("dialog", { name: "Projekte" });
+  const sicherung = readFileSync(fileURLToPath(new URL("../fixtures/sammlungen/gueltig-doppelte-namen.codelia-sammlung.json", import.meta.url)));
+  await dialog.locator('input[type="file"][accept*="sammlung"]').setInputFiles({ name: "sicherung.codelia-sammlung.json", mimeType: "application/json", buffer: sicherung });
+  await erwarteHinweis(hinweise, "3 Projekte wurden wiederhergestellt");
+  await erwarteHinweis(hinweise, "Die Projekte ließen sich nicht in den Ordner „Projekte“ schreiben");
+  // Die Sicherung selbst ist heil: Dass die Meldung rot ist, kommt allein vom Ordner.
+  await expect(page.locator(".toast", { hasText: "3 Projekte wurden wiederhergestellt" })).toHaveClass(/toast-error/);
+  expect((await zustand(page)).projekte).toBe(4);
+  expect(await dateienImOrdner(page)).toHaveLength(1);
 });
 
 test("Bricht das Kind die Ordnerwahl ab, bleibt es still und es ist kein Ordner verbunden", async ({ page }) => {

@@ -67,12 +67,28 @@ export class UnbekannteBloeckeFehler extends Error {
   /**
    * @param anzahl die unbekannten Blöcke selbst
    * @param mitverloren bekannte Blöcke, die in deren Eingängen hingen und mit verschwinden
-   * @param projekt bei einer Sicherung: das Projekt, in dem sie stehen
+   * @param projekt bei einer Sicherung: das erste Projekt, in dem sie stehen
+   * @param weitere bei einer Sicherung: in wie vielen weiteren Projekten es ebenso ist (`anzahl` und `mitverloren` zählen dann alle)
    */
-  constructor(readonly anzahl: number, readonly mitverloren = 0, readonly projekt = "") {
+  constructor(readonly anzahl: number, readonly mitverloren = 0, readonly projekt = "", readonly weitere = 0) {
     const dazu = mitverloren === 0 ? "" : `, dazu ${mitverloren === 1 ? "ein bekannter Block" : `${mitverloren} bekannte Blöcke`} darin`;
-    super(`${projekt ? `Projekt ${projekt} in der Sicherung: ` : ""}Dieses Projekt enthält ${anzahl === 1 ? "einen Block, den" : `${anzahl} Blöcke, die`} diese Version nicht kennt${dazu}.`);
+    const bloeckeText = `${anzahl === 1 ? "einen Block, den" : `${anzahl} Blöcke, die`} diese Version nicht kennt${dazu}.`;
+    super(weitere > 0
+      ? `Projekt ${projekt} und ${weitere === 1 ? "ein weiteres Projekt" : `${weitere} weitere Projekte`} in der Sicherung: Zusammen enthalten sie ${bloeckeText}`
+      : `${projekt ? `Projekt ${projekt} in der Sicherung: ` : ""}Dieses Projekt enthält ${bloeckeText}`);
   }
+}
+
+/**
+ * Der Satz in der Rückfrage, wenn bekannte Blöcke mit unbekannten verschwinden; leer, wenn keiner mitgeht.
+ * Das Verb richtet sich nach den verlorenen Blöcken, nicht nach den unbekannten: „geht“ und „hing“ nur bei genau einem.
+ */
+export function verlustSatz(anzahl: number, mitverloren: number): string {
+  if (mitverloren === 0) return "";
+  const wo = anzahl === 1 ? "diesem Block" : "diesen Blöcken";
+  return mitverloren === 1
+    ? `Mit ${wo} geht auch ein bekannter Block verloren, der daran hing.`
+    : `Mit ${wo} gehen auch ${mitverloren} bekannte Blöcke verloren, die daran hingen.`;
 }
 
 /** Bekannte Blöcke in einer Reihe und in deren Eingängen, ohne Platzhalter (die sind ohnehin nur Vorgaben). Reihen laufen in einer Schleife: Sie dürfen lang sein. */

@@ -46,6 +46,10 @@ test("Sicherung mit Blöcken aus einer neueren Fassung: ohne diese Blöcke wiede
   await frage.getByRole("button", { name: "Ohne diese Blöcke wiederherstellen" }).click();
   await erwarteHinweis(hinweise, "wiederhergestellt");
   expect((await zustand(page)).projekte).toBeGreaterThan(vorher);
+  // Ohne verbundenen Ordner gibt es nichts in den Ordner zu schreiben: Der Hinweis erwähnt ihn nicht und ist keine Fehlermeldung.
+  const wiederhergestellt = (await hinweise()).filter((text) => text.includes("wiederhergestellt"));
+  expect(wiederhergestellt.join(" ")).not.toContain("Ordner");
+  await expect(page.locator(".toast-error")).toHaveCount(0);
 });
 
 test("Dieselbe Sicherung zweimal: Beim zweiten Mal ist alles schon da, nichts wird doppelt angelegt", async ({ page }) => {
@@ -75,9 +79,69 @@ test("Block aus einer neueren Fassung mit Inhalt: Die Rückfrage nennt auch die 
   await dateiFeld(dialog).setInputFiles({ name: "zukunft.codelia.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(projekt)) });
   const frage = page.getByRole("alertdialog");
   await expect(frage).toContainText("Ein Block fehlt in dieser Version");
-  await expect(frage).toContainText("gehen auch ein bekannter Block verloren");
+  // Ein einzelner mitverlorener Block: „geht“ und „hing“, nicht „gehen“ und „hingen“.
+  await expect(frage).toContainText("Mit diesem Block geht auch ein bekannter Block verloren, der daran hing.");
   await frage.getByRole("button", { name: "Ohne diese Blöcke als Kopie öffnen" }).click();
   await expect.poll(async () => (await zustand(page)).projekte).toBe(vorher + 1);
+});
+
+test("Block aus einer neueren Fassung mit mehreren Blöcken darin: Die Rückfrage steht in der Mehrzahl", async ({ page }) => {
+  await startApp(page);
+  const projekt = {
+    id: "e2e-fremd-mehrere", name: "Aus der Zukunft", formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z",
+    workspace: { blocks: { languageVersion: 0, blocks: [{
+      type: "codelia_on_start", id: "s",
+      next: { block: {
+        type: "zukunftsblock", id: "f",
+        inputs: { X: { block: { type: "codelia_display_clear", id: "k1", next: { block: { type: "codelia_display_clear", id: "k2" } } } } },
+      } },
+    }] } },
+  };
+  const dialog = await projekteOeffnen(page);
+  await dateiFeld(dialog).setInputFiles({ name: "zukunft.codelia.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(projekt)) });
+  await expect(page.getByRole("alertdialog")).toContainText("Mit diesem Block gehen auch 2 bekannte Blöcke verloren, die daran hingen.");
+});
+
+test("Sicherung mit unbekannten Blöcken in mehreren Projekten: Die Rückfrage nennt alle Projekte und die Summe", async ({ page }) => {
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  const vorher = (await zustand(page)).projekte;
+  const projekt = (id: string, name: string, fremd: object) => ({
+    id, name, formatVersion: 4, geaendertAm: "2026-11-02T09:30:00.000Z",
+    workspace: { blocks: { languageVersion: 0, blocks: [{ type: "codelia_on_start", id: `${id}-s`, next: { block: { ...fremd, id: `${id}-f` } } }] } },
+  });
+  const sicherung = {
+    typ: "codelia-projektsammlung", formatVersion: 4,
+    projekte: [
+      projekt("m-eins", "Eins", { type: "zukunftsblock", inputs: { X: { block: { type: "codelia_display_clear", id: "m-k1" } } } }),
+      projekt("m-zwei", "Zwei", { type: "zukunftsblock" }),
+      projekt("m-drei", "Drei", { type: "zukunftsblock" }),
+    ],
+  };
+  const dialog = await projekteOeffnen(page);
+  await sicherungsFeld(dialog).setInputFiles({ name: "mehrere.codelia-sammlung.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(sicherung)) });
+  const frage = page.getByRole("alertdialog");
+  await expect(frage).toContainText("Projekt „Eins“ und 2 weitere Projekte in der Sicherung");
+  await expect(frage).toContainText("Zusammen enthalten sie 3 Blöcke, die diese Version nicht kennt, dazu ein bekannter Block darin.");
+  await frage.getByRole("button", { name: "Ohne diese Blöcke wiederherstellen" }).click();
+  await erwarteHinweis(hinweise, "3 Projekte wurden wiederhergestellt");
+  expect((await zustand(page)).projekte).toBe(vorher + 3);
+});
+
+test("Dieselbe Sicherung zweimal: Der zweite Hinweis erwähnt keine fehlenden Aufgabenkarten, es wurde nichts wiederhergestellt", async ({ page }) => {
+  const hinweise = await merkeHinweise(page);
+  await startApp(page);
+  await sicherungWiederherstellen(page, "sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json");
+  await erwarteHinweis(hinweise, "Bei 2 Projekten fehlt die Aufgabenkarte");
+  const nachErstem = (await zustand(page)).projekte;
+  await page.waitForTimeout(300);
+  await sicherungWiederherstellen(page, "sammlungen/aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json");
+  await erwarteHinweis(hinweise, "Alle 4 Projekte sind schon da, nichts wurde doppelt angelegt.");
+  expect((await zustand(page)).projekte).toBe(nachErstem);
+  // Der Hinweis zum zweiten Mal steht für sich: Nichts wurde gespeichert, also fehlt auch keine Karte.
+  const zweiter = (await hinweise()).filter((text) => text.includes("sind schon da"));
+  expect(zweiter).toHaveLength(1);
+  expect(zweiter[0]).not.toContain("Aufgabenkarte");
 });
 
 test("Sicherung als einzelnes Projekt geöffnet: Die Meldung sagt, was zu tun ist", async ({ page }) => {

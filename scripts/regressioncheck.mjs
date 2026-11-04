@@ -11,7 +11,7 @@ import { HINWEISE } from './lernreihe-hinweise.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aufgabeAusBeispiel } from '../src/project/examples.ts';
-import { importiereProjekt, importiereDatei, importiereProjektsammlung, dateinameFuer, sammlungsDateiname } from '../src/project/file.ts';
+import { importiereProjekt, importiereDatei, importiereProjektsammlung, dateinameFuer, sammlungsDateiname, trenneSchonVorhandene, zaehleOhneAufgabenkarte, sammlungsMeldung } from '../src/project/file.ts';
 import { zahlAlsText } from '../src/sim/values.ts';
 import { pruefsumme } from '../src/project/aufgabe.ts';
 import { aufgabeAlsText, liesAufgabeDatei, projektAusAufgabe, pruefeEntwurf, schraenktEin, speichereAufgabeAlsDatei } from '../src/project/aufgabe.ts';
@@ -19,7 +19,7 @@ import { FORMAT_VERSION, aenderungszeitFuerAbzug, findeAufgabenProjekt, Speicher
 import { loescheMitWechsel } from '../src/project/actions.ts';
 import { baueWerkzeugkasten } from '../src/blocks/toolbox.ts';
 import { findeBoardFehler } from '../src/device/boardFehler.ts';
-import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, macheVariablenNamenEindeutig, UnbekannteBloeckeFehler } from '../src/project/workspace.ts';
+import { pruefeArbeitsraum, ladeArbeitsraumSicher, entferneUnbekannteBloecke, macheVariablenNamenEindeutig, UnbekannteBloeckeFehler, verlustSatz } from '../src/project/workspace.ts';
 import { HILFSNAMEN, RESERVIERT_PYTHON, sichererName } from '../src/blocks/namen.ts';
 import { MIGRATIONEN, NEUESTE_VERSION, migriereAufNeueste } from '../src/project/migrationen.ts';
 import { simulatorEingaben } from '../src/sim/inputs.ts';
@@ -425,6 +425,15 @@ await pruefung('Eine Sicherung ohne Formatangabe (null) meldet nichts von „For
     });
   }
   await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion:null,projekte:[]})), /Format unbekannt/);
+});
+await pruefung('Eine Sicherung mit Objekt, Liste oder true als Formatangabe meldet „Format unbekannt“ statt „[object Object]“', async () => {
+  // Von Hand bearbeitete Dateien: Nur eine Zahl oder ein Text ist eine Formatangabe, die man dem Kind nennen kann.
+  for (const formatVersion of [{ a: 1 }, [], [1, 2], true]) {
+    await assert.rejects(importiereProjektsammlung(datei({typ:'codelia-projektsammlung',formatVersion,projekte:[]})), (fehler) => {
+      assert.match(fehler.message, /anderen Fassung von Codelia \(Format unbekannt\)/, JSON.stringify(formatVersion));
+      return true;
+    });
+  }
 });
 await pruefung('Blockierter Browser-Speicher liefert kein falsches Speicherergebnis', () => {
   neuerSpeicher(); speicher.blockiert = true;
@@ -1114,10 +1123,92 @@ await pruefung('Unbekannte Blöcke: Bekannte Blöcke in einem unbekannten Block 
   // Ein verschachtelter unbekannter Block: Seine bekannten Kinder zählen mit, er selbst nicht als bekannter Block.
   const tief = { type: 'zukunftsblock_a', inputs: { X: { block: { type: 'zukunftsblock_b', inputs: { Y: { block: { type: 'codelia_display_clear' } } } } } } };
   assert.equal(entferneUnbekannteBloecke(mitFremdem(tief)).mitverloren, 1);
+  // Eine Reihe in einem Eingang (zum Beispiel in einem C-Block): Auch die Folgeblöcke darin gehen mit, jeder zählt einmal.
+  const reihe = { type: 'zukunftsblock_a', inputs: { DO: { block: {
+    type: 'codelia_display_clear', next: { block: { type: 'codelia_display_clear', next: { block: { type: 'codelia_display_clear' } } } } } } } };
+  assert.equal(entferneUnbekannteBloecke(mitFremdem(reihe)).mitverloren, 3, 'drei bekannte Blöcke hintereinander in einem Eingang');
+  assert.throws(() => pruefeArbeitsraum(mitFremdem(reihe)), e => e.mitverloren === 3 && /dazu 3 bekannte Blöcke darin\./.test(e.message));
   // Ein einzelner mitverlorener Block steht in der Einzahl; ohne Mitverlorene bleibt die Meldung wie bisher.
   const eins = { type: 'zukunftsblock_a', inputs: { X: { block: { type: 'codelia_display_clear' } } } };
   assert.throws(() => pruefeArbeitsraum(mitFremdem(eins)), e => /dazu ein bekannter Block darin\./.test(e.message));
   assert.throws(() => pruefeArbeitsraum(mitFremdem({ type: 'zukunftsblock_a' })), e => e.mitverloren === 0 && e.message === 'Dieses Projekt enthält einen Block, den diese Version nicht kennt.');
+});
+await pruefung('Unbekannte Blöcke: Der Satz in der Rückfrage trennt Einzahl und Mehrzahl ganz', () => {
+  assert.equal(verlustSatz(1, 0), '');
+  assert.equal(verlustSatz(1, 1), 'Mit diesem Block geht auch ein bekannter Block verloren, der daran hing.');
+  assert.equal(verlustSatz(1, 3), 'Mit diesem Block gehen auch 3 bekannte Blöcke verloren, die daran hingen.');
+  assert.equal(verlustSatz(2, 1), 'Mit diesen Blöcken geht auch ein bekannter Block verloren, der daran hing.');
+  assert.equal(verlustSatz(2, 4), 'Mit diesen Blöcken gehen auch 4 bekannte Blöcke verloren, die daran hingen.');
+});
+await pruefung('Sicherung mit unbekannten Blöcken in mehreren Projekten: Die Meldung zählt alle Projekte und alle Blöcke', async () => {
+  // Eine Reihe aus n bekannten Blöcken (jeder hängt am vorigen), oder nichts.
+  const reihe = (n) => (n === 0 ? undefined : { type: 'codelia_display_clear', ...(n > 1 ? { next: { block: reihe(n - 1) } } : {}) });
+  const fremd = (typ, inhalt = 0) => ({ type: typ, ...(inhalt ? { inputs: { X: { block: reihe(inhalt) } } } : {}) });
+  const mitFremdem = (id, ...fremde) => projekt(id, { blocks: { blocks: [{ type: 'codelia_on_start', next: { block: fremde.reduceRight((rest, f) => ({ ...f, ...(rest ? { next: { block: rest } } : {}) }), undefined) } }] } });
+  const sammlung = (...projekte) => datei({ typ: 'codelia-projektsammlung', formatVersion: FORMAT_VERSION, projekte });
+  const heil = projekt('heil');
+  // Drei Projekte: B hat einen unbekannten Block mit einem bekannten darin, C zwei ohne Inhalt, D einen mit zwei bekannten darin.
+  const b = mitFremdem('b', fremd('zukunft_a', 1));
+  const c = mitFremdem('c', fremd('zukunft_b'), fremd('zukunft_c'));
+  const d = mitFremdem('d', fremd('zukunft_d', 2));
+  await assert.rejects(importiereProjektsammlung(sammlung(heil, b, c, d)), (fehler) => {
+    assert.ok(fehler instanceof UnbekannteBloeckeFehler);
+    assert.equal(fehler.anzahl, 4, 'alle unbekannten Blöcke aller Projekte');
+    assert.equal(fehler.mitverloren, 3, 'alle mitverlorenen Blöcke aller Projekte');
+    assert.equal(fehler.message, 'Projekt „b“ und 2 weitere Projekte in der Sicherung: Zusammen enthalten sie 4 Blöcke, die diese Version nicht kennt, dazu 3 bekannte Blöcke darin.');
+    return true;
+  });
+  // Zwei Projekte: „ein weiteres Projekt“, und ohne Mitverlorene fehlt der Zusatz.
+  await assert.rejects(importiereProjektsammlung(sammlung(heil, mitFremdem('e', fremd('zukunft_e')), mitFremdem('f', fremd('zukunft_f')))), (fehler) => {
+    assert.equal(fehler.message, 'Projekt „e“ und ein weiteres Projekt in der Sicherung: Zusammen enthalten sie 2 Blöcke, die diese Version nicht kennt.');
+    return true;
+  });
+  // Ein Projekt: wie bisher, mit Namen.
+  await assert.rejects(importiereProjektsammlung(sammlung(heil, b)), (fehler) =>
+    fehler.message === 'Projekt „b“ in der Sicherung: Dieses Projekt enthält einen Block, den diese Version nicht kennt, dazu ein bekannter Block darin.');
+  // Mit „ohne diese Blöcke“ kommen alle vier Projekte zurück.
+  assert.equal((await importiereProjektsammlung(sammlung(heil, b, c, d), { unbekannteWeglassen: true })).length, 4);
+});
+await pruefung('Sicherung wiederherstellen: Der Hinweis zur Aufgabenkarte zählt nur Projekte, die neu gespeichert werden', async () => {
+  const inhalt = readFileSync(join('tests', 'fixtures', 'sammlungen', 'aufgabe-unlesbar-in-zwei-projekten.codelia-sammlung.json'), 'utf8');
+  const lies = async (vorhandene) => {
+    const ohneAufgabenkarte = [];
+    const gelesen = await importiereProjektsammlung(new File([inhalt], 'x.codelia-sammlung.json'), { hinweise: [], ohneAufgabenkarte });
+    const { neu, doppelt } = trenneSchonVorhandene(gelesen, vorhandene);
+    return { gelesen, neu, doppelt, ohneKarte: zaehleOhneAufgabenkarte(neu, ohneAufgabenkarte) };
+  };
+  const erstes = await lies([]);
+  assert.equal(erstes.neu.length, 4);
+  assert.equal(erstes.ohneKarte, 2);
+  // Dieselbe Sicherung noch einmal: nichts wird gespeichert, also fehlt auch keine Karte.
+  const zweites = await lies(erstes.neu);
+  assert.equal(zweites.neu.length, 0);
+  assert.equal(zweites.doppelt.length, 4);
+  assert.equal(zweites.ohneKarte, 0);
+  // Halb neu: Nur die neuen Projekte zählen (Reihenfolge der Sicherung: Hallo, Karte zu lang, Herz, Karte aus neuerer Fassung).
+  const nurOhneKarteDa = await lies([erstes.neu[1], erstes.neu[3]]);
+  assert.equal(nurOhneKarteDa.neu.length, 2);
+  assert.equal(nurOhneKarteDa.ohneKarte, 0);
+  const eineOhneKarteNeu = await lies([erstes.neu[0], erstes.neu[1]]);
+  assert.equal(eineOhneKarteNeu.neu.length, 2);
+  assert.equal(eineOhneKarteNeu.ohneKarte, 1);
+});
+await pruefung('Sicherung wiederherstellen: Meldung mit Einzahl und Mehrzahl, ohne Aufgabenkartenhinweis bei null neuen Projekten', () => {
+  const m = (neu, doppelt, ohneKarte = 0, uebersprungen = []) => sammlungsMeldung({ neu, doppelt, ohneKarte, uebersprungen });
+  assert.deepEqual(m(3, 0), { kind: 'ok', text: '3 Projekte wurden wiederhergestellt.' });
+  assert.equal(m(1, 0).text, '1 Projekt wurde wiederhergestellt.');
+  assert.equal(m(2, 1).text, '2 Projekte wurden wiederhergestellt, 1 war schon da.');
+  assert.equal(m(2, 3).text, '2 Projekte wurden wiederhergestellt, 3 waren schon da.');
+  assert.equal(m(0, 4).text, 'Alle 4 Projekte sind schon da, nichts wurde doppelt angelegt.');
+  assert.equal(m(0, 1).text, 'Das Projekt ist schon da, nichts wurde doppelt angelegt.');
+  assert.equal(m(0, 4).kind, 'ok');
+  const karte = m(4, 0, 2);
+  assert.equal(karte.kind, 'error');
+  assert.match(karte.text, /^4 Projekte wurden wiederhergestellt\. Bei 2 Projekten fehlt die Aufgabenkarte/);
+  assert.match(m(2, 0, 1).text, /Bei 1 Projekt fehlt die Aufgabenkarte/);
+  const kaputt = m(1, 0, 0, [{ nummer: 2, name: 'Kaputt', grund: 'x' }, { nummer: 3, name: '', grund: 'y' }]);
+  assert.equal(kaputt.kind, 'error');
+  assert.equal(kaputt.text, '1 Projekt wurde wiederhergestellt. 2 beschädigt und übersprungen: „Kaputt“, Nr. 3.');
 });
 await pruefung('Stufen: Einsteiger zeigt wenig, Alles zeigt jede Erweiterung, Standard folgt dem Projekt', () => {
   const typen = kasten => { const t = []; (function lauf(w){ if (!w || typeof w !== 'object') return; if (typeof w.type === 'string') t.push(w.type); Object.values(w).forEach(lauf); })(kasten); return t; };

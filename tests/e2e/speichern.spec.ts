@@ -51,6 +51,28 @@ test("Umbenennen: Der Name bleibt, auch wenn gleich danach neu geladen wird", as
   expect(f.fehler).toEqual([]);
 });
 
+test("Das Namensfeld verlassen, ohne den Namen zu ändern, schreibt nichts neu", async ({ page }) => {
+  // Sonst bekäme das Projekt beim nächsten Speichern die aktuelle Zeit als Änderungszeit und eine neue Fassung, die ein zweites Fenster als Konflikt sähe.
+  const f = beobachteFehler(page);
+  await startApp(page);
+  // Das Startprojekt wird beim Aufbau des Arbeitsraums einmal gespeichert; erst danach ist Ruhe.
+  await expect.poll(async () => { const z = await zustand(page); return z.gespeichert !== null && !z.ungesichert; }, { timeout: 10_000, message: "das Startprojekt wurde nicht gespeichert" }).toBe(true);
+  const vorher = await zustand(page);
+
+  await projektName(page).click();
+  await page.keyboard.press("Tab");
+  await expect(projektName(page)).not.toBeFocused();
+  // Ohne Änderung gilt das Projekt sofort weiter als gesichert; ein Zeitgeber würde es hier schon ungesichert melden.
+  expect((await zustand(page)).ungesichert).toBe(false);
+  // Der Autosave braucht 1,2 Sekunden plus bis zu 2 Sekunden Leerlauf: Wer ihn zu Unrecht auslöst, hat es danach getan.
+  await page.waitForTimeout(3600);
+  const nachher = await zustand(page);
+  expect(nachher.ungesichert).toBe(false);
+  expect(nachher.rev, "Eine neue Fassung wurde geschrieben").toBe(vorher.rev);
+  expect(nachher.gespeichert, "Die Änderungszeit im Speicher hat sich geändert").toEqual(vorher.gespeichert);
+  expect(f.fehler).toEqual([]);
+});
+
 test("Änderung und sofort neu laden: Der Stand wird beim Verlassen der Seite gerettet, vor dem Autosave", async ({ page }) => {
   const f = beobachteFehler(page);
   await startApp(page);

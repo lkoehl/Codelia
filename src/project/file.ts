@@ -33,6 +33,8 @@ export interface SammlungsOptionen extends ImportOptionen {
   /** Beschädigte Projekte weglassen, statt die ganze Sicherung abzulehnen; sie landen in `uebersprungen`. */
   beschaedigteUeberspringen?: boolean;
   uebersprungen?: UebersprungenesProjekt[];
+  /** Die gelesenen Projekte, deren Aufgabenkarte sich nicht lesen ließ (sie kommen ohne Karte zurück). */
+  ohneAufgabenkarte?: Projekt[];
 }
 
 const megabyte = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
@@ -155,7 +157,10 @@ export async function importiereProjektsammlung(datei: File, optionen: Sammlungs
     const andereFassung = sammlung?.typ === SAMMLUNG_FORMAT && sammlung.formatVersion !== undefined &&
       (!kannMigrieren(sammlung.formatVersion) || sammlung.formatVersion < 3);
     if (andereFassung) {
-      throw new Error(`Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format ${sammlung?.formatVersion ?? "unbekannt"}) und lässt sich nicht öffnen.`);
+      // Von Hand bearbeitet kann die Angabe alles sein; ein Objekt hieße „[object Object]“. Genannt wird nur Zahl oder Text.
+      const angabe = sammlung?.formatVersion;
+      const format = typeof angabe === "number" || typeof angabe === "string" ? angabe : "unbekannt";
+      throw new Error(`Diese Projektsicherung stammt aus einer anderen Fassung von Codelia (Format ${format}) und lässt sich nicht öffnen.`);
     }
     throw new Error("Diese Datei ist keine Codelia-Projektsicherung.");
   }
@@ -164,23 +169,60 @@ export async function importiereProjektsammlung(datei: File, optionen: Sammlungs
   }
   const gelesen: Projekt[] = [];
   const beschaedigt: UebersprungenesProjekt[] = [];
+  // Alle Projekte mit unbekannten Blöcken werden gesammelt, nicht nur das erste: Die Rückfrage soll den ganzen Verlust nennen.
+  const unbekannt: { projekt: string; fehler: UnbekannteBloeckeFehler }[] = [];
   sammlung.projekte.forEach((p, index) => {
+    // Eigene Hinweise je Projekt, damit sich sagen lässt, welche Projekte ohne Aufgabenkarte zurückkommen.
+    const eigene: string[] = [];
     try {
-      gelesen.push(projektAusWert(p, false, { ...optionen, behalteZeit: true }));
+      const projekt = projektAusWert(p, false, { ...optionen, behalteZeit: true, hinweise: eigene });
+      gelesen.push(projekt);
+      if (eigene.length) optionen.ohneAufgabenkarte?.push(projekt);
     } catch (fehler) {
       if (!(fehler instanceof Error)) throw fehler;
       const name = (p as { name?: unknown } | null)?.name;
       const projekt = { nummer: index + 1, name: typeof name === "string" ? name.trim().slice(0, 40) : "" };
-      // Die Rückfrage („ohne diese Blöcke wiederherstellen?“) soll sagen, in welchem Projekt sie fehlen.
-      if (fehler instanceof UnbekannteBloeckeFehler) throw new UnbekannteBloeckeFehler(fehler.anzahl, fehler.mitverloren, beschreibe(projekt));
-      beschaedigt.push({ ...projekt, grund: fehler.message });
+      if (fehler instanceof UnbekannteBloeckeFehler) unbekannt.push({ projekt: beschreibe(projekt), fehler });
+      else beschaedigt.push({ ...projekt, grund: fehler.message });
+    } finally {
+      optionen.hinweise?.push(...eigene);
     }
   });
+  if (unbekannt.length) {
+    // Die Rückfrage („ohne diese Blöcke wiederherstellen?“) soll sagen, wo und wie viele Blöcke fehlen.
+    const summe = (wert: (f: UnbekannteBloeckeFehler) => number) => unbekannt.reduce((s, u) => s + wert(u.fehler), 0);
+    throw new UnbekannteBloeckeFehler(summe((f) => f.anzahl), summe((f) => f.mitverloren), unbekannt[0].projekt, unbekannt.length - 1);
+  }
   if (beschaedigt.length) {
     if (!optionen.beschaedigteUeberspringen || gelesen.length === 0) throw new SammlungBeschaedigtFehler(sammlung.projekte.length, beschaedigt);
     optionen.uebersprungen?.push(...beschaedigt);
   }
   return gelesen;
+}
+
+/** Wie viele der neu gespeicherten Projekte ohne ihre Aufgabenkarte zurückkommen (schon vorhandene werden nicht angefasst, also fehlt dort nichts). */
+export function zaehleOhneAufgabenkarte(neu: readonly Projekt[], ohneKarte: readonly Projekt[]): number {
+  const ohne = new Set(ohneKarte);
+  return neu.filter((projekt) => ohne.has(projekt)).length;
+}
+
+/** Der Hinweis nach dem Wiederherstellen einer Sicherung; `ohneKarte` zählt nur Projekte, die wirklich neu gespeichert wurden. */
+export function sammlungsMeldung(ergebnis: { neu: number; doppelt: number; uebersprungen: readonly UebersprungenesProjekt[]; ohneKarte: number }): { kind: "ok" | "error"; text: string } {
+  const { neu, doppelt, uebersprungen, ohneKarte } = ergebnis;
+  const teile = [
+    neu === 0 && doppelt > 0
+      ? `${doppelt === 1 ? "Das Projekt ist" : `Alle ${doppelt} Projekte sind`} schon da, nichts wurde doppelt angelegt.`
+      : `${neu} ${neu === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt${doppelt ? `, ${doppelt} ${doppelt === 1 ? "war" : "waren"} schon da` : ""}.`,
+  ];
+  if (uebersprungen.length) {
+    const namen = uebersprungen.slice(0, 3).map(beschreibe).join(", ");
+    teile.push(`${uebersprungen.length} beschädigt und übersprungen: ${namen}${uebersprungen.length > 3 ? " …" : ""}.`);
+  }
+  // Jeder Zähler steht für ein Projekt, dessen Aufgabenkarte sich nicht lesen ließ (wie bei einer Einzeldatei).
+  if (ohneKarte > 0) {
+    teile.push(`Bei ${ohneKarte} ${ohneKarte === 1 ? "Projekt fehlt" : "Projekten fehlt"} die Aufgabenkarte, weil sie sich nicht lesen ließ (vielleicht stammt sie aus einer neueren Fassung von Codelia). Das Programm selbst ist da.`);
+  }
+  return { kind: uebersprungen.length || ohneKarte > 0 ? "error" : "ok", text: teile.join(" ") };
 }
 
 /** „Mein Programm (2)“ und „Mein Programm“ sind für diese Frage derselbe Name. */

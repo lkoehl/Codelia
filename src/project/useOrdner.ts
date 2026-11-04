@@ -111,6 +111,17 @@ export function useOrdner({ beiProblem }: OrdnerOptionen = {}) {
   }, [schreibeListe]);
 
   /**
+   * Wie `spiegleAlle`, aber nur bei bereitem Ordner (sonst `null`, es wird nichts versucht). Für Projekte, die entstehen,
+   * während der Ordner schon verbunden ist und nicht aus dem Editor kommen, etwa aus einer wiederhergestellten Sicherung:
+   * Sonst lägen sie im Browser und nicht im Ordner, bis jedes einzelne geöffnet und geändert wäre. Der Zustand wird erst
+   * jetzt gelesen, nicht beim Aufruf einer Rückfrage davor.
+   */
+  const spiegleNeue = useCallback(async (projekte: Projekt[]): Promise<Schreibergebnis | null> => {
+    if (!zustandRef.current.bereit || !projekte.length) return null;
+    return spiegleAlle(projekte);
+  }, [spiegleAlle]);
+
+  /**
    * Antwort: Fehlertext oder null; `abgebrochen`, wenn das Kind den Ordnerdialog des Browsers geschlossen hat
    * (dann ist nichts verbunden, aber auch nichts schiefgegangen). Muss aus einem Klick kommen.
    */
@@ -138,5 +149,5 @@ export function useOrdner({ beiProblem }: OrdnerOptionen = {}) {
     setZustand(await trenneOrdner());
   }, []);
 
-  return { zustand, spiegle, spiegleAlle, verbinden, erlaubnisErneuern, trennen };
+  return { zustand, spiegle, spiegleAlle, spiegleNeue, verbinden, erlaubnisErneuern, trennen };
 }

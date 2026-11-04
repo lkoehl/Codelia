@@ -77,6 +77,35 @@ test("?aufgabe= lädt eine Aufgabe von derselben Adresse; fremde Adressen werden
   await expect(fremd.getByRole("region", { name: /Aufgabe:/ })).toHaveCount(0);
 });
 
+/** Eine Aufgabe zum Ausliefern unter ?aufgabe=…; die Bytes bestimmt der Test, damit auch falsch kodierte Dateien ankommen. */
+const linkAufgabe = (schritt: string) => ({
+  typ: "codelia-aufgabe", formatVersion: 1, id: "link-kodierung", titel: "Per Link", schritte: [schritt],
+  workspace: { blocks: { languageVersion: 0, blocks: [{ type: "codelia_on_start", x: 20, y: 20 }] } },
+});
+
+test("?aufgabe=: Das Zeichen U+FFFD in einem Schritt ist gültiges UTF-8 und die Aufgabe öffnet", async ({ page }) => {
+  // JSON.stringify schreibt es unmaskiert (Bytes EF BF BD): Die Datei ist in Ordnung und darf nicht als „nicht UTF-8“ gelten.
+  const schritt = "Wähle das Zeichen \uFFFD aus.";
+  const koerper = Buffer.from(JSON.stringify(linkAufgabe(schritt)), "utf8");
+  expect(koerper.includes(Buffer.from([0xef, 0xbf, 0xbd]))).toBe(true);
+  await page.route("**/aufgaben/ersatzzeichen.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: koerper }));
+  const f = beobachteFehler(page);
+  await startApp(page, { query: "?aufgabe=aufgaben/ersatzzeichen.json" });
+  await expect(page.getByRole("region", { name: "Aufgabe: Per Link" })).toContainText(schritt);
+  expect(f.fehler).toEqual([]);
+});
+
+test("?aufgabe=: Eine Aufgabe in Latin-1 („ANSI“) zeigt die UTF-8-Meldung und öffnet nichts", async ({ page }) => {
+  // Das „ä“ ist als Byte E4 gespeichert, kein gültiges UTF-8: Ohne die Prüfung öffnete die Aufgabe mit zerstörten Umlauten.
+  const koerper = Buffer.from(JSON.stringify(linkAufgabe("Wähle den Zähler.")), "latin1");
+  await page.route("**/aufgaben/latin1.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: koerper }));
+  const f = beobachteFehler(page);
+  await startApp(page, { query: "?aufgabe=aufgaben/latin1.json" });
+  await expect(page.locator(".toast")).toContainText("nicht als UTF-8 gespeichert");
+  await expect(page.getByRole("region", { name: /Aufgabe:/ })).toHaveCount(0);
+  expect(f.fehler).toEqual([]);
+});
+
 test("Eine kaputte Aufgabendatei bringt eine verständliche Meldung und ändert nichts", async ({ page }) => {
   await startApp(page);
   const dialog = await projekteOeffnen(page);

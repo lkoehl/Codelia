@@ -33,7 +33,7 @@ import { simulatorEingaben, type SimulatorEingaben } from "./sim/inputs";
 import { aktiveBloecke } from "./blocks/program";
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu, sichereDeklarationen } from "./blocks/declarations";
 import { projektBereiche, type ProjektBereiche } from "./project/areas";
-import { entferneUnbekannteBloecke, ladeArbeitsraumSicher, pruefeArbeitsraum, UnbekannteBloeckeFehler } from "./project/workspace";
+import { entferneUnbekannteBloecke, ladeArbeitsraumSicher, pruefeArbeitsraum, UnbekannteBloeckeFehler, verlustSatz } from "./project/workspace";
 import { loescheMitWechsel } from "./project/actions";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import {
@@ -59,7 +59,9 @@ import {
   importiereDatei,
   importiereProjektsammlung,
   pruefeKodierung,
+  sammlungsMeldung,
   trenneSchonVorhandene,
+  zaehleOhneAufgabenkarte,
   type SammlungsOptionen,
   type UebersprungenesProjekt,
 } from "./project/file";
@@ -1373,28 +1375,23 @@ export default function App() {
   async function handleSammlungImportieren(datei: File, optionen: SammlungsOptionen = {}) {
     try {
       const uebersprungen: UebersprungenesProjekt[] = [];
-      const hinweise: string[] = [];
-      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen, hinweise });
+      const ohneAufgabenkarte: Projekt[] = [];
+      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen, ohneAufgabenkarte });
       // Zweimal wiederherstellen soll nicht alles verdoppeln: Was es mit gleichem Inhalt schon gibt, bleibt, wie es ist.
       const vorhandene = listeProjekte().map((eintrag) => ladeProjekt(eintrag.id)).filter((p): p is Projekt => p !== null);
       const { neu, doppelt } = trenneSchonVorhandene(gelesen, vorhandene);
       if (neu.length) speichereNeueProjekte(neu);
       setEintraege(listeProjekte());
       setDialogOffen(false);
-      const teile = [
-        neu.length === 0 && doppelt.length > 0
-          ? `Alle ${doppelt.length} Projekte sind schon da, nichts wurde doppelt angelegt.`
-          : `${neu.length} ${neu.length === 1 ? "Projekt wurde" : "Projekte wurden"} wiederhergestellt${doppelt.length ? `, ${doppelt.length} waren schon da` : ""}.`,
-      ];
-      if (uebersprungen.length) {
-        const namen = uebersprungen.slice(0, 3).map((u) => (u.name ? `„${u.name}“` : `Nr. ${u.nummer}`)).join(", ");
-        teile.push(`${uebersprungen.length} beschädigt und übersprungen: ${namen}${uebersprungen.length > 3 ? " …" : ""}.`);
+      const meldung = sammlungsMeldung({ neu: neu.length, doppelt: doppelt.length, uebersprungen, ohneKarte: zaehleOhneAufgabenkarte(neu, ohneAufgabenkarte) });
+      // Ist der Ordner „Projekte“ verbunden, gehören die neuen Projekte auch dorthin; sonst steht „Ordner ✓“ da, und die Dateien fehlen.
+      const imOrdner = await ordner.spiegleNeue(neu);
+      if (imOrdner) {
+        const ordnerMeldung = ordnerSicherungMeldung(imOrdner.geschrieben, neu.length);
+        meldung.text += ` ${ordnerMeldung.text}`;
+        if (ordnerMeldung.kind === "error") meldung.kind = "error";
       }
-      // Jeder Hinweis steht für ein Projekt, dessen Aufgabenkarte sich nicht lesen ließ (wie bei einer Einzeldatei).
-      if (hinweise.length) {
-        teile.push(`Bei ${hinweise.length} ${hinweise.length === 1 ? "Projekt fehlt" : "Projekten fehlt"} die Aufgabenkarte, weil sie sich nicht lesen ließ (vielleicht stammt sie aus einer neueren Fassung von Codelia). Das Programm selbst ist da.`);
-      }
-      setToast({ kind: uebersprungen.length || hinweise.length ? "error" : "ok", text: teile.join(" ") });
+      setToast({ kind: meldung.kind, text: meldung.text });
     } catch (fehler) {
       if (fehler instanceof UnbekannteBloeckeFehler && !optionen.unbekannteWeglassen) {
         setSammlungFrage({
@@ -1644,7 +1641,6 @@ export default function App() {
                 setName(neuerName);
                 scheduleAutosave();
               }}
-              onBlur={scheduleAutosave}
               placeholder="Projektname"
               aria-label="Projektname"
             />
@@ -2064,12 +2060,7 @@ export default function App() {
           titel={`${unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version`}
           onAbbrechen={() => setUnbekanntFrage(null)}
         >
-          {unbekanntFrage.mitverloren > 0 && (
-            <p>
-              Mit {unbekanntFrage.anzahl === 1 ? "diesem Block" : "diesen Blöcken"} gehen auch{" "}
-              {unbekanntFrage.mitverloren === 1 ? "ein bekannter Block" : `${unbekanntFrage.mitverloren} bekannte Blöcke`} verloren, die daran hingen.
-            </p>
-          )}
+          {unbekanntFrage.mitverloren > 0 && <p>{verlustSatz(unbekanntFrage.anzahl, unbekanntFrage.mitverloren)}</p>}
           <div className="dialog-aktionen">
             <button
               className="btn-primary"
