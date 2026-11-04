@@ -440,14 +440,20 @@ await pruefung('Alle Blockgrundfarben erreichen mindestens 4,5:1', () => {
 // Das prüft Sprachverhalten, ersetzt aber keine MicroPython-/Hardware-Abnahme.
 const pythonRunner = `
 import json, sys, types
+# Pixel, Ton, ServoBoard und analoge Pins: Die Attrappen tun nichts und nehmen nur ganze Zahlen (ein Fehler sonst; am Gerät nicht geprüft).
+def ganz(wert):
+    if type(wert) is not int: raise TypeError('ganze Zahl erwartet')
 result=[]
 board=types.ModuleType('calliopemini')
-board.display=types.SimpleNamespace(scroll=lambda value: result.append(str(value)), on=lambda:None, clear=lambda:None)
+board.display=types.SimpleNamespace(scroll=lambda value: result.append(str(value)), on=lambda:None, clear=lambda:None, set_pixel=lambda x, y, hell: (ganz(x), ganz(y)))
 board.pin_RGB=None
 board.pin_M0_SPEED=board.pin_M1_SPEED=types.SimpleNamespace(write_digital=lambda value:None)
 neopixel=types.ModuleType('neopixel')
 neopixel.NeoPixel=lambda *args: types.SimpleNamespace(clear=lambda:None, show=lambda:None, fill=lambda c:None)
 sys.modules['neopixel']=neopixel
+sys.modules['music']=types.SimpleNamespace(pitch=lambda hz, ms: (ganz(hz), ganz(ms)))
+sys.modules['servoboard']=types.SimpleNamespace(angle=lambda port, winkel: (ganz(port), ganz(winkel)))
+board.pin0=types.SimpleNamespace(write_analog=lambda wert: ganz(wert))
 board.sleep=lambda value: None
 board.temperature=lambda: 24
 board.button_a=types.SimpleNamespace(is_pressed=lambda: True, was_pressed=lambda: True)
@@ -520,6 +526,16 @@ const tasteBlock = (taste, modus = 'is_pressed') => ({ type: 'codelia_button_pre
 const ohneWert = () => ({ type: 'codelia_var_number_get', fields: { VAR: { id: 'va' } } });
 const mitLeererVariable = (...blocks) => mitVariable({ name: 'a', id: 'va', type: 'Zahl' },
   { type: 'codelia_var_number_declare', fields: { VAR: { id: 'va' } }, inputs: { VALUE: inp(ohneWert()) } }, ...blocks);
+// Eine Listenvariable ohne Wert: Ihr Startwert liest sich selbst, bevor sie belegt ist (das Board hat dort None).
+const listeOhneWert = () => ({ type: 'codelia_var_list_get', fields: { VAR: { id: 'vl' } } });
+const mitLeererListe = (...blocks) => mitVariable({ name: 'L', id: 'vl', type: 'Liste' },
+  { type: 'codelia_list_declare', fields: { VAR: { id: 'vl' } }, inputs: { VALUE: inp(listeOhneWert()) } }, ...blocks);
+const zufallBlock = (von, bis) => ({ type: 'math_random_int', inputs: { FROM: inp(von), TO: inp(bis) } });
+const ersterText = t => listeGet(listText(t), num(0));
+const pixelBlock = (x, y) => ({ type: 'codelia_set_pixel', fields: { STATUS: 'AN' }, inputs: { X: inp(x), Y: inp(y) } });
+const tonBlock = (hz, ms) => ({ type: 'codelia_tone', inputs: { FREQUENZ: inp(hz), DAUER: inp(ms) } });
+const servoBlock = winkel => ({ type: 'codelia_servoboard_winkel', fields: { PORT: '15' }, inputs: { WINKEL: inp(winkel) } });
+const pinAnalogBlock = wert => ({ type: 'codelia_pin_write_analog', fields: { PIN: '0' }, inputs: { WERT: inp(wert) } });
 // Feste Erwartungen: Beide Seiten müssen nicht nur übereinstimmen, sondern das Richtige zeigen.
 const ERWARTET = {
   'Rundung genau auf halber Stelle: 1/32': ['0.0312'], 'Rundung genau auf halber Stelle: 3/32': ['0.0938'],
@@ -543,6 +559,13 @@ const ERWARTET = {
   'Zählschleife mit Kommazahlen': ['1', '2', '3', '4', '4'], 'Zählschleife mit Start gleich Ende': ['5', '5'],
   'Funktion ändert eine Variable': ['1', '2', '3'], 'Funktion ruft Funktion auf': ['7', '8', '7', '8'],
   'Listenindex mit Kommazahl': ['8'], 'Wiederholung mit Kommazahl': ['7', '7'], 'Wahrheitswert-Variable': ['9'],
+  'Zufall: beide Grenzen nach int() gleich': ['4'], 'Zufall: Grenzen aus Divisionen': ['4'], 'Zufall: Grenzen als Zahltext': ['3'],
+  'Zufall: vertauschte Grenzen liegen dazwischen': ['1', '1'], 'Zufall: vertauschte Kommazahlen liegen dazwischen': ['1', '1'],
+  'Pixel: Zahltext aus einer Liste': ['1'], 'Pixel: Kommazahl wird abgeschnitten': ['1'],
+  'Ton: Zahltext aus einer Liste': ['1'], 'Servo: Zahltext aus einer Liste': ['1'], 'Servo: Kommazahl wird abgeschnitten': ['1'],
+  'Pin analog: Zahltext aus einer Liste': ['1'], 'Pin analog: Kommazahl wird abgeschnitten': ['1'],
+  'Listenposition: Zahltext aus einer Liste': ['8'],
+  'Liste ohne Wert: „ist leer“ läuft weiter': ['1'],
 };
 const runtimeCases = [
   ['Funktion ändert eine Variable', zaehlerFunktion],
@@ -629,6 +652,50 @@ const runtimeCases = [
   ['Runden: ganze Zahl bleibt', program(show(runde('ROUND', 5)))],
   ['Zahl aus Text mit einer Zahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(7), num(0))) } }))],
   ['Zahl aus Text mit einer Kommazahl aus der Liste', program(show({ type: 'codelia_to_number', inputs: { VALUE: inp(listeGet(list(2.9), num(0))) } }))],
+  // Zufallszahl: Das Ergebnis hängt nur dann nicht vom Zufall ab, wenn beide Grenzen nach int() gleich sind;
+  // sonst gilt die Eigenschaft „liegt zwischen den Grenzen“ (zwei Abfragen, jede mit eigenem Wurf).
+  ['Zufall: beide Grenzen nach int() gleich', program(show(zufallBlock(num(4), num(4.9))))],
+  ['Zufall: Grenzen aus Divisionen', program(show(zufallBlock(div(8, 2), num(4))))],
+  ['Zufall: Grenzen als Zahltext', program(show(zufallBlock(ersterText('3'), ersterText('3'))))],
+  ['Zufall: vertauschte Grenzen liegen dazwischen', program(
+    wennZeige(vergleich('GTE', zufallBlock(num(5), num(3)), num(3))), wennZeige(vergleich('LTE', zufallBlock(num(5), num(3)), num(5))))],
+  ['Zufall: vertauschte Kommazahlen liegen dazwischen', program(
+    wennZeige(vergleich('GTE', zufallBlock(div(11, 2), num(3.5)), num(3))), wennZeige(vergleich('LTE', zufallBlock(div(11, 2), num(3.5)), num(5))))],
+  ['Zufall: „abc“ als untere Grenze ist ein Fehler', program(show(zufallBlock(ersterText('abc'), num(3))))],
+  ['Zufall: „1.5“ als obere Grenze ist ein Fehler', program(show(zufallBlock(num(1), ersterText('1.5'))))],
+  ['Zufall: Variable ohne Wert als Grenze ist ein Fehler', mitLeererVariable(show(zufallBlock(ohneWert(), num(3))))],
+  // Ganze Zahlen in Eingängen: Das Board setzt int() um den Wert; ein Text aus einer Liste muss eine ganze Zahl sein.
+  ['Pixel: „1.5“ aus einer Liste ist ein Fehler', program(pixelBlock(ersterText('1.5'), num(0)), show(num(1)))],
+  ['Pixel: „0x1“ aus einer Liste ist ein Fehler', program(pixelBlock(num(0), ersterText('0x1')), show(num(1)))],
+  ['Pixel: leerer Text aus einer Liste ist ein Fehler', program(pixelBlock(ersterText(''), num(0)), show(num(1)))],
+  ['Pixel: „1e0“ aus einer Liste ist ein Fehler', program(pixelBlock(ersterText('1e0'), num(0)), show(num(1)))],
+  ['Pixel: Zahltext aus einer Liste', program(pixelBlock(ersterText('2'), ersterText('3')), show(num(1)))],
+  ['Pixel: Kommazahl wird abgeschnitten', program(pixelBlock(div(3, 2), num(0)), show(num(1)))],
+  ['Pixel: Variable ohne Wert ist ein Fehler', mitLeererVariable(pixelBlock(ohneWert(), num(0)), show(num(1)))],
+  ['Ton: „1.5“ aus einer Liste als Tonhöhe ist ein Fehler', program(tonBlock(ersterText('1.5'), num(1)), show(num(1)))],
+  ['Ton: leerer Text aus einer Liste als Tonhöhe ist ein Fehler', program(tonBlock(ersterText(''), num(1)), show(num(1)))],
+  ['Ton: „1.5“ aus einer Liste als Dauer ist ein Fehler', program(tonBlock(num(440), ersterText('1.5')), show(num(1)))],
+  ['Ton: Zahltext aus einer Liste', program(tonBlock(ersterText('440'), ersterText('1')), show(num(1)))],
+  ['Servo: „1.5“ aus einer Liste ist ein Fehler', program(servoBlock(ersterText('1.5')), show(num(1)))],
+  ['Servo: „0x1“ aus einer Liste ist ein Fehler', program(servoBlock(ersterText('0x1')), show(num(1)))],
+  ['Servo: Zahltext aus einer Liste', program(servoBlock(ersterText('90')), show(num(1)))],
+  ['Servo: Kommazahl wird abgeschnitten', program(servoBlock(div(181, 2)), show(num(1)))],
+  ['Pin analog: „1.5“ aus einer Liste ist ein Fehler', program(pinAnalogBlock(ersterText('1.5')), show(num(1)))],
+  ['Pin analog: „1e0“ aus einer Liste ist ein Fehler', program(pinAnalogBlock(ersterText('1e0')), show(num(1)))],
+  ['Pin analog: Zahltext aus einer Liste', program(pinAnalogBlock(ersterText('5')), show(num(1)))],
+  ['Pin analog: Kommazahl wird abgeschnitten', program(pinAnalogBlock(div(11, 2)), show(num(1)))],
+  ['Listenposition: Zahltext aus einer Liste', program(show(listeGet(list(3, 8), ersterText('1'))))],
+  ['Listenposition: „1.5“ aus einer Liste ist ein Fehler', program(show(listeGet(list(3, 8), ersterText('1.5'))))],
+  ['Listenposition: leerer Text aus einer Liste ist ein Fehler', program(show(listeGet(list(3, 8), ersterText(''))))],
+  // Listenvariable ohne Wert: Länge und anhängen brechen auch auf dem Board ab (nur der Simulator sagt es auf Deutsch);
+  // „ist leer“ ist dort `not None`, also wahr, und läuft weiter.
+  ['Liste ohne Wert: Länge ist ein Fehler', mitLeererListe(show({ type: 'codelia_list_length', inputs: { LISTE: inp(listeOhneWert()) } }))],
+  ['Liste ohne Wert: anhängen ist ein Fehler', mitLeererListe({ type: 'codelia_list_append', inputs: { LISTE: inp(listeOhneWert()), WERT: inp(num(1)) } }, show(num(1)))],
+  // Lesen, setzen und entfernen laufen über dieselbe Prüfung der Listenposition: Ohne Wert gibt es deutsch einen SimFehler, nie einen TypeError.
+  ['Liste ohne Wert: eine Position lesen ist ein Fehler', mitLeererListe(show(listeGet(listeOhneWert(), num(0))))],
+  ['Liste ohne Wert: eine Position setzen ist ein Fehler', mitLeererListe({ type: 'codelia_list_set', inputs: { LISTE: inp(listeOhneWert()), INDEX: inp(num(0)), WERT: inp(num(1)) } }, show(num(1)))],
+  ['Liste ohne Wert: eine Position entfernen ist ein Fehler', mitLeererListe({ type: 'codelia_list_remove', inputs: { LISTE: inp(listeOhneWert()), INDEX: inp(num(0)) } }, show(num(1)))],
+  ['Liste ohne Wert: „ist leer“ läuft weiter', mitLeererListe(wennZeige({ type: 'codelia_list_is_empty', inputs: { LISTE: inp(listeOhneWert()) } }))],
 ];
 globalThis.window = {clearTimeout, setTimeout};
 globalThis.requestAnimationFrame = () => 1;
@@ -1712,10 +1779,47 @@ await pruefung('Taste A+B: Der Block bietet A+B an, und der Python-Text braucht 
   try {
     const python = generatePython(ws);
     assert.match(python, /\(button_a\.is_pressed\(\) and button_b\.is_pressed\(\)\)/);
-    assert.match(python, /\(button_a\.was_pressed\(\) & button_b\.was_pressed\(\)\)/, 'beide Zeiger werden verbraucht, auch wenn A allein gedrückt wurde');
+    assert.match(python, /bool\(button_a\.was_pressed\(\) & button_b\.was_pressed\(\)\)/, 'beide Zeiger werden verbraucht, auch wenn A allein gedrückt wurde');
     const block = ws.getBlocksByType('codelia_button_pressed')[0];
     const optionen = block.getField('BUTTON').getOptions().map(([text, wert]) => `${text}=${wert}`);
     assert.deepEqual(optionen, ['A=a', 'B=b', 'A+B=ab']);
+  } finally { ws.dispose(); }
+});
+
+await pruefung('Zufallszahl: Das Board schneidet die Grenzen mit int() ab und tauscht sie; der Simulator tut dasselbe mit dem festgelegten Zufall', () => {
+  const ws = arbeitsraum(program(show(zufallBlock(num(1), num(6)))));
+  const ohne = arbeitsraum(program(show(num(1))));
+  try {
+    const python = generatePython(ws);
+    assert.match(python, /display\.scroll\(text_von\(zufall\(1, 6\)\)\)/);
+    assert.match(python, /def zufall\(von, bis\):\n    von = int\(von\)\n    bis = int\(bis\)\n    if von > bis:\n        von, bis = bis, von\n    return random\.randint\(von, bis\)\n/);
+    assert.match(python, /^import random$/m, 'random.randint braucht den Import');
+    assert.doesNotMatch(python, /randint\(1, 6\)/);
+    assert.doesNotMatch(generatePython(ohne), /zufall|random/, 'ohne Zufallsblock keine Hilfsfunktion und kein Import');
+  } finally { ws.dispose(); ohne.dispose(); }
+  const m = new Maschine();
+  try {
+    m.zufallsquelle = () => 0;
+    assert.equal(m.zufallszahl(2, 5), 2);
+    assert.equal(m.zufallszahl(5, 2), 2, 'vertauschte Grenzen');
+    assert.equal(m.zufallszahl(5.9, 2.1), 2, 'Nachkommastellen fallen weg');
+    m.zufallsquelle = () => 0.999999;
+    assert.equal(m.zufallszahl(2, 5), 5);
+    assert.equal(m.zufallszahl(5, 2), 5);
+    assert.equal(m.zufallszahl(-3, -3), -3);
+    assert.throws(() => m.zufallszahl('abc', 3), e => e instanceof SimFehler && /keine ganze Zahl/.test(e.message));
+  } finally { m.ausFunknetzEntfernen(); }
+});
+await pruefung('Zufallszahl: Eine Variable namens „zufall“ überdeckt die Hilfsfunktion nicht', () => {
+  const programm = mitVariable({ name: 'zufall', id: 'vz', type: 'Zahl' },
+    { type: 'codelia_var_number_declare', fields: { VAR: { id: 'vz' } }, inputs: { VALUE: inp(zufallBlock(num(7), num(7))) } },
+    show({ type: 'codelia_var_number_get', fields: { VAR: { id: 'vz' } } }));
+  const ws = arbeitsraum(programm);
+  try {
+    const python = generatePython(ws);
+    assert.match(python, /\bzufall2 = zufall\(7, 7\)/);
+    const ergebnis = JSON.parse(execFileSync('python3', ['-c', pythonRunner], { input: python, encoding: 'utf8', timeout: 5000 }));
+    assert.deepEqual(ergebnis, { result: ['7'], error: null });
   } finally { ws.dispose(); }
 });
 

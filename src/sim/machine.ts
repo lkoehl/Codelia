@@ -20,7 +20,7 @@ import {
 } from "./audio";
 import { Funknetz, type FunkEmpfaenger } from "./radio";
 import { SimFehler } from "./errors";
-import { anzeigeText, elementAlsText, funkText, ganzeZahl, listeLesen, listeSetzen, listeEntfernen, rechne, rest, runden, vergleiche, zahlAlsText, zahlAusText, zeigeVariable, type VariablenAnzeige } from "./values";
+import { anzeigeText, elementAlsText, funkText, ganzeZahl, listeAnhaengen, listeIstLeer, listeLaenge, listeLesen, listeSetzen, listeEntfernen, rechne, rest, runden, vergleiche, zahlAlsText, zahlAusText, zeigeVariable, zufallszahl, type VariablenAnzeige } from "./values";
 export { SimFehler } from "./errors";
 
 /** Wird geworfen, sobald jemand auf „Stopp" drückt. Kein Fehler des Kindes. */
@@ -440,8 +440,9 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   setzePunkt(x: number, y: number, helligkeit: number): void {
-    const sx = Math.trunc(Number(x));
-    const sy = Math.trunc(Number(y));
+    // Wie display.set_pixel(int(x), int(y), …) auf dem Board: Ein Text aus einer Liste muss eine ganze Zahl sein.
+    const sx = ganzeZahl(x);
+    const sy = ganzeZahl(y);
     if (!(sx >= 0 && sx <= 4 && sy >= 0 && sy <= 4)) {
       throw new SimFehler(
         `Der Punkt ${sx}/${sy} liegt nicht auf der Matrix — X und Y gehen von 0 bis 4.`,
@@ -490,6 +491,14 @@ export class Maschine implements FunkEmpfaenger {
     else for (let i = start; i >= ende; i -= weite) yield i;
   }
 
+  /** Woher der Zufall kommt (0 bis unter 1). Nur Tests ersetzen es, damit eine Zufallszahl vorhersagbar ist. */
+  zufallsquelle: () => number = Math.random;
+
+  /** „Ganzzahlige Zufallszahl zwischen a und b“ wie zufall() auf dem Board: int() auf beide Grenzen, vertauschte Grenzen sind erlaubt. */
+  zufallszahl(von: unknown, bis: unknown): number {
+    return zufallszahl(von, bis, this.zufallsquelle);
+  }
+
   /** Ganze Zahl wie int() in Python: Nachkommastellen fallen weg, ein Text muss eine ganze Zahl sein. */
   ganz(wert: unknown): number {
     return ganzeZahl(wert);
@@ -498,6 +507,9 @@ export class Maschine implements FunkEmpfaenger {
   readonly listeLesen = listeLesen;
   readonly listeSetzen = listeSetzen;
   readonly listeEntfernen = listeEntfernen;
+  readonly listeLaenge = listeLaenge;
+  readonly listeAnhaengen = listeAnhaengen;
+  readonly listeIstLeer = listeIstLeer;
   readonly rechne = rechne;
   readonly vergleiche = vergleiche;
   readonly rest = rest;
@@ -673,11 +685,14 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   async ton(hz: number, ms: number): Promise<void> {
-    this.klang = `${Math.trunc(Number(hz))} Hz`;
+    // Wie music.pitch(int(hz), int(ms)): Beide Werte werden geprüft, bevor der Ton beginnt.
+    const frequenz = ganzeZahl(hz);
+    const dauer = ganzeZahl(ms);
+    this.klang = `${frequenz} Hz`;
     this.geaendert();
     try {
-      this.lautsprecher.an(Number(hz));
-      await this.schlafe(Number(ms));
+      this.lautsprecher.an(frequenz);
+      await this.schlafe(dauer);
     } finally {
       this.lautsprecher.aus();
       this.klang = null;
@@ -790,7 +805,7 @@ export class Maschine implements FunkEmpfaenger {
 
   servoWinkel(anschluss: number, winkel: number): void {
     const index = this.servoIndex(anschluss);
-    const begrenzt = Math.max(0, Math.min(180, Math.trunc(Number(winkel))));
+    const begrenzt = Math.max(0, Math.min(180, ganzeZahl(winkel)));
     this.servos = this.servos.map((servo, i) =>
       i === index ? { ...servo, winkel: begrenzt, tempo: 0, art: "winkel" } : servo,
     );
@@ -833,7 +848,7 @@ export class Maschine implements FunkEmpfaenger {
   }
 
   pinSchreibeAnalog(nummer: number, wert: number): void {
-    const zahl = Math.trunc(Number(wert));
+    const zahl = ganzeZahl(wert);
     if (!(zahl >= 0 && zahl <= 1023)) {
       throw new SimFehler(
         `${zahl} ist als Pin-Wert nicht erlaubt — er muss zwischen 0 und 1023 liegen.`,

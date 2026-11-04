@@ -2,14 +2,17 @@ import { SimFehler } from "./errors";
 
 const FEHLT_WERT = "Eine Variable hat noch keinen Wert. Gib ihr zuerst einen Wert.";
 
-function listenIndex(liste: unknown, index: unknown): { liste: unknown[]; index: number } {
+/** Eine Liste, die da ist: ohne Wert (Startwert vor der Deklaration) und alles andere als eine Liste ist ein Fehler. */
+function pruefeListe(liste: unknown): unknown[] {
+  if (istOhneWert(liste)) throw new SimFehler(FEHLT_WERT);
   if (!Array.isArray(liste)) throw new SimFehler("Dieser Block braucht eine Liste.");
-  // Wie int() in Python: 2.7 meint Position 2.
-  const roh = typeof index === "boolean" ? Number(index) : index;
-  if (typeof roh !== "number" || Number.isNaN(roh)) {
-    throw new SimFehler("Die Position in einer Liste muss eine Zahl sein.");
-  }
-  const zahl = Math.trunc(roh);
+  return liste;
+}
+
+function listenIndex(listeWert: unknown, index: unknown): { liste: unknown[]; index: number } {
+  const liste = pruefeListe(listeWert);
+  // Wie int() in Python: 2.7 meint Position 2, der Text „1“ Position 1, „1.5“ ist ein Fehler.
+  const zahl = ganzeZahl(index);
   const position = zahl < 0 ? liste.length + zahl : zahl;
   if (position < 0 || position >= liste.length) {
     throw new SimFehler(liste.length === 0
@@ -32,6 +35,32 @@ export function listeSetzen(liste: unknown, index: unknown, wert: unknown): void
 export function listeEntfernen(liste: unknown, index: unknown): void {
   const ziel = listenIndex(liste, index);
   ziel.liste.splice(ziel.index, 1);
+}
+
+/** len(liste): Eine Liste ohne Wert ist auch auf dem Board ein Fehler (None hat keine Länge). */
+export function listeLaenge(liste: unknown): number {
+  return pruefeListe(liste).length;
+}
+
+/** liste.append(wert): Auf None bricht das Board ab. */
+export function listeAnhaengen(liste: unknown, wert: unknown): void {
+  pruefeListe(liste).push(wert);
+}
+
+/** `not liste`: Auch eine Liste ohne Wert (None) gilt auf dem Board als leer, das Programm läuft weiter. */
+export function listeIstLeer(liste: unknown): boolean {
+  return istOhneWert(liste) || (Array.isArray(liste) && liste.length === 0);
+}
+
+/**
+ * Ganzzahlige Zufallszahl wie die Hilfsfunktion zufall() auf dem Board: Beide Grenzen werden wie mit int()
+ * abgeschnitten, vertauschte Grenzen getauscht. `zufall` liefert eine Zahl von 0 bis unter 1 (für Tests festlegbar).
+ */
+export function zufallszahl(von: unknown, bis: unknown, zufall: () => number): number {
+  let klein = ganzeZahl(von);
+  let gross = ganzeZahl(bis);
+  if (klein > gross) [klein, gross] = [gross, klein];
+  return Math.floor(zufall() * (gross - klein + 1)) + klein;
 }
 
 /**

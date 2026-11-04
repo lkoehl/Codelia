@@ -16,11 +16,18 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 - **Zahl zu Text:** ganze Zahlen ohne `.0` (`6 / 2` zeigt „3“), sonst auf vier Stellen gerundet
   (`1 / 3` zeigt „0.3333“). Auf dem Board übernimmt das die Hilfsfunktion `text_von()`, im
   Simulator `machine.text()`. Beide stehen in `scripts/regressioncheck.mjs` nebeneinander.
-- **Ganze Zahlen:** Wartezeit, Pixel, Listenposition, Funkgruppe, Tonhöhe, Servowinkel und die
-  Anzahl von Wiederholungen schneiden Nachkommastellen ab (`int()`), wie Python es täte.
-  Das Board würde dort sonst mit einem Fehler abbrechen. Steckt dort ein Text aus einer Liste,
-  muss er eine ganze Zahl sein (`"12"` geht, `"1.5"` und leerer Text nicht); „nan“, unendlich und
-  eine Variable ohne Wert sind ein Fehler, auf dem Board und im Simulator.
+- **Ganze Zahlen:** Wartezeit, Pixel, Listenposition, Funkgruppe, Tonhöhe, Servowinkel, Pin-Wert,
+  die Anzahl von Wiederholungen und die Grenzen der Zufallszahl schneiden Nachkommastellen ab
+  (`int()`), wie Python es täte. Das Board würde dort sonst mit einem Fehler abbrechen. Steckt dort
+  ein Text aus einer Liste, muss er eine ganze Zahl sein (`"12"` geht, `"1.5"`, `"0x1"`, `"1e0"` und
+  leerer Text nicht); „nan“, unendlich und eine Variable ohne Wert sind ein Fehler, auf dem Board und
+  im Simulator.
+- **Zufallszahl:** „Ganzzahlige Zufallszahl zwischen a und b“ schneidet beide Grenzen ab und tauscht
+  sie, wenn a größer als b ist (5 und 3 geben eine Zahl von 3 bis 5; 12 ÷ 2 ist als Grenze 6, nicht
+  ein Fehler). Auf dem Board übernimmt das die Hilfsfunktion `zufall()` im Programm, im Simulator
+  `zufallszahl()` in `values.ts`. Pythons `random.randint` allein bricht bei vertauschten Grenzen und
+  bei Kommazahlen ab (in CPython belegt, auf dem Board nicht am Gerät geprüft). Die Hilfsfunktion
+  `zufall()` ist ebenfalls nicht am Gerät geprüft.
 - **Text zu Zahl:** `Zahl aus Text` versteht „42“, „3.5“ und „1_000“ (Unterstriche zwischen Ziffern).
   Alles andere ist ein Fehler („…ist keine Zahl“), auf dem Board und im Simulator.
 - **Vergleiche:** Zahlen und Wahrheitswerte zählen nach Wert (`wahr = 1`), Texte nach Zeichen, Listen
@@ -29,14 +36,18 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
   deutscher Satz („Eine Zahl und ein Text lassen sich nicht der Größe nach vergleichen.“).
 - **Fehlende Werte:** Eine Variable, die noch keinen Wert hat (ein Startwert liest sie vor ihrer
   Deklaration), ist beim Rechnen, Vergleichen, Warten, als Farbe und in „zeige Text“ ein Fehler. Der
-  Simulator sagt „Eine Variable hat noch keinen Wert“, statt mit „NaN“ weiterzulaufen.
+  Simulator sagt „Eine Variable hat noch keinen Wert“, statt mit „NaN“ weiterzulaufen. Bei einer Liste
+  ohne Wert gilt dasselbe für „Länge“ und „hinzufügen“; „ist leer“ ist dort wahr und das Programm läuft
+  weiter, wie `not None` auf dem Board.
 - **Rest und Runden:** „Rest von a ÷ b“ hat das Vorzeichen des Teilers (−7 Rest 3 ist 2), Teilen durch 0
   ist ein Fehler. „Runden“ rundet wie in der Schule (2,5 wird 3, −2,5 wird −3), nicht wie Pythons
   `round()` zur geraden Zahl; „aufrunden“ und „abrunden“ gehen zur nächsten ganzen Zahl nach oben und
   unten. Das Ergebnis ist eine ganze Zahl. Auf dem Board sind es die Hilfsfunktionen `runde()`,
   `aufrunden()` und `abrunden()` im Programm, im Simulator `rest()` und `runden()` in `values.ts`.
 - **Taste A+B:** gilt nur, wenn beide Tasten zugleich gedrückt sind. „Wurde gedrückt“ fragt beide
-  Tasten ab (auf dem Board mit `&` statt `and`), damit keine Taste für später stehen bleibt.
+  Tasten ab (auf dem Board mit `&` statt `and`), damit keine Taste für später stehen bleibt. Das
+  `bool(…)` darum macht sicher einen Wahrheitswert daraus: `&` zweier Wahrheitswerte ergibt in
+  MicroPython vermutlich die Zahl 0 oder 1, als Text „1“ statt „True“ (nicht am Gerät geprüft).
 - **Funk** sendet nur Text, höchstens 29 Bytes (Umlaute zählen doppelt); der Rest wird abgeschnitten,
   laut Firmware-Quelltext (`drv_radio.c`), am Gerät nicht geprüft.
 - **Listen als Text:** Texte mit Anführungszeichen wie in Python (`['a']`, bei einem Apostroph `["it's"]`,
@@ -53,8 +64,7 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 - Neuer Typ: `src/blocks/typBloecke.ts` (Blöcke), `typedVariables.ts` (Felder), `declarations.ts`
   (Deklaration, Startwert), beide Generatoren, `VARIABLEN_ABSCHNITTE` in `App.tsx`, danach in
   `scripts/blockcheck.mjs` und einen Laufzeitfall in `scripts/regressioncheck.mjs`.
-- Noch nicht umgesetzt: den Typ einer vorhandenen Variablen ändern (heute: neue Variable anlegen),
-  Runden und Rest als eigene Blöcke.
+- Noch nicht umgesetzt: den Typ einer vorhandenen Variablen ändern (heute: neue Variable anlegen).
 
 ## Bekannte Abweichungen zwischen Board und Simulator
 

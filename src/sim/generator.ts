@@ -50,6 +50,13 @@ javascriptGenerator.forBlock["logic_compare"] = (block) => {
   return [`${M}.vergleiche(${JSON.stringify(block.getFieldValue("OP"))}, ${a}, ${b})`, Order.FUNCTION_CALL];
 };
 
+// Blocklys Zufallszahl tauscht zwar die Grenzen, nimmt aber Kommazahlen und Text hin; das Board schneidet sie mit int() ab.
+javascriptGenerator.forBlock["math_random_int"] = (block) => {
+  const von = javascriptGenerator.valueToCode(block, "FROM", Order.NONE) || "0";
+  const bis = javascriptGenerator.valueToCode(block, "TO", Order.NONE) || "0";
+  return [`${M}.zufallszahl(${von}, ${bis})`, Order.FUNCTION_CALL];
+};
+
 javascriptGenerator.forBlock["text_join"] = (block) => {
   const teile = block.inputList.filter((input) => /^ADD\d+$/.test(input.name))
     .map((input) => javascriptGenerator.valueToCode(block, input.name, Order.NONE) || "''");
@@ -164,20 +171,20 @@ javascriptGenerator.forBlock["codelia_wait"] = (block) => {
 
 javascriptGenerator.forBlock["codelia_list_append"] = (block) => {
   const liste =
-    javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
+    javascriptGenerator.valueToCode(block, "LISTE", Order.NONE) || "[]";
   const wert =
     javascriptGenerator.valueToCode(block, "WERT", Order.NONE) || "null";
-  return `${liste}.push(${wert});\n`;
+  return `${M}.listeAnhaengen(${liste}, ${wert});\n`;
 };
 
 javascriptGenerator.forBlock["codelia_list_length"] = (block) => {
-  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
-  return [`${liste}.length`, Order.MEMBER];
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.NONE) || "[]";
+  return [`${M}.listeLaenge(${liste})`, Order.FUNCTION_CALL];
 };
 
 javascriptGenerator.forBlock["codelia_list_is_empty"] = (block) => {
-  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.MEMBER) || "[]";
-  return [`${liste}.length === 0`, Order.EQUALITY];
+  const liste = javascriptGenerator.valueToCode(block, "LISTE", Order.NONE) || "[]";
+  return [`${M}.listeIstLeer(${liste})`, Order.FUNCTION_CALL];
 };
 
 javascriptGenerator.forBlock["codelia_list_get"] = (block) => {

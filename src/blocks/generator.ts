@@ -36,6 +36,16 @@ pythonGenerator.forBlock["math_round"] = (block) => {
   return [`${funktion}(${zahl})`, Order.FUNCTION_CALL];
 };
 
+// Blocklys random.randint(a, b) bricht in CPython bei a > b und bei Kommazahlen ab (12 / 2 ist 6.0; auf dem Board nicht am Gerät
+// geprüft); zufall() schneidet ab und tauscht.
+pythonGenerator.forBlock["math_random_int"] = (block) => {
+  const von = pythonGenerator.valueToCode(block, "FROM", Order.NONE) || "0";
+  const bis = pythonGenerator.valueToCode(block, "TO", Order.NONE) || "0";
+  // Wie der Standardblock: Die Hilfsfunktion braucht random, und der Import läuft durch pruefeImporte.
+  (pythonGenerator as unknown as { definitions_: Record<string, string> }).definitions_["import_random"] = "import random";
+  return [`zufall(${von}, ${bis})`, Order.FUNCTION_CALL];
+};
+
 pythonGenerator.forBlock["codelia_forever"] = (block) => {
   const body = pythonGenerator.statementToCode(block, "DO") || "    pass\n";
   return "while True:\n" + body;
@@ -125,9 +135,11 @@ pythonGenerator.forBlock["codelia_button_pressed"] = (block) => {
   const button = block.getFieldValue("BUTTON");
   const mode = block.getFieldValue("MODE");
   // A+B: beide Tasten zugleich. Bei „wurde gedrückt“ mit &, damit beide Tasten abgefragt werden: Ein „and“ ließe die
-  // zweite aus, wenn die erste nicht gedrückt wurde, und ihr „wurde gedrückt“ bliebe für später stehen.
+  // zweite aus, wenn die erste nicht gedrückt wurde, und ihr „wurde gedrückt“ bliebe für später stehen. bool() darum,
+  // weil & zweier Wahrheitswerte in MicroPython vermutlich eine Zahl (0 oder 1) ergibt und als Text „1“ statt „True“
+  // erschiene (nicht am Gerät geprüft).
   if (button === "ab") {
-    return [mode === "was_pressed" ? `(button_a.was_pressed() & button_b.was_pressed())` : `(button_a.is_pressed() and button_b.is_pressed())`, Order.ATOMIC];
+    return [mode === "was_pressed" ? `bool(button_a.was_pressed() & button_b.was_pressed())` : `(button_a.is_pressed() and button_b.is_pressed())`, Order.ATOMIC];
   }
   return [`button_${button}.${mode}()`, Order.ATOMIC];
 };
@@ -436,6 +448,13 @@ const ZAHLEN_HILFEN: [string, string][] = [
     "    if von <= bis:\n" +
     "        return range(von, bis + 1, schritt)\n" +
     "    return range(von, bis - 1, -schritt)\n"],
+  // Ganzzahlige Zufallszahl: int() auf beide Grenzen (randint nimmt keine Kommazahlen) und Tausch bei von > bis.
+  ["zufall(", "def zufall(von, bis):\n" +
+    "    von = int(von)\n" +
+    "    bis = int(bis)\n" +
+    "    if von > bis:\n" +
+    "        von, bis = bis, von\n" +
+    "    return random.randint(von, bis)\n"],
   // Runden wie in der Schule: 2,5 wird 3 und −2,5 wird −3 (Pythons round() ginge zur geraden Zahl: 2).
   ["runde(", "def runde(x):\n" +
     "    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)\n"],

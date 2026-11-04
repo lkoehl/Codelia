@@ -28,7 +28,7 @@ const BOARD_NAMEN = [
   "pin_M1_SPEED", "pin_A1_RX", "pin_touched", "pin_read_digital",
   "pin_read_analog", "pin_write_digital", "pin_write_analog",
   "rgb_leds", "motor_tempo", "funk_nachricht_aktualisieren",
-  "funk_nachricht_lesen", "funk_nachricht", "servoboard", "scd40", "ultraschallsensor", "bodenfeuchte", "text_von", "zahl_aus_text", "zaehle", "Number", "calliopemini", "microbit",
+  "funk_nachricht_lesen", "funk_nachricht", "servoboard", "scd40", "ultraschallsensor", "bodenfeuchte", "text_von", "zahl_aus_text", "zaehle", "zufall", "Number", "calliopemini", "microbit",
   // Schlüsselwörter, die Blocklys Liste für Python noch nicht kennt (MicroPython versteht async/await).
   "async", "await",
 ];
