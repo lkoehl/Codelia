@@ -26,58 +26,21 @@ import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
 import { aktualisiereVariablenbereich, fuegeDeklarationHinzu } from "./blocks/declarations";
-import { UnbekannteBloeckeFehler, verlustSatz } from "./project/workspace";
 import { updateOrphanBlocks } from "./blocks/orphans";
-import {
-  FORMAT_VERSION,
-  aenderungszeitFuerAbzug,
-  sucheAufgabenProjekt,
-  freierName,
-  listeProjekte,
-  ladeProjekt,
-  neueId,
-  speichereNeueProjekte,
-  type Projekt,
-} from "./project/storage";
-import {
-  SammlungBeschaedigtFehler,
-  exportiereProjekt,
-  exportiereProjektsammlung,
-  importiereDatei,
-  importiereProjektsammlung,
-  pruefeKodierung,
-  sammlungsMeldung,
-  trenneSchonVorhandene,
-  zaehleOhneAufgabenkarte,
-  type SammlungsOptionen,
-  type UebersprungenesProjekt,
-} from "./project/file";
+import { listeProjekte } from "./project/storage";
 import { useOrdner } from "./project/useOrdner";
-import { ordnerSicherungMeldung } from "./project/ordner";
-import { leseKuerzel, letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
-import { istAnderswoOffen } from "./project/sperre";
+import { letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { VariablenDialog } from "./project/VariablenDialog";
-import { aufgabeAusBeispiel, type Beispielprogramm } from "./project/examples";
 import { HEX_KNOPF, HEX_SYMBOL } from "./device/bezeichnungen";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
-import { FrageDialog } from "./ui/FrageDialog";
-import { kleinerBildschirm } from "./ui/bildschirm";
 import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
-import { AufgabeErstellenDialog } from "./project/AufgabeErstellenDialog";
-import {
-  liesAufgabeDatei,
-  projektAusAufgabe,
-  schraenktEin,
-  speichereAufgabeAlsDatei,
-  type AufgabenEntwurf,
-  type AufgabenInfo,
-} from "./project/aufgabe";
+import { schraenktEin } from "./project/aufgabe";
 import { SerialMonitor } from "./device/SerialMonitor";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
@@ -95,6 +58,11 @@ import { useProjektStand } from "./project/useProjektStand";
 import { useCodeVorschau } from "./editor/useCodeVorschau";
 import { useAutospeichern } from "./project/useAutospeichern";
 import { useProjektSitzung } from "./project/useProjektSitzung";
+import { useAufgabenAblauf } from "./project/useAufgabenAblauf";
+import { AufgabeDialoge } from "./project/AufgabeDialoge";
+import { useProjektImport } from "./project/useProjektImport";
+import { ProjektFragen } from "./project/ProjektFragen";
+import { useProjektSicherung } from "./project/useProjektSicherung";
 import { useFremdaenderungen, useSicherungsTipp, useSpeichernBeimVerlassen } from "./project/speicherWirkungen";
 
 initialisiereBlockly();
@@ -119,8 +87,8 @@ export default function App() {
   const {
     projektId, name, eintraege, setEintraege,
     erweiterungen, setErweiterungen, zusatzbereiche, setZusatzbereiche,
-    stufe, setStufe, aufgabe, setAufgabe, aufgabeOffen, setAufgabeOffen,
-    aktuellRef, wechseltRef, dirtyRef, bearbeitetRef, revRef, stufeRef, aufgabeRef, bereicheRef,
+    stufe, setStufe, aufgabe, aufgabeOffen, setAufgabeOffen,
+    wechseltRef, dirtyRef, bearbeitetRef,
   } = stand;
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
   const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
@@ -129,15 +97,8 @@ export default function App() {
   const [variablenName, setVariablenName] = useState("");
   const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
   const schmal = useSchmalerBildschirm();
-  const [zuruecksetzenFrage, setZuruecksetzenFrage] = useState(false);
-  const [aufgabeDialogOffen, setAufgabeDialogOffen] = useState(false);
   const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
-  const [importFrage, setImportFrage] = useState<Projekt | null>(null);
-  /** Die Aufgabendatei hat eine Kennung, die es schon gibt, aber einen anderen Inhalt. */
-  const [fassungFrage, setFassungFrage] = useState<{ neu: Projekt; bisheriges: string } | null>(null);
-  /** Frage bei der Wiederherstellung einer Sicherung (beschädigte Projekte, unbekannte Blöcke). */
-  const [sammlungFrage, setSammlungFrage] = useState<{ titel: string; zeilen: string[]; knopf: string; weiter: () => void } | null>(null);
   const { toast, setToast } = useMeldung();
   const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
   const aktualisierung = useAktualisierung();
@@ -160,10 +121,18 @@ export default function App() {
   } = autosave;
   const sitzung = useProjektSitzung({ workspaceRef, stand, autosave, vorschau, setToast });
   const {
-    dialogOffen, setDialogOffen, unbekanntFrage, setUnbekanntFrage,
-    wechsleZu, belegeOderKopiere, alsKopieWeiterarbeiten, ladeStartprojekt,
+    dialogOffen, setDialogOffen,
+    belegeOderKopiere, alsKopieWeiterarbeiten, ladeStartprojekt,
     handleNeu, handleDuplizieren, handleOeffnen, handleLoeschen,
   } = sitzung;
+  const ablauf = useAufgabenAblauf({ workspaceRef, stand, autosave, sitzung, setToast });
+  const {
+    setZuruecksetzenFrage, setAufgabeDialogOffen, handleBeispielOeffnen, oeffneAufgabeAusAdresse,
+  } = ablauf;
+  const dateien = useProjektImport({ stand, autosave, sitzung, aufgabenAblauf: ablauf, ordner, setToast });
+  const { handleImportieren, handleSammlungImportieren } = dateien;
+  const { handleExportieren, handleOrdnerVerbinden, handleOrdnerErlaubnis, handleAlleSichern } =
+    useProjektSicherung({ workspaceRef, stand, ordner, setToast });
   const sicherungZeit = letzteSicherung();
   const speicherTitel = speicherstatus === "fehler"
     ? "Nicht gespeichert · bitte als Datei sichern"
@@ -458,212 +427,6 @@ export default function App() {
 
   useMeldungsFrist(toast, setToast);
 
-  function handleBeispielOeffnen(beispiel: Beispielprogramm) {
-    // Programme der Lernreihe öffnen als Aufgabe (mit Aufgabenkarte); ein schon begonnenes wird fortgesetzt.
-    const reihenAufgabe = aufgabeAusBeispiel(beispiel);
-    if (reihenAufgabe) {
-      oeffneAufgabe(projektAusAufgabe(reihenAufgabe));
-      return;
-    }
-    const beispielName = freierName(`Beispiel — ${beispiel.name}`);
-    if (wechsleZu({
-      id: neueId(), name: beispielName, workspace: beispiel.workspace,
-      erweiterungen: [...(beispiel.erweiterungen ?? [])], stufe: stufeRef.current,
-    })) {
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: `„${beispielName}“ ist bereit.` });
-    }
-  }
-
-  function aktuellesProjekt(): Projekt | null {
-    const ws = workspaceRef.current;
-    if (!ws) return null;
-    return {
-      ...aktuellRef.current, formatVersion: FORMAT_VERSION,
-      workspace: Blockly.serialization.workspaces.save(ws),
-      geaendertAm: aenderungszeitFuerAbzug(dirtyRef.current, ladeProjekt(aktuellRef.current.id)?.geaendertAm),
-      ...bereicheRef.current, stufe: stufeRef.current,
-      ...(aufgabeRef.current ? { aufgabe: aufgabeRef.current } : {}),
-    };
-  }
-
-  function handleExportieren() {
-    const projekt = aktuellesProjekt();
-    if (projekt) exportiereProjekt(projekt, leseKuerzel());
-  }
-
-  async function handleOrdnerVerbinden() {
-    const { fehler, abgebrochen } = await ordner.verbinden();
-    if (abgebrochen) return;
-    if (fehler) {
-      setToast({ kind: "error", text: fehler });
-      return;
-    }
-    await sichereAlleInOrdner();
-  }
-
-  async function handleOrdnerErlaubnis() {
-    // Lehnt das Kind die Rückfrage des Browsers ab, ist nichts schiefgegangen, das es nicht selbst so gewollt hat.
-    if ((await ordner.erlaubnisErneuern()).bereit) await sichereAlleInOrdner();
-  }
-
-  /** Alle gespeicherten Projekte, das offene mit seinem aktuellen Stand (auch wenn der Browserspeicher voll ist). */
-  function alleProjekte(): Projekt[] {
-    const aktuell = aktuellesProjekt();
-    const projekte = listeProjekte()
-      .filter((p) => p.id !== aktuell?.id)
-      .map((eintrag) => ladeProjekt(eintrag.id))
-      .filter((projekt): projekt is Projekt => projekt !== null);
-    if (aktuell) projekte.unshift(aktuell);
-    return projekte;
-  }
-
-  /** Nach dem Verbinden gehören alle Projekte in den Ordner, nicht nur das offene. */
-  async function sichereAlleInOrdner() {
-    const projekte = alleProjekte().map((p) => (p.id === aktuellRef.current.id ? { ...p, rev: revRef.current } : p));
-    if (!projekte.length) return;
-    const { geschrieben } = await ordner.spiegleAlle(projekte);
-    setToast(ordnerSicherungMeldung(geschrieben, projekte.length));
-  }
-
-  function handleAlleSichern() {
-    // Auch bei vollem Browserspeicher enthält der Download die letzten Änderungen.
-    const projekte = alleProjekte();
-    if (!projekte.length) return;
-    try {
-      exportiereProjektsammlung(projekte, leseKuerzel());
-    } catch (fehler) {
-      // Zu groß zum Wiederherstellen: Es wurde nichts heruntergeladen und nichts als „gesichert“ vermerkt.
-      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Sicherung konnte nicht erstellt werden." });
-      return;
-    }
-    setToast({ kind: "ok", text: `${projekte.length} ${projekte.length === 1 ? "Projekt wurde" : "Projekte wurden"} als Datei gesichert.` });
-  }
-
-  /**
-   * Öffnet ein Projekt aus einer Aufgabe; gibt es schon eines zu dieser Aufgabe (desselben Kürzels), wird das wieder
-   * geöffnet. Hat die Aufgabe seitdem einen anderen Inhalt: Bei der Lernreihe folgt die Karte der App und der Stand
-   * des Kindes bleibt; bei einer Datei der Lehrkraft fragt eine Rückfrage, welche Fassung gemeint ist.
-   */
-  function oeffneAufgabe(roh: Projekt) {
-    const fuer = leseKuerzel();
-    // Wer sein Kürzel eingetragen hat, findet seine Aufgabe später wieder, auch auf einem gemeinsam benutzten Gerät.
-    const projekt: Projekt = roh.aufgabe && fuer && !roh.aufgabe.fuer ? { ...roh, aufgabe: { ...roh.aufgabe, fuer } } : roh;
-    const treffer = projekt.aufgabe ? sucheAufgabenProjekt(projekt.aufgabe.id, fuer, projekt.aufgabe.fassung) : null;
-    if (treffer && !treffer.gleicheFassung && projekt.aufgabe) {
-      if (!projekt.aufgabe.eingebaut) {
-        setFassungFrage({ neu: projekt, bisheriges: treffer.id });
-        return;
-      }
-      aktualisiereEingebauteAufgabe(treffer.id, projekt.aufgabe);
-      return;
-    }
-    if (treffer) {
-      oeffneBisherigesAufgabenProjekt(treffer.id);
-      return;
-    }
-    projekt.name = freierName(projekt.name);
-    if (wechsleZu(projekt)) {
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: `Aufgabe „${projekt.name}“ ist bereit.` });
-    }
-  }
-
-  /** Das Projekt zu dieser Aufgabe ist schon da: öffnen, ohne etwas zu verändern. */
-  function oeffneBisherigesAufgabenProjekt(id: string) {
-    if (id === aktuellRef.current.id) {
-      // Es ist das offene Projekt: Der gespeicherte Stand kann älter sein als der auf dem Bildschirm.
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
-      return;
-    }
-    const bisheriges = ladeProjekt(id);
-    if (bisheriges && wechsleZu(bisheriges)) {
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand." });
-    }
-  }
-
-  /** Eine Karte der Lernreihe hat sich mit der App geändert: Text und Startprogramm folgen, das Programm des Kindes nicht. */
-  function aktualisiereEingebauteAufgabe(id: string, neu: AufgabenInfo) {
-    if (id !== aktuellRef.current.id) {
-      const bisheriges = ladeProjekt(id);
-      if (!bisheriges || !wechsleZu(bisheriges)) return;
-    }
-    const aufgabeNeu: AufgabenInfo = { ...neu, ...(aufgabeRef.current?.fuer ? { fuer: aufgabeRef.current.fuer } : {}) };
-    aufgabeRef.current = aufgabeNeu;
-    setAufgabe(aufgabeNeu);
-    dirtyRef.current = true;
-    speichereAktuell();
-    setDialogOffen(false);
-    setToast({ kind: "ok", text: "Du arbeitest schon an dieser Aufgabe. Hier ist dein Stand; der Aufgabentext ist auf dem neuesten Stand." });
-  }
-
-  function fassungNeuOeffnen(neu: Projekt) {
-    setFassungFrage(null);
-    neu.name = freierName(neu.name);
-    if (wechsleZu(neu)) {
-      setDialogOffen(false);
-      setToast({ kind: "ok", text: `Aufgabe „${neu.name}“ ist bereit (neue Fassung, dein bisheriger Stand bleibt als eigenes Projekt).` });
-    }
-  }
-
-  /** Öffnet die Aufgabe aus ?aufgabe=… in der Adresse (nur Dateien von derselben Seite). */
-  async function oeffneAufgabeAusAdresse() {
-    const parameter = new URLSearchParams(window.location.search).get("aufgabe");
-    if (!parameter) return;
-    try {
-      let url: URL;
-      try { url = new URL(parameter, window.location.href); } catch { throw new Error("Der Aufgabenlink ist nicht gültig."); }
-      if (url.origin !== window.location.origin) throw new Error("Aufgaben lassen sich nur von dieser Seite laden.");
-      const antwort = await fetch(url, { cache: "no-cache" }).catch(() => {
-        throw new Error("Die Aufgabe lässt sich nicht laden. Bist du online?");
-      });
-      if (!antwort.ok) throw new Error("Die Aufgabe wurde nicht gefunden.");
-      const bytes = new Uint8Array(await antwort.arrayBuffer());
-      const text = new TextDecoder("utf-8").decode(bytes);
-      if (text.length > 5 * 1024 * 1024) throw new Error("Die Aufgabe ist zu groß.");
-      pruefeKodierung(text, bytes);
-      let wert: unknown;
-      try { wert = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Aufgabe."); }
-      const projekt = projektAusAufgabe(liesAufgabeDatei(wert));
-      // Erst jetzt aus der Adresse nehmen: Scheitert das Laden (zum Beispiel ohne Netz), startet ein
-      // Neuladen den zweiten Versuch, statt dass die Schülerin den Link noch einmal braucht.
-      const bereinigt = new URL(window.location.href);
-      bereinigt.searchParams.delete("aufgabe");
-      window.history.replaceState(null, "", bereinigt);
-      oeffneAufgabe(projekt);
-    } catch (fehler) {
-      // Eigene Meldungen sind Deutsch; was der Browser selbst wirft (TypeError …) ist Englisch.
-      const eigene = fehler instanceof Error && !(fehler instanceof TypeError) && !(fehler instanceof DOMException);
-      setToast({ kind: "error", text: eigene ? fehler.message : "Die Aufgabe lässt sich nicht öffnen." });
-    }
-  }
-
-  /** Stellt das Startprogramm der Aufgabe wieder her. */
-  function handleAufgabeZuruecksetzen() {
-    setZuruecksetzenFrage(false);
-    const a = aufgabeRef.current;
-    if (!a) return;
-    const bisherigeStufe = stufeRef.current;
-    if (wechsleZu({
-      id: aktuellRef.current.id,
-      name: aktuellRef.current.name,
-      workspace: a.start,
-      erweiterungen: a.erweiterungen,
-      zusatzbereiche: a.zusatzbereiche,
-      stufe: a.stufe ?? bisherigeStufe,
-      aufgabe: a,
-      rev: undefined,
-    })) {
-      // Der Stand wird bewusst überschrieben: Das Zurücksetzen hat die Schülerin bestätigt.
-      dirtyRef.current = true;
-      speichereAktuell({ ueberschreiben: true });
-      // Wie beim Öffnen einer neuen Aufgabe: Die Karte zeigt den Text, wo Platz ist, und bleibt am Handy zu.
-      setAufgabeOffen(!kleinerBildschirm());
-    }
-  }
-
   /** Markiert im Editor den Block, den der Simulator gerade ausführt (oder bei einem Fehler den Übeltäter). */
   function beiSimulatorBlock(id: string | null, fehler = false) {
     const ws = workspaceRef.current;
@@ -698,133 +461,6 @@ export default function App() {
     (id: string | null, fehler?: boolean) => beiSimulatorBlockRef.current(id, fehler),
     [],
   );
-
-  function handleAufgabeSpeichern(entwurf: AufgabenEntwurf) {
-    const ws = workspaceRef.current;
-    if (!ws) return;
-    // Freigegebene optionale Bereiche (Funk, Ton …) müssen für die Klasse auch eingeschaltet sein.
-    const zusatz = new Set(bereicheRef.current.zusatzbereiche);
-    for (const [id, bereich] of Object.entries(ZUSATZBEREICHE)) {
-      if (entwurf.kategorien?.includes(bereich.name)) zusatz.add(id as ZusatzbereichId);
-    }
-    try {
-      speichereAufgabeAlsDatei(
-        { ...entwurf, stufe: stufeRef.current },
-        Blockly.serialization.workspaces.save(ws),
-        { erweiterungen: bereicheRef.current.erweiterungen, zusatzbereiche: [...zusatz] },
-      );
-    } catch (fehler) {
-      // Das Fenster bleibt offen, damit die Lehrkraft den Text anpassen kann.
-      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Die Aufgabe lässt sich nicht speichern." });
-      return;
-    }
-    setAufgabeDialogOffen(false);
-    setToast({ kind: "ok", text: "Die Aufgabendatei wurde gespeichert. Gib sie an die Klasse weiter." });
-  }
-
-  async function handleImportieren(datei: File) {
-    try {
-      const { projekt, ausAufgabendatei, hinweise } = await importiereDatei(datei);
-      if (ausAufgabendatei) {
-        oeffneAufgabe(projekt);
-        return;
-      }
-      if (ladeProjekt(projekt.id)) {
-        // Dieselbe Datei wurde schon einmal geöffnet: nachfragen statt raten.
-        setImportFrage(projekt);
-        return;
-      }
-      projekt.name = freierName(projekt.name);
-      if (wechsleZu(projekt)) {
-        setDialogOffen(false);
-        // Was beim Lesen verloren ging (zum Beispiel eine beschädigte Aufgabe), soll nicht still verschwinden.
-        if (hinweise.length) setToast({ kind: "error", text: hinweise[0] });
-      }
-    } catch (fehler) {
-      if (fehler instanceof UnbekannteBloeckeFehler) {
-        setUnbekanntFrage({
-          anzahl: fehler.anzahl,
-          mitverloren: fehler.mitverloren,
-          weiter: () => {
-            void importiereDatei(datei, { unbekannteWeglassen: true }).then(({ projekt: gekuerzt, ausAufgabendatei }) => {
-              if (ausAufgabendatei) {
-                oeffneAufgabe(gekuerzt);
-                return;
-              }
-              gekuerzt.id = neueId();
-              gekuerzt.name = freierName(`${gekuerzt.name} (gekürzt)`);
-              if (wechsleZu(gekuerzt)) setDialogOffen(false);
-            }).catch((e) => setToast({ kind: "error", text: e instanceof Error ? e.message : "Datei nicht lesbar." }));
-          },
-        });
-        return;
-      }
-      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Datei nicht lesbar." });
-    }
-  }
-
-  async function importErsetzen(projekt: Projekt) {
-    setImportFrage(null);
-    if (projekt.id !== aktuellRef.current.id && await istAnderswoOffen(projekt.id)) {
-      setToast({ kind: "error", text: "Dieses Projekt ist in einem anderen Fenster offen. Schließe es dort zuerst." });
-      return;
-    }
-    if (wechsleZu({ ...projekt, rev: undefined })) {
-      dirtyRef.current = true;
-      speichereAktuell({ ueberschreiben: true });
-      setDialogOffen(false);
-    }
-  }
-
-  function importAlsKopie(projekt: Projekt) {
-    setImportFrage(null);
-    if (wechsleZu({ ...projekt, id: neueId(), name: freierName(projekt.name), rev: undefined })) setDialogOffen(false);
-  }
-
-  async function handleSammlungImportieren(datei: File, optionen: SammlungsOptionen = {}) {
-    try {
-      const uebersprungen: UebersprungenesProjekt[] = [];
-      const ohneAufgabenkarte: Projekt[] = [];
-      const gelesen = await importiereProjektsammlung(datei, { ...optionen, uebersprungen, ohneAufgabenkarte });
-      // Zweimal wiederherstellen soll nicht alles verdoppeln: Was es mit gleichem Inhalt schon gibt, bleibt, wie es ist.
-      const vorhandene = listeProjekte().map((eintrag) => ladeProjekt(eintrag.id)).filter((p): p is Projekt => p !== null);
-      const { neu, doppelt } = trenneSchonVorhandene(gelesen, vorhandene);
-      if (neu.length) speichereNeueProjekte(neu);
-      setEintraege(listeProjekte());
-      setDialogOffen(false);
-      const meldung = sammlungsMeldung({ neu: neu.length, doppelt: doppelt.length, uebersprungen, ohneKarte: zaehleOhneAufgabenkarte(neu, ohneAufgabenkarte) });
-      // Ist der Ordner „Projekte“ verbunden, gehören die neuen Projekte auch dorthin; sonst steht „Ordner ✓“ da, und die Dateien fehlen.
-      const imOrdner = await ordner.spiegleNeue(neu);
-      if (imOrdner) {
-        const ordnerMeldung = ordnerSicherungMeldung(imOrdner.geschrieben, neu.length);
-        meldung.text += ` ${ordnerMeldung.text}`;
-        if (ordnerMeldung.kind === "error") meldung.kind = "error";
-      }
-      setToast({ kind: meldung.kind, text: meldung.text });
-    } catch (fehler) {
-      if (fehler instanceof UnbekannteBloeckeFehler && !optionen.unbekannteWeglassen) {
-        setSammlungFrage({
-          titel: "Die Sicherung enthält Blöcke, die diese Fassung von Codelia nicht kennt",
-          zeilen: [fehler.message],
-          knopf: "Ohne diese Blöcke wiederherstellen",
-          weiter: () => void handleSammlungImportieren(datei, { ...optionen, unbekannteWeglassen: true }),
-        });
-        return;
-      }
-      if (fehler instanceof SammlungBeschaedigtFehler && !optionen.beschaedigteUeberspringen && fehler.beschaedigt.length < fehler.gesamt) {
-        const zeilen = fehler.beschaedigt.slice(0, 5).map((u) => `${u.name ? `„${u.name}“` : `Nr. ${u.nummer}`}: ${u.grund}`);
-        if (fehler.beschaedigt.length > 5) zeilen.push(`… und ${fehler.beschaedigt.length - 5} weitere`);
-        setSammlungFrage({
-          titel: `In der Sicherung ${fehler.beschaedigt.length === 1 ? "ist ein Projekt" : `sind ${fehler.beschaedigt.length} Projekte`} beschädigt`,
-          zeilen,
-          knopf: `Die übrigen ${fehler.gesamt - fehler.beschaedigt.length} wiederherstellen`,
-          weiter: () => void handleSammlungImportieren(datei, { ...optionen, beschaedigteUeberspringen: true }),
-        });
-        return;
-      }
-      setToast({ kind: "error", text: fehler instanceof Error ? fehler.message : "Sicherung nicht lesbar." });
-    }
-  }
 
   function handleVariableErstellen(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1370,95 +1006,9 @@ export default function App() {
         />
       )}
 
-      {zuruecksetzenFrage && aufgabe && (
-        <FrageDialog titelId="zuruecksetzen-titel" titel="Auf den Anfang zurücksetzen?" onAbbrechen={() => setZuruecksetzenFrage(false)}>
-          <p>Deine Änderungen an „{aufgabe.titel}“ gehen verloren.</p>
-          <div className="dialog-aktionen">
-            <button className="btn-primary" onClick={handleAufgabeZuruecksetzen}>Zurücksetzen</button>
-            {/* Enter gleich nach dem Öffnen soll nichts zerstören: Der Fokus liegt auf „Abbrechen“. */}
-            <button className="btn-secondary" data-anfangsfokus onClick={() => setZuruecksetzenFrage(false)}>Abbrechen</button>
-          </div>
-        </FrageDialog>
-      )}
+      <AufgabeDialoge aufgabe={aufgabe} name={name} ablauf={ablauf} />
 
-      {aufgabeDialogOffen && (
-        <AufgabeErstellenDialog
-          titelVorschlag={aufgabe?.titel ?? name}
-          onSpeichern={handleAufgabeSpeichern}
-          onSchliessen={() => setAufgabeDialogOffen(false)}
-        />
-      )}
-
-      {unbekanntFrage && (
-        <FrageDialog
-          titelId="unbekannt-frage-titel"
-          titel={`${unbekanntFrage.anzahl === 1 ? "Ein Block" : `${unbekanntFrage.anzahl} Blöcke`} fehlt in dieser Version`}
-          onAbbrechen={() => setUnbekanntFrage(null)}
-        >
-          {unbekanntFrage.mitverloren > 0 && <p>{verlustSatz(unbekanntFrage.anzahl, unbekanntFrage.mitverloren)}</p>}
-          <div className="dialog-aktionen">
-            <button
-              className="btn-primary"
-              data-anfangsfokus
-              onClick={() => { const { weiter } = unbekanntFrage; setUnbekanntFrage(null); weiter(); }}
-            >
-              Ohne diese Blöcke als Kopie öffnen
-            </button>
-            <button className="text-btn" onClick={() => setUnbekanntFrage(null)}>Abbrechen</button>
-          </div>
-        </FrageDialog>
-      )}
-
-      {importFrage && (
-        <FrageDialog titelId="import-frage-titel" titel={`„${importFrage.name}“ gibt es schon`} onAbbrechen={() => setImportFrage(null)}>
-          <div className="dialog-aktionen">
-            <button className="btn-primary" onClick={() => importErsetzen(importFrage)}>Ersetzen</button>
-            {/* „Ersetzen“ überschreibt das vorhandene Projekt: Der Fokus liegt auf der harmlosen Antwort. */}
-            <button className="btn-secondary" data-anfangsfokus onClick={() => importAlsKopie(importFrage)}>Als Kopie öffnen</button>
-            <button className="text-btn" onClick={() => setImportFrage(null)}>Abbrechen</button>
-          </div>
-        </FrageDialog>
-      )}
-
-      {fassungFrage && fassungFrage.neu.aufgabe && (
-        <FrageDialog
-          titelId="fassung-frage-titel"
-          titel={`„${fassungFrage.neu.aufgabe.titel}“ gibt es schon in einer anderen Fassung`}
-          onAbbrechen={() => setFassungFrage(null)}
-        >
-          <p>Die Datei ist anders als die Aufgabe, an der du schon arbeitest (die Lehrkraft hat sie vielleicht geändert). Dein bisheriger Stand geht in keinem Fall verloren.</p>
-          <div className="dialog-aktionen">
-            <button className="btn-primary" data-anfangsfokus onClick={() => fassungNeuOeffnen(fassungFrage.neu)}>Neue Fassung öffnen</button>
-            <button
-              className="btn-secondary"
-              onClick={() => { const { bisheriges } = fassungFrage; setFassungFrage(null); oeffneBisherigesAufgabenProjekt(bisheriges); }}
-            >
-              Mit meinem Stand weitermachen
-            </button>
-            <button className="text-btn" onClick={() => setFassungFrage(null)}>Abbrechen</button>
-          </div>
-        </FrageDialog>
-      )}
-
-      {sammlungFrage && (
-        <FrageDialog titelId="sammlung-frage-titel" titel={sammlungFrage.titel} onAbbrechen={() => setSammlungFrage(null)}>
-          {sammlungFrage.zeilen.length > 0 && (
-            <ul className="sammlung-liste">
-              {sammlungFrage.zeilen.map((zeile, i) => <li key={i}>{zeile}</li>)}
-            </ul>
-          )}
-          <div className="dialog-aktionen">
-            <button
-              className="btn-primary"
-              data-anfangsfokus
-              onClick={() => { const { weiter } = sammlungFrage; setSammlungFrage(null); weiter(); }}
-            >
-              {sammlungFrage.knopf}
-            </button>
-            <button className="text-btn" onClick={() => setSammlungFrage(null)}>Abbrechen</button>
-          </div>
-        </FrageDialog>
-      )}
+      <ProjektFragen sitzung={sitzung} dateien={dateien} aufgabenAblauf={ablauf} />
 
       {variablenDialogOffen && (
         <VariablenDialog

@@ -1150,7 +1150,7 @@ await pruefung("Zwei verschiedene Aufgaben mit derselben Kennung: Die Fassung un
     speichereProjekt(projektA);
     // Dieselbe Fassung: gewöhnliches Wiederöffnen („Du arbeitest schon an dieser Aufgabe“).
     assert.deepEqual(sucheAufgabenProjekt(a.id, "", a.fassung), { id: projektA.id, gleicheFassung: true });
-    // Andere Fassung unter derselben Kennung: App.tsx (oeffneAufgabe) fragt, statt still das alte Projekt zu öffnen.
+    // Andere Fassung unter derselben Kennung: useAufgabenAblauf.ts (oeffneAufgabe) fragt, statt still das alte Projekt zu öffnen.
     assert.deepEqual(sucheAufgabenProjekt(b.id, "", b.fassung), { id: projektA.id, gleicheFassung: false });
     // Ein Projekt von vor der Prüfsumme (ohne Fassung) passt zu jeder Fassung, damit alte Projekte nichts Neues fragen.
     const alt = projektAusAufgabe({ ...a, id: "alt-ohne-fassung", fassung: undefined });
