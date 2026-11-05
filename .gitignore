@@ -10,3 +10,5 @@ dist-schule/
 test-results/
 playwright-report/
 tests/e2e/galerie/
+.deploy.env
+.cache/

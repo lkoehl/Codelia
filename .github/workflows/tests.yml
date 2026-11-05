@@ -1,7 +1,7 @@
 name: Tests
 
 # Läuft bei jedem Push und jeder Pull Request, ohne Zugangsdaten und ohne Deploy.
-# Der Deploy (deploy-synology.yml) führt die schnellen Prüfungen selbst noch einmal aus.
+# Das Deployment läuft von Hand (npm run deploy, docs/deploy.md).
 on:
   push:
     branches: [main]

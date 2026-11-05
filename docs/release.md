@@ -22,8 +22,9 @@ jede veröffentlichte Version.
    zusätzlich WebUSB, serielle Ausgabe und Funk mit zwei Boards.
 5. Auf dem iPad Safari die Touch-Bedienung und den Dateitransfer auf `MINI`
    durchspielen.
-6. Ziel-URL und `base` in `vite.config.ts` überprüfen, dann ausschließlich den
-   Inhalt von `dist/` veröffentlichen. Anschließend Offline-Cache und die
+6. Ziel-URL und `base` in `vite.config.ts` überprüfen, dann mit
+   `npm run deploy` (committeter Stand, siehe [deploy.md](deploy.md))
+   ausschließlich den Inhalt von `dist/` auf dem Server veröffentlichen. Anschließend Offline-Cache und die
    Versionsanzeige erneut kontrollieren. Für Schulen den Schulbau neu bauen
    und prüfen (Abschnitt „Schulbau“ unten: `npm run build:schule`,
    `npm run check:schulbau`, `npm run test:schulbau`).

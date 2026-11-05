@@ -7,6 +7,7 @@ und im Browser in eine fertige `.hex` eingebettet — ohne Server.
 - **Hardware- und API-Referenz:** [docs/hardware-mini3.md](docs/hardware-mini3.md)
 - **Durchstich zum Ausprobieren:** [spike/](spike/)
 - **Für Lehrkräfte:** [Einrichtung und Aufgaben](docs/EINRICHTUNG-LEHRKRAEFTE.md), [Lernreihe mit Lösungen](docs/LERNREIHE.md), [Datentypen](docs/DATENTYPEN.md)
+- **Veröffentlichen:** läuft von Hand mit `npm run deploy`, siehe [docs/deploy.md](docs/deploy.md)
 - **Testen:** [docs/TESTEN.md](docs/TESTEN.md); am Gerät: [docs/HARDWARETEST.md](docs/HARDWARETEST.md)
 
 ## Editor (Meilenstein 2)
