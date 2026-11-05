@@ -297,7 +297,7 @@ export function aufgabeAusBeispiel(beispiel: Beispielprogramm): AufgabenInfo | u
     ...(zusatz ? { zusatz } : {}),
     start: beispiel.workspace,
     stufe: beispiel.stufe ?? "standard",
-    // Die Prüfsumme gehört zur Fassung der App: Ändert sich eine Karte, folgen die Projekte der Kinder (siehe App.tsx oeffneAufgabe).
+    // Die Prüfsumme gehört zur Fassung der App: Ändert sich eine Karte, folgen die Projekte der Kinder (siehe oeffneAufgabe in useAufgabenAblauf.ts).
     fassung: pruefsumme(JSON.stringify([beispiel.name, ziel, schritte, zusatz, beispiel.stufe, beispiel.workspace])),
     eingebaut: true,
   };

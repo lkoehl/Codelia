@@ -5,6 +5,9 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 
 ## Unveröffentlicht
 
+- Intern: `App.tsx` ist in Hooks aufgeteilt (von 2161 auf 478 Zeilen); für Kinder und Lehrkräfte ändert sich nichts. 72 neue Browser-Tests halten das bisher nur von Hand sichtbare Verhalten fest.
+- Das Fenster „Projekte“ führt Tab und Fokus mit derselben Hilfe wie die übrigen Fenster.
+
 ## 0.4.0 — 2026-11-04
 
 - Projekte: Ordner „Projekte“ (Chrome, Edge, Chromebook) als zusätzliche Dateiablage, ein Projekt gehört

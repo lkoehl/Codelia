@@ -121,8 +121,14 @@ export default function App() {
     scheduleAutosave();
   }, [scheduleAutosave, scheduleCodeRefresh]);
 
-  // Der Arbeitsraum (Blockly) entsteht hier, in der Reihenfolge der Wirkungen nach useCalliopeBluetooth und vor allen
-  // Wirkungen darunter, die ihn voraussetzen.
+  // Die Reihenfolge der Hook-Aufrufe ist die Reihenfolge der Wirkungen, und an drei Stellen hängt das Verhalten daran:
+  //  - useArbeitsraum füllt workspaceRef; useBeamer, useAnsicht und useWerkzeugkasten lesen ihn beim ersten Lauf und
+  //    müssen darunter stehen.
+  //  - useOfflineHinweis steht vor useGeraeteFehler: Bei gleichzeitigen Meldungen gewinnt die jüngere, und der Hinweis
+  //    „läuft jetzt auch ohne Internet“ darf keinen Fehler überdecken.
+  //  - useOrdner meldet seinen pagehide-Zuhörer vor useSpeichernBeimVerlassen an: Beim Verlassen leert er den Ordner,
+  //    bevor der Autosave den jüngsten Stand zur Spiegelung vormerkt.
+  // Der Arbeitsraum (Blockly) entsteht hier, nach useCalliopeBluetooth und vor allen Wirkungen darunter, die ihn voraussetzen.
   useArbeitsraum({
     workspaceRef,
     blocklyDivRef,

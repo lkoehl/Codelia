@@ -413,7 +413,7 @@ Beschriftung, gegen den Python-Generator geprüft.
    gehört einmal durchgespielt und sein erzeugter Python-Code angesehen.
 
 8. **Fehler beim Codeerzeugen dürfen nie stillschweigend durchschlagen.** Sonst friert
-   die Python-Spalte auf dem vorigen Stand ein und niemand merkt es. `App.tsx` fängt
+   die Python-Spalte auf dem vorigen Stand ein und niemand merkt es. `App.tsx` (heute der Hook `useCodeVorschau`) fängt
    sie ab und speichert grundsätzlich vor dem Erzeugen.
 
 9. **`master` von `micropython-calliope-mini-v3` ist eine Falle** — das ist der
