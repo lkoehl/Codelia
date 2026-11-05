@@ -167,3 +167,33 @@ export function OrdnerIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/**
+ * Der Umriss des Calliope mini 3 für das Simulator-Symbol: dieselbe Kurve wie
+ * die Platine im Simulator (Board.tsx), nur mit tieferen Tälern. Im Original-
+ * verhältnis sieht der Stern bei 20 Pixeln wie ein Zahnrad aus.
+ */
+const CALLIOPE_UMRISS = (() => {
+  const punkte: string[] = [];
+  for (let grad = 0; grad < 360; grad += 3) {
+    const zumTal = Math.abs((((grad % 60) + 60) % 60) - 30);
+    const anteil = Math.min(1, Math.pow(zumTal / 24, 2.46));
+    const radius = 11.2 * (0.68 + 0.32 * anteil);
+    const rad = (grad * Math.PI) / 180;
+    punkte.push(`${(12 + radius * Math.cos(rad)).toFixed(2)} ${(12 - radius * Math.sin(rad)).toFixed(2)}`);
+  }
+  return `M${punkte.join("L")}Z`;
+})();
+
+const CALLIOPE_PUNKTE = [-1, 0, 1].flatMap((zeile) => [-1, 0, 1].map((spalte) => [12 + spalte * 2.7, 12 + zeile * 2.7]));
+
+export function CalliopeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d={CALLIOPE_UMRISS} strokeWidth="1.8" />
+      {CALLIOPE_PUNKTE.map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="1.05" fill="currentColor" stroke="none" />
+      ))}
+    </Svg>
+  );
+}

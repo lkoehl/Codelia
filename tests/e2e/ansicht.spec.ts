@@ -79,11 +79,11 @@ test("Seitenleiste: Maus, Pfeiltasten, Grenzen und Merken über das Neuladen", a
   expect(await breite(page), "Breite nach dem Neuladen").toBe(gemerkt);
 
   // Ausblenden: Der Zustand „zu“ wird ebenfalls gemerkt, die Breite bleibt für das Wiedereinblenden erhalten.
-  await page.getByRole("button", { name: "Seitenleiste ausblenden" }).click();
+  await page.getByRole("button", { name: "Simulator ausblenden" }).click();
   await expect(griff(page)).toHaveCount(0);
   expect(await speicher(page, OFFEN_SPEICHER)).toBe("false");
   await neuLaden(page);
-  const einblenden = page.getByRole("button", { name: "Seitenleiste einblenden" });
+  const einblenden = page.getByRole("button", { name: "Simulator einblenden" });
   await expect(einblenden).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#arbeits-seitenleiste")).toBeHidden();
   await einblenden.click();

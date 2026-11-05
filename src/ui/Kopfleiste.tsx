@@ -5,7 +5,7 @@ import type { CalliopeSteuerung } from "../device/useCalliope";
 import type { useCalliopeBluetooth } from "../device/useCalliopeBluetooth";
 import { Uebertragungsleiste } from "../device/Uebertragungsleiste";
 import type { useUebertragung } from "../device/useUebertragung";
-import { BeamerIcon, HakenIcon, OrdnerIcon, WarnIcon } from "../icons";
+import { BeamerIcon, CalliopeIcon, HakenIcon, OrdnerIcon, WarnIcon } from "../icons";
 import { schraenktEin } from "../project/aufgabe";
 import { listeProjekte } from "../project/storage";
 import { letzteSicherung, speichereStandardStufe, vorZeit } from "../project/sicherung";
@@ -168,22 +168,13 @@ export function Kopfleiste({
           </button>
           <button
             className="icon-btn sidebar-toggle"
-            title={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
-            aria-label={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
+            title={seitenleiste.offen ? "Simulator ausblenden" : "Simulator einblenden"}
+            aria-label={seitenleiste.offen ? "Simulator ausblenden" : "Simulator einblenden"}
             aria-controls="arbeits-seitenleiste"
             aria-expanded={seitenleiste.offen}
             onClick={() => seitenleiste.setOffen((offen) => !offen)}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M4 5.5h16v13H4zM14 5.5v13M16.5 10l2 2-2 2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <CalliopeIcon />
           </button>
         </div>
         <Uebertragungsleiste mini={mini} bluetooth={bluetooth} uebertragung={uebertragung} />
