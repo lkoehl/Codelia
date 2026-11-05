@@ -3,7 +3,7 @@
 // Szenarien und was sie nachbilden: scripts/fakeboard.md. Die Prüfung der Übertragung selbst steht in
 // scripts/boardcheck.mjs; hier geht es um die Oberfläche darüber.
 import { expect, test, type Page } from "@playwright/test";
-import { beobachteFehler, startApp } from "./helfer";
+import { beobachteFehler, setzeAnzeigetext, startApp } from "./helfer";
 
 interface Fakeboard {
   text(datei: string): string;
@@ -95,5 +95,20 @@ test("Doppelklick auf „Übertragen“: eine Übertragung, und zu keiner Zeit e
   const gesehen = await page.evaluate(() => (window as unknown as { toastTexte: string[] }).toastTexte);
   expect(gesehen.join(" | ")).not.toContain("beschäftigt");
   expect(await board(page, (b) => b.flashAufrufe)).toBe(0);
+  expect(f.fehler).toEqual([]);
+});
+
+test("Nach einer Übertragung geht die nächste: Die Sperre gegen den Doppelklick löst sich wieder", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startFakeboard(page);
+  await verbinden(page).click();
+  await uebertragen(page).click();
+  await expect(page.locator(".toast")).toContainText("Dein Programm läuft jetzt auf dem Calliope mini");
+  expect(await board(page, (b) => b.text("main.py"))).toContain("Hallo!");
+  // Einen anderen Text einsetzen: Nur eine zweite, wirkliche Übertragung bringt ihn auf das Board.
+  await setzeAnzeigetext(page, "Zweites Mal");
+  await expect(uebertragen(page)).toBeEnabled();
+  await uebertragen(page).click();
+  await expect.poll(() => board(page, (b) => b.text("main.py"))).toContain("Zweites Mal");
   expect(f.fehler).toEqual([]);
 });

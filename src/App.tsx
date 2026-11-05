@@ -2,7 +2,6 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -28,15 +27,16 @@ import { letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sich
 import { ProjektDialog } from "./project/ProjektDialog";
 import { InfoDialog } from "./project/InfoDialog";
 import { VariablenDialog } from "./project/VariablenDialog";
-import { HEX_KNOPF, HEX_SYMBOL } from "./device/bezeichnungen";
 import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
-import { BeamerIcon, BluetoothIcon, DownloadIcon, HakenIcon, PfeilHochIcon, UsbIcon, WarnIcon } from "./icons";
+import { BeamerIcon, HakenIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
 import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { schraenktEin } from "./project/aufgabe";
 import { SerialMonitor } from "./device/SerialMonitor";
+import { useUebertragung } from "./device/useUebertragung";
+import { Uebertragungsleiste } from "./device/Uebertragungsleiste";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 import { initialisiereBlockly } from "./editor/blocklyInit";
@@ -55,6 +55,7 @@ import { VARIABLEN_ABSCHNITTE } from "./editor/kategorien";
 import { useVariablenDialog } from "./editor/useVariablenDialog";
 import { useErweiterungsPanel } from "./editor/useErweiterungsPanel";
 import { useWerkzeugkasten } from "./editor/useWerkzeugkasten";
+import { useBlockMarkierung } from "./editor/useBlockMarkierung";
 import { useAutospeichern } from "./project/useAutospeichern";
 import { useProjektSitzung } from "./project/useProjektSitzung";
 import { useAufgabenAblauf } from "./project/useAufgabenAblauf";
@@ -91,13 +92,6 @@ export default function App() {
   const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
   const aktualisierung = useAktualisierung();
   const installation = useInstallation();
-  // Bluetooth ist noch nicht am Gerät abgenommen: nur mit ?bluetooth in der Adresse
-  // oder dem gespeicherten Schalter „codelia.bluetooth“ sichtbar.
-  const bluetoothSichtbar = useMemo(() => {
-    try {
-      return new URLSearchParams(window.location.search).has("bluetooth") || localStorage.getItem("codelia.bluetooth") === "1";
-    } catch { return false; }
-  }, []);
   const mini = useCalliope();
   const bluetooth = useCalliopeBluetooth();
 
@@ -391,129 +385,9 @@ export default function App() {
 
   useMeldungsFrist(toast, setToast);
 
-  /** Markiert im Editor den Block, den der Simulator gerade ausführt (oder bei einem Fehler den Übeltäter). */
-  function beiSimulatorBlock(id: string | null, fehler = false) {
-    const ws = workspaceRef.current;
-    if (!ws) return;
-    // Der Fehlerblock hat eine eigene, rote Markierung; sie gilt nur bis zum nächsten Lauf.
-    try { fehlerBlockRef.current?.getSvgRoot()?.classList.remove("codelia-fehlerblock"); } catch { /* der Block ist schon weg */ }
-    fehlerBlockRef.current = null;
-    ws.highlightBlock(id);
-    if (!id) return;
-    const block = ws.getBlockById(id) as Blockly.BlockSvg | null;
-    // Der Umriss des Blocks selbst: Die Gruppe um ihn enthält auch alle Folgeblöcke und wäre bei langen
-    // Programmen fast immer „irgendwo sichtbar“, der Block selbst aber längst aus dem Bild.
-    const huelle = (block?.pathObject?.svgPath ?? block?.getSvgRoot())?.getBoundingClientRect();
-    const sicht = ws.getParentSvg().getBoundingClientRect();
-    // Liegt der Block außerhalb des sichtbaren Bereichs, wird er ins Bild geholt.
-    if (block && huelle && (huelle.bottom < sicht.top || huelle.top > sicht.bottom || huelle.right < sicht.left || huelle.left > sicht.right)) {
-      ws.centerOnBlock(id, true);
-    }
-    if (fehler && block) {
-      block.select();
-      block.getSvgRoot().classList.add("codelia-fehlerblock");
-      fehlerBlockRef.current = block;
-    }
-  }
-  const fehlerBlockRef = useRef<Blockly.BlockSvg | null>(null);
+  const { beiSimulatorBlockStabil } = useBlockMarkierung(workspaceRef);
 
-  // Stabile Identität: Sonst zeichnet sich der ganze Simulator (memo) bei jedem Zeichnen der App neu,
-  // auch bei Ausgaben vom Calliope oder Meldungen.
-  const beiSimulatorBlockRef = useRef(beiSimulatorBlock);
-  beiSimulatorBlockRef.current = beiSimulatorBlock;
-  const beiSimulatorBlockStabil = useCallback(
-    (id: string | null, fehler?: boolean) => beiSimulatorBlockRef.current(id, fehler),
-    [],
-  );
-
-  // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
-  // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
-  // dann schon als Hinweis auf dem Bildschirm.
-  async function erzeugeHex(): Promise<{ hex: string; python: string; dateien: Record<string, string> } | null> {
-    const ws = workspaceRef.current;
-    if (!ws) return null;
-    try {
-      const python = generatePython(ws);
-      const { buildHex } = await ladeHexBuilder();
-      const { hex, dateien, storageRemaining, storageSize } = buildHex(python);
-      const belegt = Math.round(100 * (1 - storageRemaining / storageSize));
-      if (storageRemaining < 2048) {
-        setToast({
-          kind: "error",
-          text: `Das Programm füllt ${belegt} % des Speichers auf dem Calliope. Kürze es besser etwas.`,
-        });
-      }
-      return { hex, python, dateien };
-    } catch (error) {
-      setToast({
-        kind: "error",
-        text:
-          error instanceof Error
-            ? `Die Datei konnte nicht erzeugt werden: ${error.message}`
-            : "Die Datei konnte nicht erzeugt werden.",
-      });
-      return null;
-    }
-  }
-
-  const uebertragungStartetRef = useRef(false);
-  async function handleUebertragen() {
-    // Schon der Weg bis zum Beginn (Hex bauen, nachladen) dauert Sekunden: Ein zweiter Klick darin startet keine zweite Übertragung.
-    if (uebertragungStartetRef.current) return;
-    uebertragungStartetRef.current = true;
-    try {
-      const ergebnis = await erzeugeHex();
-      if (!ergebnis) return;
-      const weg = await mini.uebertragen(ergebnis.hex, ergebnis.dateien);
-      if (weg === "schnell") {
-        setToast({
-          kind: "ok",
-          text: "Übertragen. Dein Programm läuft jetzt auf dem Calliope mini.",
-        });
-      } else if (weg === "vollstaendig") {
-        setToast({
-          kind: "ok",
-          text: "Übertragen. Beim ersten Mal wird die Firmware mit geschrieben — ab jetzt geht es schnell.",
-        });
-      }
-    } finally {
-      uebertragungStartetRef.current = false;
-    }
-  }
-
-  async function handleBluetoothUebertragen() {
-    const ergebnis = await erzeugeHex();
-    if (!ergebnis) return;
-    if (await bluetooth.uebertragen(ergebnis.hex)) {
-      setToast({ kind: "ok", text: "Per Bluetooth übertragen. Das Programm startet auf dem Calliope mini." });
-    }
-  }
-
-  async function handleDownload() {
-    const ergebnis = await erzeugeHex();
-    if (ergebnis === null) return;
-    {
-      const hex = ergebnis.hex;
-      const safeName =
-        name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") ||
-        "codelia";
-      const blob = new Blob([hex], { type: "application/octet-stream" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${safeName}.hex`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      // Safari/WebKit übernimmt Blob-Downloads verzögert. Die URL erst nach
-      // der Übergabe an den Download-Manager freigeben.
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setToast({
-        kind: "ok",
-        text: `„${safeName}.hex“ wurde geladen. Kopiere die Datei auf das Laufwerk „MINI“ — das Programm startet dann automatisch.`,
-      });
-    }
-  }
+  const uebertragung = useUebertragung({ workspaceRef, name, mini, bluetooth, setToast });
 
   return (
     <div className="app">
@@ -648,101 +522,7 @@ export default function App() {
               </svg>
             </button>
           </div>
-          <div className="topbar-device" role="group" aria-label="Auf den Calliope mini laden">
-            {mini.unterstuetzt && mini.status === "getrennt" && bluetooth.status === "getrennt" && (
-              <button className="btn-primary topbar-transfer" onClick={mini.verbinden} title="Calliope mini per USB-Kabel verbinden">
-                <UsbIcon className="btn-icon" /> Calliope verbinden
-              </button>
-            )}
-            {mini.status === "verbindet" && (
-              <button className="btn-primary topbar-transfer" disabled>Verbinde …</button>
-            )}
-            {(mini.status === "verbunden" || mini.status === "uebertraegt") && (
-              <>
-                <button
-                  className="btn-primary topbar-transfer"
-                  onClick={handleUebertragen}
-                  disabled={mini.status === "uebertraegt"}
-                  title="Programm auf den Calliope mini übertragen"
-                >
-                  <PfeilHochIcon className="btn-icon" />
-                  {mini.status !== "uebertraegt"
-                    ? " Übertragen"
-                    : mini.fortschritt > 0
-                      ? ` Überträgt … ${Math.round(mini.fortschritt * 100)} %`
-                      : " Überträgt …"}
-                </button>
-                <button
-                  className="icon-btn connection-connected"
-                  onClick={mini.trennen}
-                  title="USB verbunden · Verbindung trennen"
-                  aria-label="USB-Verbindung trennen"
-                >
-                  <UsbIcon />
-                </button>
-              </>
-            )}
-            {!mini.unterstuetzt && (
-              <button className="btn-primary topbar-transfer" onClick={handleDownload} title={HEX_SYMBOL}>
-                <DownloadIcon className="btn-icon" /> {HEX_KNOPF}
-              </button>
-            )}
-            {mini.unterstuetzt && (
-              <button
-                className="icon-btn topbar-download"
-                onClick={handleDownload}
-                title={HEX_SYMBOL}
-                aria-label={HEX_SYMBOL}
-              >
-                <DownloadIcon />
-              </button>
-            )}
-            {bluetoothSichtbar && bluetooth.unterstuetzt && bluetooth.status === "getrennt" &&
-            (mini.status === "getrennt" || mini.status === "nicht-unterstuetzt") && (
-              <button className="icon-btn bluetooth-btn" onClick={bluetooth.verbinden} title="Calliope mini 3 per Bluetooth verbinden (Test)" aria-label="Bluetooth verbinden">
-                <BluetoothIcon />
-              </button>
-            )}
-            {bluetooth.status === "verbindet" && <span className="verbindung-status">Bluetooth verbindet …</span>}
-            {(bluetooth.status === "verbunden" || bluetooth.status === "uebertraegt") && (
-              <>
-                <button className="icon-btn bluetooth-btn connection-connected" onClick={bluetooth.trennen} title="Bluetooth verbunden · Verbindung trennen" aria-label="Bluetooth-Verbindung trennen">
-                  <BluetoothIcon />
-                </button>
-                <button className="btn-primary topbar-transfer" onClick={handleBluetoothUebertragen} disabled={bluetooth.status === "uebertraegt"} title="Programm per Bluetooth auf den Calliope mini übertragen">
-                  {bluetooth.status === "uebertraegt"
-                    ? `Bluetooth … ${Math.round(bluetooth.fortschritt * 100)} %`
-                    : "Übertragen"}
-                </button>
-              </>
-            )}
-            <InfoIcon thema="Auf den Calliope laden" ausrichtung="rechts">
-              {mini.unterstuetzt ? (
-                <>
-                  <ol>
-                    <li>Calliope mini 3 per USB anschließen und auf „Calliope verbinden“ klicken.</li>
-                    <li>Im Browserfenster den Calliope auswählen.</li>
-                    <li>„Übertragen“ klicken. Danach genügt für jede Änderung ein Klick.</li>
-                  </ol>
-                  <p>Codelia ist für den Calliope mini 3 gemacht (nicht für mini 1 oder 2).</p>
-                  <p>Ohne Verbinden: den Pfeil nach unten klicken und die .hex-Datei auf das Laufwerk „MINI“ kopieren.</p>
-                </>
-              ) : (
-                <>
-                  <ol>
-                    <li>„{HEX_KNOPF}“ antippen.</li>
-                    <li>Calliope mini 3 per USB anschließen. Das Laufwerk „MINI“ erscheint (am iPad in der Dateien-App).</li>
-                    <li>Die Datei dorthin kopieren. Die gelbe LED blinkt kurz, dann startet dein Programm.</li>
-                  </ol>
-                  <p>Direkt übertragen geht nur in Chrome oder Edge am Computer. Codelia ist für den Calliope mini 3 gemacht.</p>
-                  <p>Am iPad geht auch: .hex in Safari laden und über „Teilen“ in der Calliope-App öffnen.</p>
-                </>
-              )}
-              {bluetoothSichtbar && bluetooth.unterstuetzt && (
-                <p>Bluetooth (Test): Am Calliope dreimal Reset drücken, dann auf das Bluetooth-Symbol klicken. Nach jeder Übertragung muss Bluetooth mit dreimal Reset neu eingeschaltet werden.</p>
-              )}
-            </InfoIcon>
-          </div>
+          <Uebertragungsleiste mini={mini} bluetooth={bluetooth} uebertragung={uebertragung} />
           <button
             className="btn-quiet"
             title="Datenschutz, Lizenzen und Versionsstand"

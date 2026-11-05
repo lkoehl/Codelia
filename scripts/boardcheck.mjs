@@ -916,7 +916,7 @@ pruefung('Fehlermeldungen: die Zeitüberschreitung nennt das Symbol so, wie es a
 
 pruefung('Meldungen nennen nur Schaltflächen, die es auf dem Bildschirm gibt (Namen in „…“ aus calliope.ts und boardpruefung.ts)', () => {
   // Was in „…“ steht, soll jemand auf dem Bildschirm finden. Zu jedem Namen gehört die Datei, die ihn zeigt.
-  const SCHALTFLAECHEN = { 'Calliope verbinden': 'src/App.tsx', 'Übertragen': 'src/App.tsx', [HEX_SYMBOL]: 'src/App.tsx' };
+  const SCHALTFLAECHEN = { 'Calliope verbinden': 'src/device/Uebertragungsleiste.tsx', 'Übertragen': 'src/device/Uebertragungsleiste.tsx', [HEX_SYMBOL]: 'src/device/Uebertragungsleiste.tsx' };
   const KEINE_SCHALTFLAECHE = new Set(['MINI']); // das Laufwerk des Calliope am Computer
   for (const datei of ['src/device/calliope.ts', 'src/pwa/boardpruefung.ts']) {
     // Nur der Text, den Kinder lesen: Kommentare nennen auch Zustände („Überträgt …“), die keine Schaltflächen sind.

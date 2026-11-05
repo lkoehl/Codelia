@@ -447,7 +447,7 @@ export class CalliopeVerbindung {
    */
   async uebertragen(hex: string, dateien: Record<string, string>): Promise<Uebertragungsweg> {
     // Zwei Übertragungen zugleich teilen sich Mitschnitt und rohe REPL und stören sich: Die zweite wartet nicht, sie entfällt.
-    // Der Doppelklick auf „Übertragen“ erreicht diese Stelle nicht (App.tsx fängt ihn vorher ab); hier landet, wer
+    // Der Doppelklick auf „Übertragen“ erreicht diese Stelle nicht (useUebertragung.ts fängt ihn vorher ab); hier landet, wer
     // während der Probe oder einer fremden Übertragung klickt, und der soll nicht vor einer stummen Oberfläche sitzen.
     const link = this.link;
     if (!link) return false;

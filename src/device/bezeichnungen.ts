@@ -1,4 +1,4 @@
-// Namen von Schaltflächen, die Meldungen nennen. Eine Quelle für die Oberfläche (App.tsx) und die Meldungen
+// Namen von Schaltflächen, die Meldungen nennen. Eine Quelle für die Oberfläche (Uebertragungsleiste.tsx) und die Meldungen
 // (calliope.ts): Wer eine Schaltfläche umbenennt, benennt damit auch die Meldung um, und die Prüfung in
 // scripts/boardcheck.mjs („Meldungen nennen nur Schaltflächen, die es auf dem Bildschirm gibt“) schlägt an, wenn eine
 // Meldung einen Namen nennt, den es nicht gibt.

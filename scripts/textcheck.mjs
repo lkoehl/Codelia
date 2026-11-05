@@ -57,7 +57,7 @@ const OBERFLAECHE = {
   'Zurücksetzen': 'src/project/AufgabenKarte.tsx',
   'mit Lücke': 'src/project/ProjektDialog.tsx',
   // Das Laufwerk, das der Calliope am Computer anlegt (kein Teil von Codelia, aber auf dem Bildschirm).
-  'MINI': 'src/App.tsx',
+  'MINI': 'src/device/Uebertragungsleiste.tsx',
 };
 
 /** Was Schülerinnen und Schüler laut Aufgabe selbst eintippen oder benennen: Es steht nirgends fertig da. */
