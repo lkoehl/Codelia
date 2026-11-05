@@ -1,6 +1,5 @@
 import {
   type CSSProperties,
-  type FormEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -13,11 +12,7 @@ import {
   STUFEN,
   istStufe,
   type Stufe,
-  ERWEITERUNGS_ALLE_BLOCKTYPEN,
-  ERWEITERUNGEN,
-  gehoertZuZusatzbereich,
   ZUSATZBEREICHE,
-  type ErweiterungId,
   type ZusatzbereichId,
 } from "./blocks/toolbox";
 import { ErweiterungenPanel } from "./blocks/ErweiterungenPanel";
@@ -25,7 +20,7 @@ import { codeliaTheme, gitterFarbe } from "./blocks/theme";
 import { generatePython } from "./blocks/generator";
 import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
-import { aktualisiereVariablenbereich, fuegeDeklarationHinzu } from "./blocks/declarations";
+import { aktualisiereVariablenbereich } from "./blocks/declarations";
 import { updateOrphanBlocks } from "./blocks/orphans";
 import { listeProjekte } from "./project/storage";
 import { useOrdner } from "./project/useOrdner";
@@ -56,6 +51,10 @@ import { useGeraeteFehler, useMeldung, useMeldungsFrist, useOfflineHinweis } fro
 import { Meldung } from "./ui/Meldung";
 import { useProjektStand } from "./project/useProjektStand";
 import { useCodeVorschau } from "./editor/useCodeVorschau";
+import { VARIABLEN_ABSCHNITTE } from "./editor/kategorien";
+import { useVariablenDialog } from "./editor/useVariablenDialog";
+import { useErweiterungsPanel } from "./editor/useErweiterungsPanel";
+import { useWerkzeugkasten } from "./editor/useWerkzeugkasten";
 import { useAutospeichern } from "./project/useAutospeichern";
 import { useProjektSitzung } from "./project/useProjektSitzung";
 import { useAufgabenAblauf } from "./project/useAufgabenAblauf";
@@ -68,16 +67,6 @@ import { useFremdaenderungen, useSicherungsTipp, useSpeichernBeimVerlassen } fro
 initialisiereBlockly();
 
 
-/** Die Variablentypen im Werkzeugkasten und im Anlegen-Fenster, in dieser Reihenfolge. */
-const VARIABLEN_ABSCHNITTE = [
-  { typ: "Zahl", titel: "Zahlen", hinweis: "Startwert 0", setzen: "codelia_var_number_set", lesen: "codelia_var_number_get", aendern: "codelia_var_number_change", vorgabe: { type: "math_number", fields: { NUM: 0 } } },
-  { typ: "Text", titel: "Texte", hinweis: "Startwert leer", setzen: "codelia_var_text_set", lesen: "codelia_var_text_get", aendern: null, vorgabe: { type: "text", fields: { TEXT: "" } } },
-  { typ: "Wahrheitswert", titel: "Wahrheitswerte", hinweis: "Startwert falsch", setzen: "codelia_var_bool_set", lesen: "codelia_var_bool_get", aendern: null, vorgabe: { type: "logic_boolean", fields: { BOOL: "FALSE" } } },
-  { typ: "Farbe", titel: "Farben", hinweis: "Startwert rot", setzen: "codelia_var_colour_set", lesen: "codelia_var_colour_get", aendern: null, vorgabe: { type: "colour_picker", fields: { COLOUR: "#ff0000" } } },
-] as const;
-
-type EinfacherTyp = (typeof VARIABLEN_ABSCHNITTE)[number]["typ"];
-
 export default function App() {
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
@@ -86,18 +75,17 @@ export default function App() {
   const stand = useProjektStand();
   const {
     projektId, name, eintraege, setEintraege,
-    erweiterungen, setErweiterungen, zusatzbereiche, setZusatzbereiche,
+    erweiterungen, zusatzbereiche,
     stufe, setStufe, aufgabe, aufgabeOffen, setAufgabeOffen,
     wechseltRef, dirtyRef, bearbeitetRef,
   } = stand;
   const [infoDialogOffen, setInfoDialogOffen] = useState(false);
-  const [variablenDialogOffen, setVariablenDialogOffen] = useState(false);
-  const [variablenArt, setVariablenArt] = useState<"variable" | "liste">("variable");
-  const [variablenTyp, setVariablenTyp] = useState<EinfacherTyp>("Zahl");
-  const [variablenName, setVariablenName] = useState("");
-  const [variablenFehler, setVariablenFehler] = useState<string | null>(null);
+  const {
+    variablenDialogOffen, setVariablenDialogOffen, variablenArt, variablenTyp, setVariablenTyp,
+    variablenName, setVariablenName, variablenFehler, setVariablenFehler,
+    oeffneVariablenFenster, oeffneListenFenster, handleVariableErstellen,
+  } = useVariablenDialog(workspaceRef);
   const schmal = useSchmalerBildschirm();
-  const [erweiterungenOffen, setErweiterungenOffen] = useState(false);
 
   const { toast, setToast } = useMeldung();
   const ordner = useOrdner({ beiProblem: (text) => setToast({ kind: "error", text }) });
@@ -137,6 +125,11 @@ export default function App() {
   const speicherTitel = speicherstatus === "fehler"
     ? "Nicht gespeichert · bitte als Datei sichern"
     : `Auf diesem Gerät gespeichert. ${sicherungZeit ? `Zuletzt als Datei gesichert: ${vorZeit(sicherungZeit)}.` : "Noch nicht als Datei gesichert."}`;
+
+  const {
+    erweiterungenOffen, setErweiterungenOffen, handleErweiterungenSchliessen, handleErweiterungHinzufuegen,
+    handleZusatzbereichToggle, handleErweiterungEntfernen,
+  } = useErweiterungsPanel({ workspaceRef, blocklyDivRef, stand, scheduleAutosave, setToast });
 
   const scheduleWorkspaceUpdate = useCallback(() => {
     scheduleCodeRefresh();
@@ -251,20 +244,9 @@ export default function App() {
       return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
     });
 
-    workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", () => {
-      setVariablenArt("variable");
-      setVariablenTyp("Zahl");
-      setVariablenName("");
-      setVariablenFehler(null);
-      setVariablenDialogOffen(true);
-    });
+    workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", oeffneVariablenFenster);
 
-    workspace.registerButtonCallback("CODELIA_CREATE_LIST", () => {
-      setVariablenArt("liste");
-      setVariablenName("");
-      setVariablenFehler(null);
-      setVariablenDialogOffen(true);
-    });
+    workspace.registerButtonCallback("CODELIA_CREATE_LIST", oeffneListenFenster);
 
     workspace.registerToolboxCategoryCallback(
       "CODELIA_FUNCTIONS",
@@ -393,25 +375,7 @@ export default function App() {
   const [beamer, setBeamer] = useBeamer(workspaceRef);
   const { ansicht, setAnsicht, schritt, setSchritt } = useAnsicht(workspaceRef);
 
-  // Die Werkzeugauswahl gehört zum Projekt, auch beim Import auf einem anderen Gerät.
-  useEffect(() => {
-    const workspace = workspaceRef.current;
-    if (workspace) {
-      const toolbox = workspace.getToolbox();
-      const auswahlOffen = toolbox?.getSelectedItem()?.getId() === "codelia-extensions";
-      workspace.updateToolbox(baueWerkzeugkasten(
-        erweiterungen, zusatzbereiche, stufe,
-        aufgabe && schraenktEin(aufgabe) ? { kategorien: aufgabe.kategorien, bloecke: aufgabe.bloecke } : undefined,
-      ));
-      if (auswahlOffen && toolbox instanceof Blockly.Toolbox) {
-        toolbox.setSelectedItem(toolbox.getToolboxItemById("codelia-extensions"));
-      }
-      // Die gewählte Kategorie bleibt nach dem Hinzufügen aktuell.
-      workspace.refreshToolboxSelection();
-    }
-    // Kein Autosave hier: Dieser Effekt läuft auch beim bloßen Öffnen eines
-    // Projekts. Geändert wird die Auswahl nur in den Handlern unten.
-  }, [erweiterungen, zusatzbereiche, stufe, aufgabe]);
+  useWerkzeugkasten(workspaceRef, { erweiterungen, zusatzbereiche, stufe, aufgabe });
 
   const seitenleiste = useSeitenleiste();
 
@@ -461,80 +425,6 @@ export default function App() {
     (id: string | null, fehler?: boolean) => beiSimulatorBlockRef.current(id, fehler),
     [],
   );
-
-  function handleVariableErstellen(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const workspace = workspaceRef.current;
-    const neuerName = variablenName.trim();
-    if (!workspace || !neuerName) {
-      setVariablenFehler("Gib deiner Variable einen Namen.");
-      return;
-    }
-    if (workspace.getAllVariables().some((variable) =>
-      variable.name.toLocaleLowerCase("de") === neuerName.toLocaleLowerCase("de")
-    )) {
-      setVariablenFehler(`Die Variable „${neuerName}“ gibt es bereits.`);
-      return;
-    }
-
-    const typ = variablenArt === "liste" ? "Liste" : variablenTyp;
-    const variable = workspace.createVariable(neuerName, typ);
-    const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
-    if (start) fuegeDeklarationHinzu(workspace, start, variable.getId(), typ);
-    workspace.refreshToolboxSelection();
-    workspace.getToolbox()?.clearSelection();
-    setVariablenDialogOffen(false);
-  }
-
-  function handleErweiterungenSchliessen() {
-    setErweiterungenOffen(false);
-    const toolbox = workspaceRef.current?.getToolbox();
-    toolbox?.clearSelection();
-    blocklyDivRef.current?.querySelector<HTMLElement>('[role="tree"]')?.focus({ preventScroll: true });
-  }
-
-  function handleErweiterungHinzufuegen(id: ErweiterungId) {
-    setErweiterungen((vorher) =>
-      vorher.includes(id) ? vorher : [...vorher, id],
-    );
-    scheduleAutosave();
-  }
-
-  function handleZusatzbereichToggle(id: ZusatzbereichId) {
-    if (!zusatzbereiche.includes(id)) {
-      setZusatzbereiche((vorher) => [...vorher, id]);
-      scheduleAutosave();
-      return;
-    }
-
-    const workspace = workspaceRef.current;
-    if (workspace?.getAllBlocks(false).some((block) => gehoertZuZusatzbereich(id, block.type))) {
-      setToast({
-        kind: "error",
-        text: `Entferne zuerst die ${ZUSATZBEREICHE[id].name}-Blöcke aus deinem Programm.`,
-      });
-      return;
-    }
-    setZusatzbereiche((vorher) => vorher.filter((bereich) => bereich !== id));
-    scheduleAutosave();
-    setToast({ kind: "ok", text: `${ZUSATZBEREICHE[id].name} wurde entfernt.` });
-  }
-
-  function handleErweiterungEntfernen(id: ErweiterungId) {
-    const workspace = workspaceRef.current;
-    if (workspace && ERWEITERUNGS_ALLE_BLOCKTYPEN[id].some(
-      (typ) => workspace.getBlocksByType(typ, false).length > 0,
-    )) {
-      setToast({
-        kind: "error",
-        text: `Entferne zuerst die ${ERWEITERUNGEN[id].name}-Blöcke aus deinem Programm.`,
-      });
-      return;
-    }
-    setErweiterungen((vorher) => vorher.filter((erweiterung) => erweiterung !== id));
-    scheduleAutosave();
-    setToast({ kind: "ok", text: `${ERWEITERUNGEN[id].name} wurde entfernt.` });
-  }
 
   // Erzeugt die .hex und warnt, wenn das Programm den Speicher des Boards
   // fast füllt. Gibt null zurück, wenn etwas schiefging — die Meldung steht
