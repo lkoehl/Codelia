@@ -278,3 +278,14 @@ test("Lose Blöcke: Auch ein aus der Liste geöffnetes Projekt ist gleich markie
   await expect.poll(() => markierungen(page)).toEqual([{ lose: false, warnung: false, grau: false }]);
   expect(f.fehler).toEqual([]);
 });
+
+test("Neues Projekt beginnt mit der Stufe, die zuletzt gewählt wurde", async ({ page }) => {
+  const f = beobachteFehler(page);
+  await startApp(page);
+  await expect(page.getByLabel(/^Stufe/)).toHaveValue("standard");
+  await page.getByLabel(/^Stufe/).selectOption("alles");
+  await neuesProjekt(page);
+  await expect(projektName(page)).toHaveValue("Mein Programm (2)");
+  await expect(page.getByLabel(/^Stufe/)).toHaveValue("alles");
+  expect(f.fehler).toEqual([]);
+});

@@ -78,6 +78,8 @@ test.describe("Handy hochkant", () => {
     await page.getByRole("button", { name: "Simulator", exact: true }).click();
     await expect(page.locator(".sim-tempo").getByRole("button", { name: "Weiter" })).toBeVisible();
     await expect(page.locator(".workspace-pane").getByRole("button", { name: "Weiter" })).toHaveCount(0);
+    // Auch im Dokument: Der schwebende Knopf wird in dieser Ansicht gar nicht erst gebaut (nicht nur verborgen).
+    await expect(page.locator(".workspace-pane .schritt-schweber")).toHaveCount(0);
   });
 
   test("Eine frisch geöffnete Aufgabe ist zugeklappt; „Aufgabe lesen“ klappt sie auf", async ({ page }) => {

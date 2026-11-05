@@ -173,6 +173,8 @@ test("Konfliktleiste „Meine Version behalten“: Bis dahin bleibt die fremde F
   await eins.waitForTimeout(3500);
   expect(await imSpeicher(eins, projektId)).toMatchObject({ name: "Andere Fassung", text: "Fremd" });
   expect((await zustand(eins)).ungesichert).toBe(true);
+  // Der Speicherfehler weicht dem Konflikt: Es steht nur die Konfliktleiste da, nicht zusätzlich „noch nicht gesichert“.
+  await expect(eins.getByRole("alert").filter({ hasText: "noch nicht gesichert" })).toHaveCount(0);
 
   await leiste.getByRole("button", { name: "Meine Version behalten" }).click();
   await expect(leiste).toBeHidden();
