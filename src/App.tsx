@@ -1,13 +1,11 @@
 import {
   type CSSProperties,
   useCallback,
-  useEffect,
   useRef,
   useState,
 } from "react";
 import * as Blockly from "blockly";
 import {
-  baueWerkzeugkasten,
   STUFEN,
   istStufe,
   type Stufe,
@@ -15,12 +13,7 @@ import {
   type ZusatzbereichId,
 } from "./blocks/toolbox";
 import { ErweiterungenPanel } from "./blocks/ErweiterungenPanel";
-import { codeliaTheme, gitterFarbe } from "./blocks/theme";
-import { generatePython } from "./blocks/generator";
-import { generateSimJs } from "./sim/generator";
 import { Simulator } from "./sim/Simulator";
-import { aktualisiereVariablenbereich } from "./blocks/declarations";
-import { updateOrphanBlocks } from "./blocks/orphans";
 import { listeProjekte } from "./project/storage";
 import { useOrdner } from "./project/useOrdner";
 import { letzteSicherung, speichereStandardStufe, vorZeit } from "./project/sicherung";
@@ -31,7 +24,6 @@ import { useCalliope } from "./device/useCalliope";
 import { useCalliopeBluetooth } from "./device/useCalliopeBluetooth";
 import { BeamerIcon, HakenIcon, WarnIcon } from "./icons";
 import { InfoIcon } from "./ui/InfoIcon";
-import { funktionenFlyout } from "./blocks/funktionen";
 import { AufgabenKarte } from "./project/AufgabenKarte";
 import { schraenktEin } from "./project/aufgabe";
 import { SerialMonitor } from "./device/SerialMonitor";
@@ -40,8 +32,7 @@ import { Uebertragungsleiste } from "./device/Uebertragungsleiste";
 import { useAktualisierung } from "./pwa/useAktualisierung";
 import { useInstallation } from "./pwa/useInstallation";
 import { initialisiereBlockly } from "./editor/blocklyInit";
-import { START_BLOCK_TYPE, sichereStartblock } from "./editor/startblock";
-import { ladeHexBuilder, useHexVorladen } from "./hex/ladeHex";
+import { useHexVorladen } from "./hex/ladeHex";
 import { HerzMatrix } from "./ui/HerzMatrix";
 import { Seitenleiste } from "./ui/Seitenleiste";
 import { useSeitenleiste } from "./ui/useSeitenleiste";
@@ -52,6 +43,7 @@ import { Meldung } from "./ui/Meldung";
 import { useProjektStand } from "./project/useProjektStand";
 import { useCodeVorschau } from "./editor/useCodeVorschau";
 import { VARIABLEN_ABSCHNITTE } from "./editor/kategorien";
+import { useArbeitsraum } from "./editor/useArbeitsraum";
 import { useVariablenDialog } from "./editor/useVariablenDialog";
 import { useErweiterungsPanel } from "./editor/useErweiterungsPanel";
 import { useWerkzeugkasten } from "./editor/useWerkzeugkasten";
@@ -71,7 +63,6 @@ initialisiereBlockly();
 export default function App() {
   const blocklyDivRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
-  const orphanFrameRef = useRef<number | undefined>(undefined);
 
   const stand = useProjektStand();
   const {
@@ -130,239 +121,26 @@ export default function App() {
     scheduleAutosave();
   }, [scheduleAutosave, scheduleCodeRefresh]);
 
-  // Blockly einmalig aufbauen — bewusst außerhalb von React verwaltet.
-  useEffect(() => {
-    const div = blocklyDivRef.current;
-    if (!div) return;
-
-    const workspace = Blockly.inject(div, {
-      toolbox: baueWerkzeugkasten(erweiterungen, zusatzbereiche),
-      renderer: "zelos",
-      theme: codeliaTheme(),
-      zoom: {
-        controls: true,
-        wheel: true,
-        pinch: true,
-        startScale: 0.95,
-        minScale: 0.4,
-        maxScale: 2.2,
-      },
-      trashcan: true,
-      sounds: false,
-      // Eigener Medienordner (public/blockly-media): Blockly holt Papierkorb, Löschsymbol und Mauszeiger
-      // sonst von blockly-demo.appspot.com, einem fremden Server. Relativ zur Seite, damit es auch im
-      // Unterordner einer Schule gilt.
-      media: "./blockly-media/",
-      grid: { spacing: 28, length: 3, colour: gitterFarbe(), snap: true },
-    });
-    workspaceRef.current = workspace;
-
-    ladeStartprojekt(workspace);
-    // Erst das Startprojekt belegen (oder ein freies suchen), dann die Aufgabe aus der Adresse:
-    // Beide gleichzeitig würden um dieselbe Sperre streiten, und der Start landete in einem fremden Projekt.
-    void belegeOderKopiere(true).then(oeffneAufgabeAusAdresse);
-
-    // Test- und Debug-Zugriff, u. a. für automatisierte Prüfungen des
-    // Python-Generators über die Browser-Konsole. Zusammengesetzt statt
-    // zugewiesen: Der Simulator trägt sich hier ebenfalls ein, und seine
-    // Effekte laufen vor denen dieser Komponente.
-    const debugZugang = (window as unknown as { __codelia?: object }).__codelia ?? {};
-    (window as unknown as { __codelia: object }).__codelia = Object.assign(debugZugang, {
-      workspace,
-      loadProgram: (json: object) => {
-        Blockly.serialization.workspaces.load(json, workspace);
-        sichereStartblock(workspace);
-      },
-      getProgram: () => Blockly.serialization.workspaces.save(workspace),
-      getPython: () => generatePython(workspace),
-      getSimJs: () => generateSimJs(workspace),
-      getHex: async () => {
-        const { buildHex } = await ladeHexBuilder();
-        return buildHex(generatePython(workspace));
-      },
-      // Ein Schnappschuss des Projektzustands für Tests und die Konsole: Was gilt gerade, und was steht im Speicher?
-      zustand: stand.schnappschuss,
-    });
-
-    workspace.registerToolboxCategoryCallback("CODELIA_VARIABLES", () => {
-      const variablen = workspace.getAllVariables();
-      // Ältere Projekte verwendeten noch Variablen ohne festgelegten Typ.
-      const alteVariablen = variablen.filter((variable) => variable.type === "");
-      const inhalt: object[] = [
-        {
-          kind: "button",
-          text: "＋ Neue Variable anlegen",
-          callbackKey: "CODELIA_CREATE_VARIABLE",
-        },
-      ];
-
-      for (const abschnitt of VARIABLEN_ABSCHNITTE) {
-        const dieser = variablen.filter((variable) => variable.type === abschnitt.typ);
-        if (!dieser.length) continue;
-        const variableId = dieser[0].getId();
-        inhalt.push({ kind: "label", text: abschnitt.titel },
-          {
-            kind: "block", type: abschnitt.setzen,
-            fields: { VAR: { id: variableId } },
-            inputs: { VALUE: { shadow: abschnitt.vorgabe } },
-          },
-        );
-        if (abschnitt.aendern) inhalt.push({
-          kind: "block", type: abschnitt.aendern,
-          fields: { VAR: { id: variableId } },
-          inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
-        });
-        for (const variable of dieser) inhalt.push({
-          kind: "block", type: abschnitt.lesen, fields: { VAR: { id: variable.getId() } },
-        });
-      }
-      if (alteVariablen.length) {
-        const variableId = alteVariablen[0].getId();
-        inhalt.push({ kind: "label", text: "Ältere Variablen ohne Typ" },
-          {
-            kind: "block", type: "variables_set",
-            fields: { VAR: { id: variableId } },
-            inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 0 } } } },
-          },
-          {
-            kind: "block", type: "math_change",
-            fields: { VAR: { id: variableId } },
-            inputs: { DELTA: { shadow: { type: "math_number", fields: { NUM: 1 } } } },
-          },
-        );
-        for (const variable of alteVariablen) inhalt.push({
-          kind: "block", type: "variables_get", fields: { VAR: { id: variable.getId() } },
-        });
-      }
-
-      return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
-    });
-
-    workspace.registerButtonCallback("CODELIA_CREATE_VARIABLE", oeffneVariablenFenster);
-
-    workspace.registerButtonCallback("CODELIA_CREATE_LIST", oeffneListenFenster);
-
-    workspace.registerToolboxCategoryCallback(
-      "CODELIA_FUNCTIONS",
-      (ws) => funktionenFlyout(ws as Blockly.WorkspaceSvg) as unknown as Blockly.utils.toolbox.FlyoutDefinition,
-    );
-
-    workspace.registerToolboxCategoryCallback("CODELIA_LISTS", () => {
-      const listen = workspace.getAllVariables().filter(
-        (variable) => variable.type === "Liste",
-      );
-      const inhalt: object[] = [
-        {
-          kind: "button",
-          text: "＋ Neue Liste anlegen",
-          callbackKey: "CODELIA_CREATE_LIST",
-        },
-      ];
-
-      if (listen.length) {
-        const listenId = listen[0].getId();
-        const listeAlsEingabe = {
-          block: {
-            type: "codelia_var_list_get",
-            fields: { VAR: { id: listenId } },
-          },
-        };
-        inhalt.push(
-          { kind: "block", type: "lists_create_empty" },
-          {
-            kind: "block",
-            type: "lists_create_with",
-            // Drei echte Zahlen als Vorlage: Platzhalterblöcke (shadow) stören das Zahnrad von Blockly beim Entfernen von
-            // Feldern und bei Rückgängig und Wiederholen. Leere Felder füllen die Generatoren mit 0 oder einem leeren Text.
-            inputs: Object.fromEntries([1, 2, 3].map((zahl, i) => [`ADD${i}`, { block: { type: "math_number", fields: { NUM: zahl } } }])),
-          },
-          { kind: "block", type: "codelia_list_append", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "block", type: "codelia_list_length", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "block", type: "codelia_list_is_empty", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "block", type: "codelia_list_get", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "block", type: "codelia_list_set", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "block", type: "codelia_list_remove", inputs: { LISTE: listeAlsEingabe } },
-          { kind: "label", text: "Deine Listen" },
-        );
-        for (const liste of listen) {
-          inhalt.push({
-            kind: "block",
-            type: "codelia_var_list_get",
-            fields: { VAR: { id: liste.getId() } },
-          });
-        }
-      }
-
-      return inhalt as unknown as Blockly.utils.toolbox.FlyoutDefinition;
-    });
-
-    // Die Kategorie öffnet eine HTML-Kartenauswahl neben dem Werkzeugkasten.
-    // Der leere Blockly-Flyout hält die normale Kategorieauswahl intakt.
-    workspace.registerToolboxCategoryCallback("CODELIA_EXTENSIONS", () => []);
-
-    const strukturelleEreignisse = new Set<string>([
-      Blockly.Events.BLOCK_CREATE,
-      Blockly.Events.BLOCK_DELETE,
-      Blockly.Events.BLOCK_MOVE,
-    ]);
-
-    const markiereLoseBloeckeWennFrei = () => {
-      if (workspace.isDragging()) {
-        orphanFrameRef.current = window.requestAnimationFrame(
-          markiereLoseBloeckeWennFrei,
-        );
-        return;
-      }
-      orphanFrameRef.current = undefined;
-      updateOrphanBlocks(workspace);
-    };
-
-    workspace.addChangeListener((event) => {
-      if (event.type === Blockly.Events.TOOLBOX_ITEM_SELECT) {
-        // Aktuelle Auswahl lesen: updateToolbox kann mehrere Auswahlereignisse
-        // hintereinander auslösen, deren Zwischenstände bereits veraltet sind.
-        const ausgewaehlt = workspace.getToolbox()?.getSelectedItem();
-        setErweiterungenOffen(ausgewaehlt?.getId() === "codelia-extensions");
-      }
-      // Blockly 11 hat mehrere eigene UI-Ereignistypen (Auswahl, Klick,
-      // Werkzeugkasten, Drag ...). isUiEvent deckt sie alle ab; der frühere
-      // Vergleich mit Events.UI ließ fast jedes Herumklicken durch.
-      if (event.isUiEvent) return;
-
-      if (event.type === Blockly.Events.VAR_CREATE || event.type === Blockly.Events.VAR_DELETE) {
-        const start = workspace.getBlocksByType(START_BLOCK_TYPE, false)[0];
-        if (start) aktualisiereVariablenbereich(workspace, start);
-      }
-
-      if (
-        strukturelleEreignisse.has(event.type) &&
-        orphanFrameRef.current === undefined
-      ) {
-        orphanFrameRef.current = window.requestAnimationFrame(
-          markiereLoseBloeckeWennFrei,
-        );
-      }
-      scheduleWorkspaceUpdate();
-    });
-
-    const resizeObserver = new ResizeObserver(() => {
-      Blockly.svgResize(workspace);
-    });
-    resizeObserver.observe(div);
-
-    return () => {
-      resizeObserver.disconnect();
+  // Der Arbeitsraum (Blockly) entsteht hier, in der Reihenfolge der Wirkungen nach useCalliopeBluetooth und vor allen
+  // Wirkungen darunter, die ihn voraussetzen.
+  useArbeitsraum({
+    workspaceRef,
+    blocklyDivRef,
+    beimAufbau: (workspace) => {
+      ladeStartprojekt(workspace);
+      // Erst das Startprojekt belegen (oder ein freies suchen), dann die Aufgabe aus der Adresse:
+      // Beide gleichzeitig würden um dieselbe Sperre streiten, und der Start landete in einem fremden Projekt.
+      void belegeOderKopiere(true).then(oeffneAufgabeAusAdresse);
+    },
+    debugZusatz: () => ({ zustand: stand.schnappschuss }),
+    kategorien: { beiNeueVariable: oeffneVariablenFenster, beiNeueListe: oeffneListenFenster },
+    beiAenderung: scheduleWorkspaceUpdate,
+    beiErweiterungenAuswahl: setErweiterungenOffen,
+    beimAbbau: () => {
       bricheVorschauAb();
       brichGeplantesSpeichernAb();
-      if (orphanFrameRef.current !== undefined) {
-        window.cancelAnimationFrame(orphanFrameRef.current);
-      }
-      workspace.dispose();
-      workspaceRef.current = null;
-    };
-    // Absichtlich nur beim Mounten/Unmounten — Blockly lebt eigenständig.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    },
+  });
 
   useOfflineHinweis(aktualisierung, toast, setToast);
 

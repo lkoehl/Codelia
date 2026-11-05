@@ -70,7 +70,7 @@ nur zusammenpassende Blöcke zusammenstecken, falsche Typen gehen also gar nicht
 ## Wo eine Änderung hingehört
 
 - Neuer Typ: `src/blocks/typBloecke.ts` (Blöcke), `typedVariables.ts` (Felder), `declarations.ts`
-  (Deklaration, Startwert), beide Generatoren, `VARIABLEN_ABSCHNITTE` in `App.tsx`, danach in
+  (Deklaration, Startwert), beide Generatoren, `VARIABLEN_ABSCHNITTE` in `src/editor/kategorien.ts`, danach in
   `scripts/blockcheck.mjs` und einen Laufzeitfall in `scripts/regressioncheck.mjs`.
 - Noch nicht umgesetzt: den Typ einer vorhandenen Variablen ändern (heute: neue Variable anlegen).
 

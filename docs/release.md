@@ -88,6 +88,6 @@ für die Schule: [SCHULBAU.md](SCHULBAU.md); sie liegt im Ordner als `LIESMICH.t
   Prüfung rot: Erst klären, ob sie nur Text ist oder geladen wird, dann (nur im ersten Fall) eintragen.
   Ein Eintrag mit `praefix` erlaubt alles, was so beginnt, einer mit `genau` nur genau diese Adresse.
 - Blockly holt seine Bilder und Mauszeiger aus `public/blockly-media/` (Einstellung `media` in
-  `src/App.tsx`), nicht von `blockly-demo.appspot.com`. Nach einem Blockly-Update die Dateien neu kopieren.
+  `src/editor/useArbeitsraum.ts`), nicht von `blockly-demo.appspot.com`. Nach einem Blockly-Update die Dateien neu kopieren.
 - Der Ordner trägt weder `canonical` noch Open-Graph- oder Twitter-Angaben, eine `robots.txt`, die alles
   sperrt, und keine `sitemap.xml`.

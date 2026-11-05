@@ -81,7 +81,7 @@ export const ERLAUBTE_ADRESSEN = [
   { praefix: "http://www.apache.org/licenses/", grund: "Lizenzkopf einer Bibliothek (Apache-2.0), nur Text." },
   {
     praefix: "https://blockly-demo.appspot.com/static/media/",
-    grund: "Standardwert von Blockly für den Medienordner. Codelia überschreibt ihn mit einem eigenen Ordner im Bündel (media in src/App.tsx); dass wirklich nichts von dort geladen wird, belegt der Browser-Test (Anfragen an fremde Ursprünge).",
+    grund: "Standardwert von Blockly für den Medienordner. Codelia überschreibt ihn mit einem eigenen Ordner im Bündel (media in src/editor/useArbeitsraum.ts); dass wirklich nichts von dort geladen wird, belegt der Browser-Test (Anfragen an fremde Ursprünge).",
   },
 ];
 
