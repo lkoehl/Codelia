@@ -159,15 +159,19 @@ test.describe("Handy hochkant", () => {
 test.describe("Handy hochkant mit Touch", () => {
   test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
 
-  test("Die Kopfleiste braucht bei 375 und 360 Pixeln keine Zeile mehr als bei 390: „Über“ bleibt neben „Calliope verbinden“", async ({ page }) => {
+  test("Die Kopfleiste braucht bei 375 und 360 Pixeln keine Zeile mehr als bei 390: Der Download-Knopf bleibt neben „Calliope verbinden“", async ({ page }) => {
+    let hoeheBei390 = 0;
     for (const breite of [390, 375, 360]) {
       await page.setViewportSize({ width: breite, height: 700 });
       await startApp(page);
       const lage = (name: RegExp) => page.getByRole("button", { name }).first().evaluate((e) => e.getBoundingClientRect().toJSON() as { top: number; bottom: number });
-      const ueber = await lage(/^Über/);
+      const download = await lage(/als \.hex-Datei herunterladen/);
       const verbinden = await lage(/Calliope verbinden/);
       // Dieselbe Zeile heißt: Die senkrechten Bereiche überlappen sich (die Knöpfe sind verschieden hoch und stehen mittig).
-      expect(ueber.top, `„Über“ steht bei ${breite} px in der Zeile von „Calliope verbinden“`).toBeLessThan(verbinden.bottom);
+      expect(download.top, `Der Download-Knopf steht bei ${breite} px in der Zeile von „Calliope verbinden“`).toBeLessThan(verbinden.bottom);
+      const hoehe = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
+      if (breite === 390) hoeheBei390 = hoehe;
+      else expect(hoehe, `Höhe der Kopfleiste bei ${breite} px (bei 390: ${hoeheBei390})`).toBeLessThanOrEqual(hoeheBei390 + 1);
     }
   });
 

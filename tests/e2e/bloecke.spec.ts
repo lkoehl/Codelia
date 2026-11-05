@@ -21,6 +21,8 @@ test("Mathematik zeigt „Rest von“ und „runde“ (mit aufrunden und abrunde
 
 /** Name der Zählvariablen, die die Zählschleife im Werkzeugkasten (der Vorschau) gerade zeigt. */
 async function zaehlvariableDerVorschau(page: Page): Promise<string> {
+  // Die Zählschleife zeigt der Werkzeugkasten nur in der Stufe „Erweitert“ (Kennung „alles“).
+  await page.getByLabel("Stufe: wie viele Blöcke der Werkzeugkasten zeigt").selectOption("alles");
   await kategorieOeffnen(page, "Kontrolle");
   return page.evaluate(() => {
     type Block = { type: string; getField(n: string): { getText(): string } };
@@ -35,9 +37,9 @@ test("Kontrolle: Die Zählschleife zählt mit „i“, wenn die Variablen des Pr
   // Ein leeres Programm hat keine Variable: Die Schleife bringt ihre eigene mit.
   expect(await zaehlvariableDerVorschau(page)).toBe("i");
   // Lernreihe 4 („Zähler“) benutzt „Punkte“: Die Schleife darf sie nicht überschreiben. Die Reihe ist auf „Einsteiger“ gestellt
-  // und zeigt die Zählschleife darum nicht im Werkzeugkasten; mit „Standard“ ist sie da.
+  // und zeigt die Zählschleife darum nicht im Werkzeugkasten; mit „Erweitert“ ist sie da.
   await lernreiheOeffnen(page, 4);
-  await page.getByLabel("Stufe: wie viele Blöcke der Werkzeugkasten zeigt").selectOption("standard");
+  await page.getByLabel("Stufe: wie viele Blöcke der Werkzeugkasten zeigt").selectOption("alles");
   const variablen = await page.evaluate(() => (window as unknown as { __codelia: { workspace: { getVariablesOfType(t: string): { name: string }[] } } }).__codelia.workspace.getVariablesOfType("Zahl").map((v) => v.name));
   expect(variablen, "Lernreihe 4 hat die benutzte Zahl-Variable „Punkte“").toContain("Punkte");
   expect(await zaehlvariableDerVorschau(page)).toBe("i");

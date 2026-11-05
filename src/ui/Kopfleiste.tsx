@@ -5,7 +5,7 @@ import type { CalliopeSteuerung } from "../device/useCalliope";
 import type { useCalliopeBluetooth } from "../device/useCalliopeBluetooth";
 import { Uebertragungsleiste } from "../device/Uebertragungsleiste";
 import type { useUebertragung } from "../device/useUebertragung";
-import { BeamerIcon, HakenIcon, WarnIcon } from "../icons";
+import { BeamerIcon, HakenIcon, OrdnerIcon, WarnIcon } from "../icons";
 import { schraenktEin } from "../project/aufgabe";
 import { listeProjekte } from "../project/storage";
 import { letzteSicherung, speichereStandardStufe, vorZeit } from "../project/sicherung";
@@ -30,9 +30,10 @@ interface Props {
 }
 
 /**
- * Die Kopfzeile: Projektname mit Speicherstand und Projekte-Knopf, Rückgängig/Wiederholen, Beamer, Stufenwahl,
- * Seitenleisten-Knopf, die Übertragungsleiste und „Über“. Der Titel des Speicherstands liest bei jedem Rendern aus
- * dem Browserspeicher, wann zuletzt als Datei gesichert wurde; das Fenster „Über“ gehört App (infoDialogOffen).
+ * Die Kopfzeile: Logo (öffnet „Über Codelia“), Projektname mit Speicherstand, Projekte-Knopf, Rückgängig/Wiederholen,
+ * Beamer, Seitenleisten-Knopf, Stufenwahl und die Übertragungsleiste. Der Titel des Speicherstands liest bei jedem
+ * Rendern aus dem Browserspeicher, wann zuletzt als Datei gesichert wurde; das Fenster „Über Codelia“ gehört App
+ * (infoDialogOffen). Einen eigenen „Über“-Knopf gibt es nicht mehr: Das Logo öffnet das Fenster.
  */
 export function Kopfleiste({
   workspaceRef, stand, autosave, sitzung, seitenleiste, beamer, setBeamer, mini, bluetooth, uebertragung, setInfoDialogOffen,
@@ -48,10 +49,16 @@ export function Kopfleiste({
   return (
     <header className="topbar">
       <div className="topbar-project">
-        <div className="brand">
+        <button
+          type="button"
+          className="brand"
+          title="Über Codelia: Datenschutz, Lizenzen und Versionsstand"
+          aria-label="Über Codelia: Datenschutz, Lizenzen und Versionsstand"
+          onClick={() => setInfoDialogOffen(true)}
+        >
           <HerzMatrix />
-          <span className="brand-name">Codelia</span>
-        </div>
+          <span className="brand-name" aria-hidden="true">Codelia</span>
+        </button>
         <div className="project-heading">
           <input
             className="project-name"
@@ -70,27 +77,28 @@ export function Kopfleiste({
             title={speicherTitel}
           >
             {speicherstatus === "gespeichert" ? (
-              <><HakenIcon className="save-status-icon" /><span className="sr-only">Gespeichert</span></>
+              <><HakenIcon className="save-status-icon" /><span className="save-status-text">Gespeichert</span></>
             ) : speicherstatus === "fehler" ? (
-              <><WarnIcon className="save-status-icon" /> Nicht gespeichert</>
+              <><WarnIcon className="save-status-icon" /> <span>Nicht gespeichert</span></>
             ) : (
-              <><span className="save-status-punkte" aria-hidden="true">…</span><span className="sr-only">Wird gespeichert</span></>
+              <><span className="save-status-punkte" aria-hidden="true">…</span><span className="save-status-text">Speichert …</span></>
             )}
           </span>
         </div>
         <button
-          className="btn-quiet project-open"
+          className="btn-secondary project-open"
           onClick={() => {
             setEintraege(listeProjekte());
             setDialogOffen(true);
           }}
-          title="Projekte verwalten"
+          title="Projekte verwalten: öffnen, neu anlegen, sichern"
         >
-          Projekte
+          <OrdnerIcon className="btn-icon" /> Projekte
         </button>
       </div>
       <div className="topbar-actions">
         <div className="topbar-tools" role="group" aria-label="Bearbeitung und Ansicht">
+          <div className="knopf-paar">
           <button
             className="icon-btn"
             title="Rückgängig"
@@ -127,15 +135,7 @@ export function Kopfleiste({
               />
             </svg>
           </button>
-          <button
-            className={`icon-btn${beamer ? " ist-aktiv" : ""}`}
-            title={beamer ? "Beamer-Ansicht ausschalten" : "Beamer-Ansicht: alles größer"}
-            aria-label="Beamer-Ansicht"
-            aria-pressed={beamer}
-            onClick={() => setBeamer((an) => !an)}
-          >
-            <BeamerIcon />
-          </button>
+          </div>
           <select
             className="stufe-wahl"
             value={schraenktEin(aufgabe) ? "aufgabe" : stufe}
@@ -158,6 +158,15 @@ export function Kopfleiste({
               ))}
           </select>
           <button
+            className={`icon-btn${beamer ? " ist-aktiv" : ""}`}
+            title={beamer ? "Beamer-Ansicht ausschalten" : "Beamer-Ansicht: alles größer"}
+            aria-label="Beamer-Ansicht"
+            aria-pressed={beamer}
+            onClick={() => setBeamer((an) => !an)}
+          >
+            <BeamerIcon />
+          </button>
+          <button
             className="icon-btn sidebar-toggle"
             title={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
             aria-label={seitenleiste.offen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"}
@@ -178,14 +187,6 @@ export function Kopfleiste({
           </button>
         </div>
         <Uebertragungsleiste mini={mini} bluetooth={bluetooth} uebertragung={uebertragung} />
-        <button
-          className="btn-quiet"
-          title="Datenschutz, Lizenzen und Versionsstand"
-          aria-label="Über Codelia: Datenschutz, Lizenzen und Versionsstand"
-          onClick={() => setInfoDialogOffen(true)}
-        >
-          Über
-        </button>
       </div>
     </header>
   );

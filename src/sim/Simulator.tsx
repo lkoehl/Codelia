@@ -239,8 +239,15 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
       </div>
 
       <div className="sim-tempo">
-        <label>
-          Tempo{" "}
+        <div className="sim-tempo-kopf">
+          <span className="sim-tempo-name">Tempo</span>
+          <InfoIcon thema="Tempo">
+            <p><strong>Text schnell</strong> lässt nur die Laufschrift schneller laufen; der Calliope selbst schafft das nicht.</p>
+            <p><strong>Langsam</strong> zeigt jeden Block, während er läuft. <strong>Schritt für Schritt</strong> hält nach jedem Block an: Mit „Weiter“ geht es einen Block weiter.</p>
+            <p>Bei einem Fehler bleibt der Block markiert, an dem es passiert ist.</p>
+          </InfoIcon>
+        </div>
+        <div className="sim-tempo-wahl">
           <select
             value={tempo}
             onChange={(e) => {
@@ -256,23 +263,18 @@ export const Simulator = memo(function Simulator({ code, leer, eingaben, pausier
             <option value="langsam">Langsam</option>
             <option value="schritt">Schritt für Schritt</option>
           </select>
-        </label>
-        <InfoIcon thema="Tempo">
-          <p><strong>Text schnell</strong> lässt nur die Laufschrift schneller laufen; der Calliope selbst schafft das nicht.</p>
-          <p><strong>Langsam</strong> zeigt jeden Block, während er läuft. <strong>Schritt für Schritt</strong> hält nach jedem Block an: Mit „Weiter“ geht es einen Block weiter.</p>
-          <p>Bei einem Fehler bleibt der Block markiert, an dem es passiert ist.</p>
-        </InfoIcon>
-        {tempo === "schritt" && maschine.laeuft && (
-          // Der Knopf bleibt während des Laufs stehen und ist nur ausgegraut, solange ein Block arbeitet:
-          // Würde er verschwinden, verlöre die Tastatur nach jedem Schritt den Fokus.
-          <button
-            className="btn-primary btn-klein"
-            aria-disabled={!maschine.wartetAufSchritt}
-            onClick={() => { if (maschine.wartetAufSchritt) maschine.weiter(); }}
-          >
-            Weiter
-          </button>
-        )}
+          {tempo === "schritt" && maschine.laeuft && (
+            // Der Knopf bleibt während des Laufs stehen und ist nur ausgegraut, solange ein Block arbeitet:
+            // Würde er verschwinden, verlöre die Tastatur nach jedem Schritt den Fokus.
+            <button
+              className="btn-primary btn-klein"
+              aria-disabled={!maschine.wartetAufSchritt}
+              onClick={() => { if (maschine.wartetAufSchritt) maschine.weiter(); }}
+            >
+              Weiter
+            </button>
+          )}
+        </div>
       </div>
 
       <Board m={maschine} version={maschinenVersion} servoBoardAktiv={eingaben.servoBoard} />

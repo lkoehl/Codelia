@@ -24,8 +24,9 @@ export type Stufe = "einsteiger" | "standard" | "alles";
 
 export const STUFEN: Record<Stufe, { name: string; beschreibung: string }> = {
   einsteiger: { name: "Einsteiger", beschreibung: "Nur die wichtigsten Blöcke." },
-  standard: { name: "Standard", beschreibung: "Alle Blöcke; Erweiterungen auf Wunsch." },
-  alles: { name: "Alles", beschreibung: "Alle Blöcke und alle Erweiterungen sofort." },
+  standard: { name: "Standard", beschreibung: "Alle Blöcke außer der Zählschleife; Erweiterungen auf Wunsch." },
+  // Die Kennung „alles“ bleibt, weil sie in gespeicherten Projekten und Aufgabendateien steht; nur der Name ist neu.
+  alles: { name: "Erweitert", beschreibung: "Alle Blöcke samt Zählschleife und alle Erweiterungen sofort." },
 };
 
 /**
@@ -43,16 +44,22 @@ export function istStufe(wert: unknown): wert is Stufe {
   return typeof wert === "string" && Object.hasOwn(STUFEN, wert);
 }
 
-/** Die Blöcke der Stufe „Einsteiger“: Anzeige, Tasten, Ablauf, Rechnen und Variablen. */
+/**
+ * Die Blöcke der Stufe „Einsteiger“: Anzeige, Tasten, Ablauf, Rechnen und Variablen.
+ * „gib aus“ fehlt mit Absicht: Es schreibt in die Konsole, und die gibt es für Einsteiger nicht.
+ */
 const EINSTEIGER_BLOECKE = new Set([
-  "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear", "codelia_print",
-  "codelia_button_pressed", "codelia_temperature",
+  "codelia_display_text", "codelia_display_number", "codelia_display_image", "codelia_display_clear",
+  "codelia_button_pressed", "codelia_light", "codelia_temperature",
   "codelia_forever", "codelia_wait", "controls_repeat_ext", "controls_if", "controls_ifelse",
   "logic_compare", "logic_operation", "logic_negate", "logic_boolean",
   "math_number", "math_arithmetic",
   "text",
-  "codelia_rgb_all", "codelia_rgb_off", "colour_picker",
+  "codelia_rgb_one", "codelia_rgb_all", "codelia_rgb_off", "colour_picker",
 ]);
+
+/** Blöcke, die nur die Stufe „Erweitert“ (Kennung „alles“) im Werkzeugkasten zeigt. Im Programm laufen sie in jeder Stufe. */
+const NUR_ERWEITERT = new Set(["codelia_for"]);
 
 export const ERWEITERUNGEN: Record<ErweiterungId, {
   name: string;
@@ -377,6 +384,14 @@ export function baueWerkzeugkasten(
   if (stufe === "alles") {
     // Alles ist schon da: Der Reiter zum Hinzufügen wäre wirkungslos.
     kopie.contents = (kopie.contents as { custom?: string }[]).filter((eintrag) => eintrag.custom !== "CODELIA_EXTENSIONS");
+  }
+
+  if (stufe === "standard" && !eingeschraenkt) {
+    // Eine eingeschränkte Aufgabe legt ihre Blöcke selbst fest und darf die Zählschleife also weiter freigeben.
+    kopie.contents = (kopie.contents as { contents?: { type?: string }[] }[])
+      .map((eintrag) => eintrag.contents
+        ? { ...eintrag, contents: eintrag.contents.filter((b) => !(b.type && NUR_ERWEITERT.has(b.type))) }
+        : eintrag);
   }
 
   if (stufe === "einsteiger") {

@@ -3,6 +3,7 @@
 //
 // Die eigenen Blöcke folgen denselben neun Kategorien wie der Werkzeugkasten.
 import { STANDARD_MUSTER } from "./matrix";
+import { bildOptionen } from "./bildwahl";
 import "./typedVariables";
 import "./declarations";
 import { BLOCK_FARBEN } from "./palette";
@@ -265,7 +266,7 @@ export const blockDefinitions: BlockDefinition[] = [
       {
         type: "field_dropdown",
         name: "IMAGE",
-        options: [
+        options: bildOptionen([
           ["Herz", "HEART"],
           ["Kleines Herz", "HEART_SMALL"],
           ["Lächeln", "HAPPY"],
@@ -283,9 +284,10 @@ export const blockDefinitions: BlockDefinition[] = [
           ["Ente", "DUCK"],
           ["Geist", "GHOST"],
           ["Strichmännchen", "STICKFIGURE"],
-        ],
+        ]),
       },
     ],
+    extensions: ["codelia_bildwahl"],
     previousStatement: null,
     nextStatement: null,
     colour: COLOR_BILDER,
@@ -680,9 +682,9 @@ export const blockDefinitions: BlockDefinition[] = [
         type: "field_dropdown",
         name: "LED",
         options: [
-          ["1 (links)", "0"],
-          ["2 (mitte)", "1"],
-          ["3 (rechts)", "2"],
+          ["links", "0"],
+          ["mitte", "1"],
+          ["rechts", "2"],
         ],
       },
       { type: "input_value", name: "FARBE", check: "Colour" },

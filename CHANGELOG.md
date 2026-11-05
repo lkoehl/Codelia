@@ -5,6 +5,10 @@ Alle wichtigen Änderungen an Codelia stehen hier. Das Projekt folgt der
 
 ## Unveröffentlicht
 
+- Kopfleiste und Knöpfe: Alle Knöpfe und Auswahlfelder (Kopfleiste, Simulator, Fenster) haben dieselbe Höhe, Rundung und Schrift; „Ausprobieren“, „Stopp“ und „Weiter“ sind so hoch wie die Knöpfe oben. Das Logo sitzt mittig zum Namen und öffnet „Über Codelia“ (der Knopf „Über“ entfällt). Der Speicherstand steht als Wort „Gespeichert“ neben dem Projektnamen statt als einzelnes Häkchen darunter. „Projekte“ ist ein Knopf mit Ordnersymbol. Rückgängig und Wiederholen sind ein Doppelknopf. Die Stufenwahl und das Tempo im Simulator sehen aus wie die Knöpfe; das Tempo hat eine eigene Zeile, damit „Schritt für Schritt“ nicht abgeschnitten wird.
+- Stufen: „Alles“ heißt jetzt „Erweitert“ (die Kennung `alles` in Dateien bleibt). Die Zählschleife „zähle … von … bis … mit Schritt“ steht nur noch in „Erweitert“ im Werkzeugkasten; eine Aufgabe mit eingeschränktem Werkzeugkasten kann sie weiter freigeben, und eine Schleife im Programm läuft in jeder Stufe.
+- Einsteiger: „Zeige Bild“ zeigt die 17 Bilder als kleine 5×5-Matrix im Block und in der Auswahl (statt als Namen); der Block „Setze LED“ (links, mitte, rechts) steht neben „Setze alle LEDs“; „Lichtstärke (%)“ steht bei den Sensoren; „gib aus“ ist ausgeblendet.
+
 - Intern: `App.tsx` ist in Hooks und Komponenten aufgeteilt (von 2161 auf 268 Zeilen); für Kinder und Lehrkräfte ändert sich nichts. 72 neue Browser-Tests halten das bisher nur von Hand sichtbare Verhalten fest.
 - Das Fenster „Projekte“ führt Tab und Fokus mit derselben Hilfe wie die übrigen Fenster.
 
