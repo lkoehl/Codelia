@@ -3,6 +3,12 @@
   "private": true,
   "version": "0.4.0",
   "type": "module",
+  "license": "EUPL-1.2",
+  "author": "Lukas Köhl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lkoehl/Codelia.git"
+  },
   "description": "Blockly-Editor für den Calliope mini 3 — Blöcke zu Python zu einer fertigen .hex, ohne Server.",
   "scripts": {
     "dev": "vite",

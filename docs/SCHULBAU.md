@@ -78,6 +78,10 @@ Den alten Ordner zurückkopieren. Aber: Projekte, die mit Codelia {{VERSION}} ge
 
 Codelia hat keine Konten, keine Cloud und kein Tracking. Alle Projekte liegen im Browser der Schülerin oder des Schülers auf diesem Gerät; auf dem Server liegen nur die Dateien dieses Ordners. Wird der Browserspeicher gelöscht, sind die Projekte weg, darum bitte regelmäßig sichern.
 
+## Lizenz
+
+Codelia ist freie Software unter der Europäischen Open-Source-Lizenz EUPL-1.2. Sie dürfen den Ordner kostenlos nutzen, kopieren und weitergeben. Veränderte Fassungen müssen wieder unter der EUPL stehen, ihren Quellcode offenlegen und die Urheber nennen. Quellcode und Lizenztext: https://github.com/lkoehl/Codelia. Enthaltene Bestandteile anderer Projekte (Blockly, React, die MicroPython-Firmware des Calliope mini 3, Schriften) stehen unter ihren eigenen freien Lizenzen; die Liste steht in der Datei THIRD_PARTY_NOTICES.md im Quellcode.
+
 ## Fragen
 
 {{KONTAKT}}
